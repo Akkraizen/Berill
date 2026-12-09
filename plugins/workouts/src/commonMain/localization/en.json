@@ -326,7 +326,12 @@
     "workouts.tonnage": "volume {value} kg",
     "workouts.totalLoaded": "Total on the bar: {value} kg",
     "workouts.week": "Week {n}",
+    "workouts.weekNext": "Next week",
+    "workouts.weekPrevious": "Previous week",
     "workouts.weekPlan": "Week plan",
+    "workouts.weekRange": "Weeks {from}–{to}",
+    "workouts.weeksOverview": "Programs by week",
+    "workouts.toCurrentWeek": "Back to current week",
     "workouts.weekTonnage": "Volume this week",
     "workouts.weeks": {
       "other": "{n} weeks",

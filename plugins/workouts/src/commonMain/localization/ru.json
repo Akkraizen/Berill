@@ -330,7 +330,12 @@
     "workouts.tonnage": "тоннаж {value} кг",
     "workouts.totalLoaded": "Итого на штанге: {value} кг",
     "workouts.week": "Неделя {n}",
+    "workouts.weekNext": "Следующая неделя",
+    "workouts.weekPrevious": "Предыдущая неделя",
     "workouts.weekPlan": "План недели",
+    "workouts.weekRange": "Недели {from}–{to}",
+    "workouts.weeksOverview": "Программы по неделям",
+    "workouts.toCurrentWeek": "К текущей неделе",
     "workouts.weekTonnage": "Тоннаж за неделю",
     "workouts.weeks": {
       "other": "{n} недель",

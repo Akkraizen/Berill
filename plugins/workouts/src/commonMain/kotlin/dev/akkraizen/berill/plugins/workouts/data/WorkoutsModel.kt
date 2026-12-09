@@ -74,6 +74,20 @@ internal fun List<WorkoutDay>.appendDay(day: WorkoutDay): List<WorkoutDay> =
 
 fun Cycle.daysForWeek(week: Int): List<WorkoutDay> = weekPrograms[week]?.days ?: days
 
+/** A run of consecutive weeks that share one plan; [plan] is null where the cycle's own day template applies. */
+data class WeekSpan(val from: Int, val to: Int, val plan: ProgramWeek?)
+
+fun Cycle.weekSpans(): List<WeekSpan> {
+  val spans = mutableListOf<WeekSpan>()
+  for (week in 1..weeks.coerceAtLeast(1)) {
+    val plan = weekPrograms[week]
+    val last = spans.lastOrNull()
+    if (last != null && last.to == week - 1 && last.plan == plan) spans[spans.lastIndex] = last.copy(to = week)
+    else spans += WeekSpan(week, week, plan)
+  }
+  return spans
+}
+
 fun Cycle.applyProgram(program: Program, selectedWeeks: Set<Int>, programId: String? = null): Cycle {
   require(program.days.size <= MAX_PROGRAM_DAYS)
   require(selectedWeeks.isNotEmpty() && selectedWeeks.all { it in 1..weeks })

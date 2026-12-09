@@ -124,6 +124,12 @@ internal object WorkoutsText {
 
   fun week(n: Int) = pluginI18n.tr("workouts.week", "n" to n)
 
+  fun weekRange(from: Int, to: Int) = pluginI18n.tr("workouts.weekRange", "from" to from, "to" to to)
+
+  val weeksOverview = pluginI18n.tr("workouts.weeksOverview")
+  val toCurrentWeek = pluginI18n.tr("workouts.toCurrentWeek")
+  val weekPrevious = pluginI18n.tr("workouts.weekPrevious")
+  val weekNext = pluginI18n.tr("workouts.weekNext")
   val currentWeek = pluginI18n.tr("workouts.currentWeek")
   val deloadWeek = pluginI18n.tr("workouts.deloadWeek")
   val noMax = pluginI18n.tr("workouts.noMax")

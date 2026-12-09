@@ -10,6 +10,17 @@ import kotlinx.serialization.json.Json
 
 class WorkoutsModelTest {
   @Test
+  fun weekSpansGroupConsecutiveWeeksWithTheSamePlan() {
+    val a = Program("A", listOf(WorkoutDay("Push")))
+    val b = Program("B", listOf(WorkoutDay("Pull")))
+    val cycle = Cycle(weeks = 6).applyProgram(a, setOf(2, 3), "a").applyProgram(b, setOf(4), "b").applyProgram(a, setOf(6), "a")
+    val spans = cycle.weekSpans()
+    assertEquals(listOf(1 to 1, 2 to 3, 4 to 4, 5 to 5, 6 to 6), spans.map { it.from to it.to })
+    assertEquals(listOf(null, "A", "B", null, "A"), spans.map { it.plan?.title })
+    assertEquals(listOf(WeekSpan(1, 1, null)), Cycle(weeks = 0).weekSpans())
+  }
+
+  @Test
   fun weeklyPercentOverrideUsesMaxWithoutAdditionalProgressionOrDeload() {
     val cycle = Cycle(weeks = 4, days = listOf(WorkoutDay(exercises = listOf(Exercise("Squat", percent = 60.0)))),
       progression = Progression(PROGRESSION_PERCENT, 5.0), deloadLast = true,
