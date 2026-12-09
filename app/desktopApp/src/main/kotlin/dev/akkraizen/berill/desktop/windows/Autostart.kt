@@ -33,7 +33,8 @@ internal fun startupApproved(flags: ByteArray?): Boolean = flags == null || flag
 internal class Autostart(dataDir: File) {
   private val argsFile = File(dataDir, "autostart.args")
   private val installedExe = System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile }
-  private val launch = launchCommand(
+  // The "Berill" Run entry belongs to the installed copy: a run from the source tree must not repoint it.
+  private val launch = if (installedExe == null) null else launchCommand(
     installedExe,
     File(System.getProperty("java.home")),
     System.getProperty("java.class.path"),

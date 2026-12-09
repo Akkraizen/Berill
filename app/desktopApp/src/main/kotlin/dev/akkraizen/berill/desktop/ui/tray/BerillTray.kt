@@ -27,9 +27,9 @@ internal fun ApplicationScope.BerillTray(
   val windows = remember { System.getProperty("os.name").startsWith("Windows") }
   if (windows) {
     TrayPointerEvents { menuAnchor = it }
-    Tray(icon = BerillIcon, tooltip = "Berill", onAction = open)
+    Tray(icon = BerillIcon, tooltip = if (dev.akkraizen.berill.core.DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open)
   } else {
-    Tray(icon = BerillIcon, tooltip = "Berill", onAction = open) {
+    Tray(icon = BerillIcon, tooltip = if (dev.akkraizen.berill.core.DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open) {
       Item(TrayText.open(), onClick = open)
       Separator()
       Item(TrayText.exit(), onClick = onExit)

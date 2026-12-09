@@ -1,6 +1,7 @@
 package dev.akkraizen.berill.desktop.ui.window
 
 import androidx.compose.runtime.Composable
+import dev.akkraizen.berill.core.DesktopProfile
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -40,7 +41,7 @@ internal fun fitWindow(bounds: Rectangle, screens: List<Rectangle>): Rectangle {
 }
 
 internal class WindowPersistence(
-  private val file: File = File(System.getProperty("user.home"), ".berill/window.properties")
+  private val file: File = File(DesktopProfile.directory(), "window.properties")
 ) {
   fun read(): SavedWindow? = runCatching {
     val properties = Properties().apply { file.inputStream().use { load(it) } }

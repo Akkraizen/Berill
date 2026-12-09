@@ -22,7 +22,7 @@ fun createDesktopCore(
   desktop: DesktopIntegration? = null,
   mcp: ((BerillCore) -> McpAccess)? = null
 ): BerillCore {
-  val dir = desktopDataDirectory(File(System.getProperty("user.home")))
+  val dir = desktopDataDirectory(File(System.getProperty("user.home")), DesktopProfile.directoryName)
   val logs = File(dir, "logs")
   installFileLog(logs)
   AppLog.openLocation = { runCatching { Desktop.getDesktop().open(logs) } }

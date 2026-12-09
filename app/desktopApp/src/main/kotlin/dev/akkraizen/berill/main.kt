@@ -26,6 +26,7 @@ import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.interaction.HotKeys
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.BuildInfo
+import dev.akkraizen.berill.core.DesktopProfile
 import dev.akkraizen.berill.core.createDesktopCore
 import dev.akkraizen.berill.core.external.PLUGIN_RUNNER_FLAG
 import dev.akkraizen.berill.core.external.runPluginRunner
@@ -58,7 +59,7 @@ import kotlinx.coroutines.withContext
 fun main(args: Array<String>) {
   if (args.firstOrNull() == PLUGIN_RUNNER_FLAG)
     return runPluginRunner()
-  val dir = File(System.getProperty("user.home"), ".berill")
+  val dir = DesktopProfile.directory()
   if (args.firstOrNull() == EmbeddedMcp.BRIDGE_FLAG)
     return runMcpBridge(dir, DesktopVault(File(dir, "secrets")), appLauncher()?.let { launcher -> { startInBackground(launcher) } })
   val background = BACKGROUND_FLAG in args
@@ -84,7 +85,11 @@ private fun startInBackground(launcher: String) {
 }
 
 private fun createCore(desktop: DesktopIntegration, dir: File): BerillCore =
-  createDesktopCore(BerillPlugins, desktop) { core -> EmbeddedMcp(core, dir, appLauncher()) }
+  createDesktopCore(BerillPlugins, desktop) { core -> EmbeddedMcp(core, dir, appLauncher()) }.also { core ->
+    // A fresh development profile starts filled with sample data instead of onboarding into an empty app.
+    if (DesktopProfile.isDevelopment) runCatching { DemoData.seedIfEmpty(core) }
+      .onFailure { dev.akkraizen.berill.core.log.AppLog.error("demo", "seeding failed", it) }
+  }
 
 private fun app(
   instance: SingleInstance,
@@ -134,7 +139,7 @@ private fun app(
     Window(
       onCloseRequest = closeWindow,
       visible = windowVisible,
-      title = "Berill ${BuildInfo.VERSION_NAME}",
+      title = "Berill ${BuildInfo.VERSION_NAME}" + if (DesktopProfile.isDevelopment) " (dev)" else "",
       icon = BerillIcon,
       state = state,
       undecorated = !DesktopOs.isMac,

@@ -9,6 +9,7 @@ import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DesktopDataMigrationTest {
@@ -51,6 +52,21 @@ class DesktopDataMigrationTest {
           }
         }
       }
+    } finally { home.deleteRecursively() }
+  }
+
+  @Test
+  fun developmentProfileIsSeparateAndDoesNotInheritOlderInstallations() {
+    val home = Files.createTempDirectory("berill-dev-").toFile()
+    try {
+      val previousName = previousInstallationName()
+      File(home, ".$previousName/secrets/key").apply { parentFile.mkdirs(); writeText("saved-key") }
+      val target = desktopDataDirectory(home, DesktopProfile.DEVELOPMENT_DIRECTORY)
+      assertEquals(".berill-dev", target.name)
+      assertEquals(emptyList(), target.listFiles().orEmpty().toList())
+      assertTrue(DesktopProfile.isDevelopmentRun(null))
+      assertTrue(DesktopProfile.isDevelopmentRun(""))
+      assertFalse(DesktopProfile.isDevelopmentRun("C:\\Program Files\\Berill\\Berill.exe"))
     } finally { home.deleteRecursively() }
   }
 
