@@ -46,6 +46,7 @@ import dev.akkraizen.berill.plugins.nutrition.data.setTargets
 import dev.akkraizen.berill.plugins.nutrition.data.targetsOf
 import dev.akkraizen.berill.plugins.nutrition.data.weights
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
+import kotlin.math.abs
 
 @Composable
 internal fun NormPage(ctx: PluginContext) {
@@ -58,7 +59,7 @@ internal fun NormPage(ctx: PluginContext) {
           CalculationCard(prefs)
           OverridesCard(ctx, prefs)
         },
-        leftWeight = 1f
+        leftWeight = 1f,
       )
     }
   }
@@ -89,7 +90,7 @@ private fun ProfileCard(ctx: PluginContext, prefs: NutritionPrefs) {
       listOf(SEX_MALE, SEX_FEMALE),
       p.sex,
       { if (it == SEX_FEMALE) NutritionText.female() else NutritionText.male() },
-      { s -> updateProfile(ctx) { it.copy(sex = s) } }
+      { s -> updateProfile(ctx) { it.copy(sex = s) } },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       IntField(
@@ -98,7 +99,7 @@ private fun ProfileCard(ctx: PluginContext, prefs: NutritionPrefs) {
           v?.takeIf { it in 10..110 }?.let { a -> updateProfile(ctx) { it.copy(age = a) } }
         },
         NutritionText.age(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
       DoubleField(
         p.heightCm,
@@ -107,7 +108,7 @@ private fun ProfileCard(ctx: PluginContext, prefs: NutritionPrefs) {
             ?.let { h -> updateProfile(ctx) { it.copy(heightCm = h) } }
         },
         NutritionText.height(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
     }
     if (weightItems.isEmpty()) {
@@ -117,7 +118,7 @@ private fun ProfileCard(ctx: PluginContext, prefs: NutritionPrefs) {
           v?.takeIf { it in 20.0..400.0 }
             ?.let { w -> updateProfile(ctx) { it.copy(weightKg = w) } }
         },
-        NutritionText.weightKg()
+        NutritionText.weightKg(),
       )
       Hint(NutritionText.weightFromLog())
     } else {
@@ -126,24 +127,24 @@ private fun ProfileCard(ctx: PluginContext, prefs: NutritionPrefs) {
     DropdownField(
       label = NutritionText.activity(),
       options = ACTIVITY_LEVELS,
-      selected = ACTIVITY_LEVELS.minByOrNull { kotlin.math.abs(it - p.activity) },
+      selected = ACTIVITY_LEVELS.minByOrNull { abs(it - p.activity) },
       text = { NutritionText.activityLabel(it) },
-      onSelect = { a -> updateProfile(ctx) { it.copy(activity = a) } }
+      onSelect = { a -> updateProfile(ctx) { it.copy(activity = a) } },
     )
     Label(NutritionText.goal())
     ChoiceChips(
       listOf(GOAL_LOSE, GOAL_MAINTAIN, GOAL_GAIN),
       p.goal,
       { NutritionText.goalLabel(it) },
-      { g -> updateProfile(ctx) { it.copy(goal = g) } }
+      { g -> updateProfile(ctx) { it.copy(goal = g) } },
     )
     if (p.goal != GOAL_MAINTAIN) {
       Label(NutritionText.rate())
       ChoiceChips(
         RATES,
-        RATES.minByOrNull { kotlin.math.abs(it - p.rateKg) } ?: 0.5,
+        RATES.minByOrNull { abs(it - p.rateKg) } ?: 0.5,
         { NutritionText.rateLabel(it) },
-        { r -> updateProfile(ctx) { it.copy(rateKg = r) } }
+        { r -> updateProfile(ctx) { it.copy(rateKg = r) } },
       )
     }
   }
@@ -161,11 +162,11 @@ private fun CalculationCard(prefs: NutritionPrefs) {
           NutritionText.dailyTarget(),
           NutritionText.kcalValue(prefs.norm.kcal.toString())(),
           sub =
-            "${NutritionText.proteinShort()} ${prefs.norm.protein} · ${NutritionText.fatShort()} ${prefs.norm.fat} · ${NutritionText.carbsShort()} ${prefs.norm.carbs}",
-          tone = Tone.Good
-        )
+          "${NutritionText.proteinShort()} ${prefs.norm.protein} · ${NutritionText.fatShort()} ${prefs.norm.fat} · ${NutritionText.carbsShort()} ${prefs.norm.carbs}",
+          tone = Tone.Good,
+        ),
       ),
-      minTileWidth = 130.dp
+      minTileWidth = 130.dp,
     )
     Hint(NutritionText.formulaHint())
     Hint(NutritionText.minimumNote())
@@ -184,38 +185,38 @@ private fun OverridesCard(ctx: PluginContext, prefs: NutritionPrefs) {
         TextButton(onClick = { setTargets(ctx, Targets()) }) {
           Text(NutritionText.resetOverrides())
         }
-    }
+    },
   ) {
     Hint(NutritionText.overridesHint())
     IntField(
       t.kcal,
       { v -> updateTargets(ctx) { it.copy(kcal = v?.takeIf { k -> k > 0 }) } },
-      NutritionText.auto(NutritionText.kcalField(), c.kcal.toString())()
+      NutritionText.auto(NutritionText.kcalField(), c.kcal.toString())(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       IntField(
         t.protein,
         { v -> updateTargets(ctx) { it.copy(protein = v?.takeIf { g -> g >= 0 }) } },
         NutritionText.auto(NutritionText.proteinField(), c.protein.toString())(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
       IntField(
         t.fat,
         { v -> updateTargets(ctx) { it.copy(fat = v?.takeIf { g -> g >= 0 }) } },
         NutritionText.auto(NutritionText.fatField(), c.fat.toString())(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
       IntField(
         t.carbs,
         { v -> updateTargets(ctx) { it.copy(carbs = v?.takeIf { g -> g >= 0 }) } },
         NutritionText.auto(NutritionText.carbsField(), c.carbs.toString())(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
     }
     IntField(
       t.waterMl,
       { v -> updateTargets(ctx) { it.copy(waterMl = v?.takeIf { m -> m > 0 }) } },
-      NutritionText.auto(NutritionText.waterField(), c.waterMl.toString())()
+      NutritionText.auto(NutritionText.waterField(), c.waterMl.toString())(),
     )
     Label(NutritionText.glassSize())
     ChoiceChips(GLASS_SIZES, prefs.glassMl, { NutritionText.mlValue(it.toString())() }, { setGlass(ctx, it) })

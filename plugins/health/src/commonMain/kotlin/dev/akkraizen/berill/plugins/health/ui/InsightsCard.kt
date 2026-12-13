@@ -52,13 +52,24 @@ internal fun InsightsCard(ctx: PluginContext) {
       val key = date.toString()
       val mood = byMood[key] ?: return@mapNotNull null
       val activityDay = byActivity[key]
-      InsightDay(activityDay?.sleepMinutes ?: bySleep[key]?.minutes()?.toLong(), activityDay?.steps, mood.wellbeing, mood.mood, mood.energy)
+      InsightDay(
+        activityDay?.sleepMinutes ?: bySleep[key]?.minutes()?.toLong(),
+        activityDay?.steps,
+        mood.wellbeing,
+        mood.mood,
+        mood.energy,
+      )
     }
     insights(days, prefs.sleepGoalMinutes, prefs.stepsGoal)
   }
   SectionCard(HealthText.insights(), Icons.Outlined.Insights) {
-    Text(HealthText.insightsHint(INSIGHT_DAYS)(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (found.isEmpty()) EmptyHint(HealthText.insightsEmpty())
+    Text(
+      HealthText.insightsHint(INSIGHT_DAYS)(),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (found.isEmpty())
+      EmptyHint(HealthText.insightsEmpty())
     found.filter { abs(it.difference) >= 0.2 }.ifEmpty { found.take(2) }.take(MAX_SHOWN).forEach { InsightRow(it) }
   }
 }
@@ -68,23 +79,32 @@ private fun InsightRow(insight: Insight) {
   val colors = MaterialTheme.colorScheme
   val better = insight.difference >= 0
   Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Ic(if (insight.factor == InsightFactor.SLEEP) Icons.Outlined.Bedtime else Icons.Outlined.DirectionsWalk, tint = colors.primary)
+    Row(
+      Modifier.fillMaxWidth().padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Ic(
+        if (insight.factor ==
+          InsightFactor.SLEEP
+        ) Icons.Outlined.Bedtime else Icons.Outlined.DirectionsWalk,
+        tint = colors.primary,
+      )
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(insightSentence(insight), style = MaterialTheme.typography.bodyMedium)
         Text(
           listOfNotNull(
             HealthText.insightDays(insight.aboveDays, insight.belowDays)(),
-            strengthLabel(strength(insight.correlation))
+            strengthLabel(strength(insight.correlation)),
           ).joinToString(" · "),
           style = MaterialTheme.typography.bodySmall,
-          color = colors.onSurfaceVariant
+          color = colors.onSurfaceVariant,
         )
       }
       Text(
         (if (better) "+" else "−") + formatNumber(abs(insight.difference)),
         style = MaterialTheme.typography.titleMedium,
-        color = if (better) colors.primary else colors.error
+        color = if (better) colors.primary else colors.error,
       )
     }
   }
@@ -97,7 +117,9 @@ private fun metricLabel(metric: InsightMetric): String = when (metric) {
 }
 
 internal fun insightSentence(insight: Insight): String {
-  val threshold = if (insight.factor == InsightFactor.SLEEP) formatDuration(insight.threshold.toInt()) else formatNumber(insight.threshold)
+  val threshold = if (insight.factor ==
+    InsightFactor.SLEEP
+  ) formatDuration(insight.threshold.toInt()) else formatNumber(insight.threshold)
   val metric = metricLabel(insight.metric).lowercase()
   val above = formatNumber(insight.above)
   val below = formatNumber(insight.below)

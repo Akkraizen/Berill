@@ -19,18 +19,27 @@ internal fun HealthHomeCard(ctx: PluginContext) {
   val doses = rememberTodayDoses(ctx)
   val prefs = rememberHealthPrefs(ctx)
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (doses.isEmpty()) EmptyHint(HealthText.noDosesToday())
+    if (doses.isEmpty())
+      EmptyHint(HealthText.noDosesToday())
     else {
       DayProgress(doses)
       val open = doses.filter { it.intake?.status != IntakeStatus.TAKEN }.take(4)
-      if (open.isNotEmpty()) DoseList(ctx, open, prefs.doseStyle)
+      if (open.isNotEmpty())
+        DoseList(ctx, open, prefs.doseStyle)
     }
-    if (prefs.homeSummary) summary(ctx, today())?.let { day ->
-      val parts = listOfNotNull(
-        day.steps?.let { HealthText.stepsOfGoal(it, prefs.stepsGoal)() },
-        day.sleepMinutes?.let { HealthText.sleptValue(formatDuration(it.toInt()))() }
-      )
-      if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (prefs.homeSummary) {
+      summary(ctx, today())?.let { day ->
+        val parts = listOfNotNull(
+          day.steps?.let { HealthText.stepsOfGoal(it, prefs.stepsGoal)() },
+          day.sleepMinutes?.let { HealthText.sleptValue(formatDuration(it.toInt()))() },
+        )
+        if (parts.isNotEmpty())
+          Text(
+            parts.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+      }
     }
   }
 }

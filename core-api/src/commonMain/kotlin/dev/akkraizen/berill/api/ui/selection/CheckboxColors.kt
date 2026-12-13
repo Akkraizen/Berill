@@ -13,6 +13,6 @@ fun pastelCheckboxColors(): CheckboxColors {
   val fill = lerp(MaterialTheme.colorScheme.primary, Color.White, 0.35f)
   return CheckboxDefaults.colors(
     checkedColor = fill,
-    checkmarkColor = if (fill.luminance() > 0.179f) Color.Black else Color.White
+    checkmarkColor = if (fill.luminance() > 0.179f) Color.Black else Color.White,
   )
 }

@@ -18,6 +18,7 @@ import dev.akkraizen.berill.api.widgets.WidgetSize
 import dev.akkraizen.berill.api.widgets.WidgetTone
 import dev.akkraizen.berill.plugins.finance.FinancePlugin
 import dev.akkraizen.berill.plugins.finance.data.EXPENSE
+import dev.akkraizen.berill.plugins.finance.data.FinanceCategory
 import dev.akkraizen.berill.plugins.finance.data.operations
 import dev.akkraizen.berill.plugins.finance.data.opsOfMonth
 import dev.akkraizen.berill.plugins.finance.data.summary
@@ -31,7 +32,7 @@ internal fun expensesByCategory(ctx: PluginContext, month: YearMonth): List<Pair
   opsOfMonth(operations(ctx).all(), month)
     .map { it.value }
     .filter { it.kind == EXPENSE }
-    .groupBy { it.category ?: dev.akkraizen.berill.plugins.finance.data.FinanceCategory.OTHER.name }
+    .groupBy { it.category ?: FinanceCategory.OTHER.name }
     .mapValues { (_, list) -> list.sumOf { it.amount } }
     .toList()
     .sortedByDescending { it.second }
@@ -56,8 +57,8 @@ private class MonthWidget(private val ctx: PluginContext) : WidgetProvider {
         WidgetButton(
           FinanceText.addExpense(),
           WidgetAction.Open(route = FinancePlugin.ADD_ROUTE),
-          WidgetIcon.Add
-        )
+          WidgetIcon.Add,
+        ),
       ),
       blocks = listOf(
         WidgetBlock.Metrics(
@@ -65,34 +66,35 @@ private class MonthWidget(private val ctx: PluginContext) : WidgetProvider {
             WidgetMetric(
               FinanceText.widgetFree(),
               formatRub(s.free),
-              tone = if (s.free < 0) WidgetTone.Bad else WidgetTone.Accent
+              tone = if (s.free < 0) WidgetTone.Bad else WidgetTone.Accent,
             ),
             WidgetMetric(FinanceText.income(), formatRub(s.income), tone = WidgetTone.Good),
-            WidgetMetric(FinanceText.expenses(), formatRub(s.expense), tone = WidgetTone.Bad)
-          )
-        )
+            WidgetMetric(FinanceText.expenses(), formatRub(s.expense), tone = WidgetTone.Bad),
+          ),
+        ),
       ) + byCategory.take(CATEGORIES).map { (category, sum) ->
         WidgetBlock.Bar(
           FinanceText.categoryLabel(category),
           formatRub(sum),
           (sum / max).toFloat(),
-          WidgetTone.Warn
+          WidgetTone.Warn,
         )
-      }
+      },
     )
   }
 
   override suspend fun summary(request: WidgetRequest): WidgetRow? {
     val month = YearMonth.current()
     val s = summary(operations(ctx).all(), month)
-    if (s.income == 0.0 && s.expense == 0.0) return null
+    if (s.income == 0.0 && s.expense == 0.0)
+      return null
     return WidgetRow(
       title = FinanceText.title(),
       subtitle = "${FinanceText.expenses()}: ${formatRub(s.expense)}",
       trailing = formatRub(s.free),
       action = WidgetAction.Open(pluginId = FinancePlugin.id),
       tone = if (s.free < 0) WidgetTone.Bad else WidgetTone.Normal,
-      icon = WidgetIcon.Money
+      icon = WidgetIcon.Money,
     )
   }
 
@@ -126,17 +128,17 @@ private class QuickExpenseWidget(private val ctx: PluginContext) : WidgetProvide
             WidgetButton(
               FinanceText.categoryLabel(it),
               WidgetAction.Open(route = FinancePlugin.ADD_ROUTE + it),
-              WidgetIcon.Add
+              WidgetIcon.Add,
             )
           } +
             WidgetButton(
               FinanceText.widgetOther(),
               WidgetAction.Open(route = FinancePlugin.ADD_ROUTE),
               WidgetIcon.Money,
-              primary = true
-            )
-        )
-      )
+              primary = true,
+            ),
+        ),
+      ),
     )
   }
 

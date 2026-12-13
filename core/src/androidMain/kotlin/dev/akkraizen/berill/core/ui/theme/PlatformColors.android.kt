@@ -9,7 +9,8 @@ import androidx.compose.ui.platform.LocalContext
 
 @Composable
 internal actual fun platformDynamicColorScheme(dark: Boolean): ColorScheme? {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+    return null
   val context = LocalContext.current
   return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 }

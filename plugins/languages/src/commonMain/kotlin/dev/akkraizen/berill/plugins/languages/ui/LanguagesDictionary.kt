@@ -1,12 +1,8 @@
 package dev.akkraizen.berill.plugins.languages.ui
 
-import dev.akkraizen.berill.api.ui.layout.rememberListLayout
-import dev.akkraizen.berill.api.ui.layout.ListLayoutSwitcher
-import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
-import dev.akkraizen.berill.api.ui.layout.ListLayout
-import dev.akkraizen.berill.api.ui.layout.CardGrid
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,21 +33,29 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.fields.SearchField
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
+import dev.akkraizen.berill.api.ui.layout.CardGrid
 import dev.akkraizen.berill.api.ui.layout.DetailHeader
+import dev.akkraizen.berill.api.ui.layout.ListLayout
+import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
+import dev.akkraizen.berill.api.ui.layout.ListLayoutSwitcher
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.rememberListLayout
+import dev.akkraizen.berill.api.ui.selection.BerillTabs
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import dev.akkraizen.berill.plugins.languages.data.LanguageSelection
 import dev.akkraizen.berill.plugins.languages.data.PHRASES_SECTION
 import dev.akkraizen.berill.plugins.languages.data.WORDS_SECTION
 import dev.akkraizen.berill.plugins.languages.data.Word
+import dev.akkraizen.berill.plugins.languages.data.WordSection
 import dev.akkraizen.berill.plugins.languages.data.byCode
 import dev.akkraizen.berill.plugins.languages.data.rememberLanguages
 import dev.akkraizen.berill.plugins.languages.data.selected
 import dev.akkraizen.berill.plugins.languages.data.words
 import dev.akkraizen.berill.plugins.languages.i18n.LanguagesText
 
-internal val DICTIONARY_LAYOUT = ListLayoutKey("dictionaryLayout", listOf(ListLayout.ROWS, ListLayout.CARDS), ListLayout.ROWS)
+internal val DICTIONARY_LAYOUT =
+  ListLayoutKey("dictionaryLayout", listOf(ListLayout.ROWS, ListLayout.CARDS), ListLayout.ROWS)
 
 @Composable
 internal fun DictionaryScreen(ctx: PluginContext) {
@@ -95,66 +99,27 @@ internal fun DictionaryScreen(ctx: PluginContext) {
           languages.map { it.code },
           lang,
           { languages.byCode(it).let { x -> "${x.flag} ${x.name}" } },
-          { LanguageSelection.code = it }
+          { LanguageSelection.code = it },
         )
       }
     item { SearchField(query, { query = it }, LanguagesText.searchPlaceholder()) }
     item {
-      ChoiceChips(
-        listOf(WORDS_SECTION, PHRASES_SECTION),
-        section,
-        { LanguagesText.sectionLabel(it) },
-        { section = it })
+      SectionTabs(section) { section = it }
     }
-    if (shown.isEmpty()) item { EmptyHint(LanguagesText.nothingFound()) }
-    if (layout == ListLayout.CARDS && shown.isNotEmpty()) item {
-      CardGrid(shown, minCardWidth = 190.dp) { entry, modifier ->
-        val w = entry.value
-        Surface(onClick = { editing = entry }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
-          Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(w.word, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            w.pron?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-            Text(w.translation, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val meta = listOfNotNull(w.pos, w.lesson).joinToString(" · ")
-            if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
+    if (shown.isEmpty())
+      item { EmptyHint(LanguagesText.nothingFound()) }
+    if (layout == ListLayout.CARDS && shown.isNotEmpty())
+      item {
+        CardGrid(shown, minCardWidth = 190.dp) { entry, modifier ->
+          WordCard(entry.value, onClick = { editing = entry }, modifier)
         }
       }
-    }
-    if (layout == ListLayout.ROWS) shown.forEach { entry ->
-      item(key = entry.id) {
-        val w = entry.value
-        Surface(
-          onClick = { editing = entry },
-          shape = MaterialTheme.shapes.large,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
-          modifier = Modifier.fillMaxWidth().animateItem()
-        ) {
-          Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-              Text(w.word, style = MaterialTheme.typography.titleMedium)
-              w.pron?.let {
-                Text(
-                  it,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-              }
-            }
-            Column(Modifier.weight(1f)) {
-              Text(w.translation)
-              val meta = listOfNotNull(w.pos, w.lesson).joinToString(" · ")
-              if (meta.isNotEmpty())
-                Text(
-                  meta,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-          }
+    if (layout == ListLayout.ROWS)
+      shown.forEach { entry ->
+        item(key = entry.id) {
+          WordRow(entry.value, onClick = { editing = entry }, Modifier.animateItem())
         }
       }
-    }
   }
 
   editing?.let { item ->
@@ -169,7 +134,7 @@ internal fun DictionaryScreen(ctx: PluginContext) {
       onDelete = {
         collection.delete(item.id)
         editing = null
-      }
+      },
     )
   }
   if (adding)
@@ -181,7 +146,7 @@ internal fun DictionaryScreen(ctx: PluginContext) {
         collection.save(ctx.data.newId(), it)
         adding = false
       },
-      onDelete = null
+      onDelete = null,
     )
 }
 
@@ -191,7 +156,7 @@ private fun WordDialog(
   languageName: String,
   onDismiss: () -> Unit,
   onSave: (Word) -> Unit,
-  onDelete: (() -> Unit)?
+  onDelete: (() -> Unit)?,
 ) {
   var word by remember { mutableStateOf(initial.word) }
   var pron by remember { mutableStateOf(initial.pron ?: "") }
@@ -208,14 +173,14 @@ private fun WordDialog(
         pron = pron.trim().ifEmpty { null },
         translation = translation.trim(),
         pos = pos.trim().ifEmpty { null }.takeIf { section == WORDS_SECTION },
-        lesson = lesson.trim().ifEmpty { null }
-      )
+        lesson = lesson.trim().ifEmpty { null },
+      ),
     )
   }
   DialogKeys(
     onConfirm = confirm,
     confirmEnabled = word.isNotBlank() && translation.isNotBlank(),
-    onDismiss = onDismiss
+    onDismiss = onDismiss,
   )
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -224,37 +189,34 @@ private fun WordDialog(
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceChips(
-          listOf(WORDS_SECTION, PHRASES_SECTION),
-          section,
-          { LanguagesText.sectionLabel(it) },
-          { section = it }
-        )
-        BerillTextField(word, { word = it }, label = { Text(languageName, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
+        SectionTabs(section) { section = it }
+        BerillTextField(word, {
+          word = it
+        }, label = { Text(languageName, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
         BerillTextField(
           pron,
           { pron = it },
           label = { Text(LanguagesText.pronunciation(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         BerillTextField(
           translation,
           { translation = it },
           label = { Text(LanguagesText.translation(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         if (section == WORDS_SECTION)
           BerillTextField(
             pos,
             { pos = it },
             label = { Text(LanguagesText.partOfSpeech(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            singleLine = true
+            singleLine = true,
           )
         BerillTextField(
           lesson,
           { lesson = it },
           label = { Text(LanguagesText.lesson(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         if (onDelete != null)
           TextButton(onClick = { askDelete = true }) {
@@ -269,7 +231,7 @@ private fun WordDialog(
         Text(LanguagesText.save())
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } },
   )
   if (askDelete && onDelete != null)
     ConfirmDialog(
@@ -277,6 +239,80 @@ private fun WordDialog(
       LanguagesText.deleteEntryText(),
       confirm = LanguagesText.delete(),
       onConfirm = onDelete,
-      onDismiss = { askDelete = false }
+      onDismiss = { askDelete = false },
     )
+}
+
+private val DICTIONARY_SECTIONS = listOf(WORDS_SECTION, PHRASES_SECTION)
+
+/** Words / phrases switch, styled like the section page tabs. */
+@Composable
+private fun SectionTabs(section: WordSection, onSelect: (WordSection) -> Unit) {
+  BerillTabs(
+    DICTIONARY_SECTIONS.map { LanguagesText.sectionLabel(it) },
+    DICTIONARY_SECTIONS.indexOf(section).coerceAtLeast(0),
+    { onSelect(DICTIONARY_SECTIONS[it]) },
+    contentPadding = PaddingValues(0.dp),
+  )
+}
+
+/** Part of speech and lesson of a word, or an empty string. */
+private fun wordMeta(word: Word): String = listOfNotNull(word.pos, word.lesson).joinToString(" · ")
+
+@Composable
+private fun WordCard(word: Word, onClick: () -> Unit, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    onClick = onClick,
+    shape = MaterialTheme.shapes.large,
+    color = colors.surfaceContainerHigh,
+    modifier = modifier,
+  ) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(word.word, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      word.pron?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+      }
+      Text(
+        word.translation,
+        style = MaterialTheme.typography.bodyLarge,
+        color = colors.primary,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+      )
+      val meta = wordMeta(word)
+      if (meta.isNotEmpty())
+        Text(
+          meta,
+          style = MaterialTheme.typography.labelSmall,
+          color = colors.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+    }
+  }
+}
+
+@Composable
+private fun WordRow(word: Word, onClick: () -> Unit, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    onClick = onClick,
+    shape = MaterialTheme.shapes.large,
+    color = colors.surfaceContainerHigh,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(Modifier.weight(1f)) {
+        Text(word.word, style = MaterialTheme.typography.titleMedium)
+        word.pron?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+      }
+      Column(Modifier.weight(1f)) {
+        Text(word.translation)
+        val meta = wordMeta(word)
+        if (meta.isNotEmpty())
+          Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+      }
+    }
+  }
 }

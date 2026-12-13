@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.akkraizen.berill.api.i18n.I18n
@@ -32,7 +33,7 @@ internal fun QuickNoteDialog(core: BerillCore, onDismiss: () -> Unit) {
         recent.map { it.value.copy(updatedAt = 0) }, { it.displayTitle() }, { note = it })
       BerillTextField(note.title, { note = note.copy(title = it) }, Modifier.fillMaxWidth(), placeholder = { Text(CoreText.titlePlaceholder()) }, singleLine = true)
       MarkdownEditor(note.body, { note = note.copy(body = it) }, Modifier.fillMaxWidth().heightIn(min = 180.dp), placeholder = CoreText.bodyPlaceholder(), lineNumbers = preferences.lineNumbers,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = preferences.fontSize.sp, fontFamily = if (preferences.monospace) androidx.compose.ui.text.font.FontFamily.Monospace else MaterialTheme.typography.bodyLarge.fontFamily))
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = preferences.fontSize.sp, fontFamily = if (preferences.monospace) FontFamily.Monospace else MaterialTheme.typography.bodyLarge.fontFamily))
       QuickDraftActions { draft.reset(Note()) }
       QuickSaveButtons(valid, onDismiss) { again ->
         core.connections.errors.run(FailureOperation.COMMAND) {
@@ -41,7 +42,8 @@ internal fun QuickNoteDialog(core: BerillCore, onDismiss: () -> Unit) {
           val saved = core.notes.get(id)
           entries.created { if (core.notes.get(id) == saved) { core.notes.delete(id); true } else false }
           draft.reset(Note())
-          if (!again) onDismiss()
+          if (!again)
+            onDismiss()
         }
       }
     }

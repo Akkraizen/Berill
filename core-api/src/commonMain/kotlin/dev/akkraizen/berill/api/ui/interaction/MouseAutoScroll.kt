@@ -1,8 +1,8 @@
 package dev.akkraizen.berill.api.ui.interaction
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,16 +12,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -40,10 +40,11 @@ fun Modifier.mouseAutoScroll(state: ScrollableState): Modifier {
   return this
     .pointerHoverIcon(
       if (active) autoScrollCursor(direction) else PointerIcon.Default,
-      overrideDescendants = active
+      overrideDescendants = active,
     )
     .pointerInput(state, density, focused) {
-      if (!focused) return@pointerInput
+      if (!focused)
+        return@pointerInput
       coroutineScope {
         var scrolling: Job? = null
         var distance = 0f
@@ -94,7 +95,8 @@ private suspend fun ScrollableState.autoScroll(density: Float, distance: () -> F
       val elapsedSeconds = ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
       previousFrame = frame
       val speed = autoScrollSpeed(distance() / density)
-      if (speed != 0f) scrollBy(speed * density * elapsedSeconds)
+      if (speed != 0f)
+        scrollBy(speed * density * elapsedSeconds)
     }
   }
 }

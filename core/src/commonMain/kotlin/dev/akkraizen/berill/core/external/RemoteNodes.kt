@@ -59,40 +59,52 @@ import dev.akkraizen.berill.api.ui.selection.pastelCheckboxColors
 import dev.akkraizen.berill.sdk.ButtonStyle
 import dev.akkraizen.berill.sdk.Keyboard
 import dev.akkraizen.berill.sdk.TextStyle
-import dev.akkraizen.berill.sdk.Tone as RemoteTone
 import dev.akkraizen.berill.sdk.UiNode
 import kotlinx.coroutines.delay
+import dev.akkraizen.berill.sdk.Tone as RemoteTone
 
-internal fun remoteIcon(name: String?): ImageVector? =
-  when (name) {
-    null,
-    "" -> null
+internal fun remoteIcon(name: String?): ImageVector? = when (name) {
+  null,
+  "",
+  -> null
 
-    "add" -> BerillIcons.Add
-    "delete" -> BerillIcons.Delete
-    "edit" -> BerillIcons.Edit
-    "check" -> BerillIcons.Check
-    "close" -> BerillIcons.Close
-    "star" -> BerillIcons.Star
-    "star_outline" -> BerillIcons.StarOutline
-    "back" -> BerillIcons.Back
-    "next" -> BerillIcons.Next
-    "prev" -> BerillIcons.Prev
-    "search" -> Icons.Outlined.Search
-    "settings" -> Icons.Outlined.Settings
-    "info" -> Icons.Outlined.Info
-    else -> BerillIcons.catalog[name]
-  }
+  "add" -> BerillIcons.Add
 
-private fun RemoteTone.toTone(): Tone =
-  when (this) {
-    RemoteTone.Normal -> Tone.Normal
-    RemoteTone.Muted -> Tone.Muted
-    RemoteTone.Good -> Tone.Good
-    RemoteTone.Bad -> Tone.Bad
-    RemoteTone.Warn -> Tone.Warn
-    RemoteTone.Info -> Tone.Info
-  }
+  "delete" -> BerillIcons.Delete
+
+  "edit" -> BerillIcons.Edit
+
+  "check" -> BerillIcons.Check
+
+  "close" -> BerillIcons.Close
+
+  "star" -> BerillIcons.Star
+
+  "star_outline" -> BerillIcons.StarOutline
+
+  "back" -> BerillIcons.Back
+
+  "next" -> BerillIcons.Next
+
+  "prev" -> BerillIcons.Prev
+
+  "search" -> Icons.Outlined.Search
+
+  "settings" -> Icons.Outlined.Settings
+
+  "info" -> Icons.Outlined.Info
+
+  else -> BerillIcons.catalog[name]
+}
+
+private fun RemoteTone.toTone(): Tone = when (this) {
+  RemoteTone.Normal -> Tone.Normal
+  RemoteTone.Muted -> Tone.Muted
+  RemoteTone.Good -> Tone.Good
+  RemoteTone.Bad -> Tone.Bad
+  RemoteTone.Warn -> Tone.Warn
+  RemoteTone.Info -> Tone.Info
+}
 
 @Composable
 internal fun RemoteNodes(nodes: List<UiNode>, spacing: Int = 10, onAction: (String, String?) -> Unit) {
@@ -103,11 +115,10 @@ internal fun RemoteNodes(nodes: List<UiNode>, spacing: Int = 10, onAction: (Stri
 
 @Composable
 private fun RowScope.RowChild(node: UiNode, onAction: (String, String?) -> Unit) {
-  if (node is UiNode.Weighted) {
+  if (node is UiNode.Weighted)
     Box(Modifier.weight(node.weight.coerceIn(0.05f, 20f))) { RemoteNode(node.child, onAction) }
-  } else {
+  else
     RemoteNode(node, onAction)
-  }
 }
 
 @Composable
@@ -115,16 +126,18 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
   val colors = MaterialTheme.colorScheme
   when (node) {
     is UiNode.Column -> RemoteNodes(node.children, node.spacing, onAction)
+
     is UiNode.Row ->
       Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(node.spacing.coerceIn(0, 48).dp)
+        horizontalArrangement = Arrangement.spacedBy(node.spacing.coerceIn(0, 48).dp),
       ) {
         node.children.forEach { RowChild(it, onAction) }
       }
 
     is UiNode.Weighted -> RemoteNode(node.child, onAction)
+
     is UiNode.Text ->
       Text(
         node.text,
@@ -135,15 +148,16 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
           TextStyle.Label -> MaterialTheme.typography.labelLarge
           TextStyle.Caption -> MaterialTheme.typography.bodySmall
         },
-        color = node.tone.toTone().color()
+        color = node.tone.toTone().color(),
       )
 
     is UiNode.Header -> DetailHeader(node.title, remoteIcon(node.icon))
+
     is UiNode.Card ->
       SectionCard(
         title = node.title,
         icon = remoteIcon(node.icon),
-        onTitleClick = node.action?.let { a -> { onAction(a, null) } }
+        onTitleClick = node.action?.let { a -> { onAction(a, null) } },
       ) {
         node.children.forEach { RemoteNode(it, onAction) }
       }
@@ -159,6 +173,7 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
       val click = { onAction(node.action, null) }
       when (node.style) {
         ButtonStyle.Filled -> Button(onClick = click, enabled = node.enabled, content = content)
+
         ButtonStyle.Tonal ->
           FilledTonalButton(onClick = click, enabled = node.enabled, content = content)
 
@@ -175,9 +190,12 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
       }
 
     is UiNode.TextField -> key(node.key) { RemoteTextField(node, onAction) }
+
     is UiNode.Checkbox ->
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(colors = pastelCheckboxColors(), checked = node.checked, onCheckedChange = { onAction(node.action, it.toString()) })
+        Checkbox(colors = pastelCheckboxColors(), checked = node.checked, onCheckedChange = {
+          onAction(node.action, it.toString())
+        })
         Text(node.label)
       }
 
@@ -192,27 +210,28 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
         options = node.options.map { it.id },
         selected = node.selected ?: "",
         label = { id -> node.options.firstOrNull { it.id == id }?.label ?: id },
-        onSelect = { onAction(node.action, it) }
+        onSelect = { onAction(node.action, it) },
       )
 
     is UiNode.Stats ->
       StatTiles(
         node.items.map {
           Stat(it.label, it.value, it.sub, it.tone.toTone(), remoteIcon(it.icon))
-        }
+        },
       )
 
     is UiNode.Progress -> ProgressLine(node.fraction)
+
     is UiNode.ListItem ->
       Row(
         Modifier.fillMaxWidth()
           .then(
             node.action?.let { a ->
               Modifier.interactive(bleed = 6.dp) { onAction(a, null) }
-            } ?: Modifier
+            } ?: Modifier,
           ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         remoteIcon(node.icon)?.let { Ic(it, tint = colors.primary) }
         Column(Modifier.weight(1f)) {
@@ -225,7 +244,9 @@ internal fun RemoteNode(node: UiNode, onAction: (String, String?) -> Unit) {
       }
 
     UiNode.Divider -> HorizontalDivider(color = colors.outlineVariant)
+
     is UiNode.Spacer -> Spacer(Modifier.height(node.height.coerceIn(0, 96).dp))
+
     is UiNode.Empty -> EmptyHint(node.text)
 
     is UiNode.Image ->
@@ -263,7 +284,7 @@ private fun RemoteTextField(node: UiNode.TextField, onAction: (String, String?) 
         Keyboard.Text -> KeyboardType.Text
         Keyboard.Number -> KeyboardType.Number
         Keyboard.Decimal -> KeyboardType.Decimal
-      }
+      },
     ),
     modifier = Modifier.fillMaxWidth(),
     onSubmit = node.submitAction?.let { submit ->
@@ -274,6 +295,6 @@ private fun RemoteTextField(node: UiNode.TextField, onAction: (String, String?) 
         }
         onAction(submit, text)
       }
-    }
+    },
   )
 }

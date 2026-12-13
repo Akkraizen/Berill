@@ -24,8 +24,8 @@ import dev.akkraizen.berill.plugins.health.data.IntakeStatus
 import dev.akkraizen.berill.plugins.health.data.WellbeingDay
 import dev.akkraizen.berill.plugins.health.data.dosesOn
 import dev.akkraizen.berill.plugins.health.data.intakes
-import dev.akkraizen.berill.plugins.health.data.rememberHealthPrefs
 import dev.akkraizen.berill.plugins.health.data.medications
+import dev.akkraizen.berill.plugins.health.data.rememberHealthPrefs
 import dev.akkraizen.berill.plugins.health.data.wellbeing
 import dev.akkraizen.berill.plugins.health.i18n.HealthText
 
@@ -50,8 +50,10 @@ internal fun rememberTodayDoses(ctx: PluginContext): List<Dose> {
 
 internal fun toggleDose(ctx: PluginContext, dose: Dose, status: IntakeStatus = IntakeStatus.TAKEN) {
   val log = intakes(ctx)
-  if (dose.intake?.status == status) log.delete(dose.id)
-  else log.save(dose.id, Intake(dose.medicationId, dose.date, dose.time, status, nowMillis()))
+  if (dose.intake?.status == status)
+    log.delete(dose.id)
+  else
+    log.save(dose.id, Intake(dose.medicationId, dose.date, dose.time, status, nowMillis()))
 }
 
 @Composable
@@ -59,7 +61,8 @@ internal fun DosesCard(ctx: PluginContext) {
   val doses = rememberTodayDoses(ctx)
   val prefs = rememberHealthPrefs(ctx)
   SectionCard(HealthText.todayDoses(), Icons.Outlined.Medication) {
-    if (doses.isEmpty()) EmptyHint(HealthText.noDosesToday())
+    if (doses.isEmpty())
+      EmptyHint(HealthText.noDosesToday())
     else {
       DayProgress(doses)
       DoseList(ctx, doses, prefs.doseStyle)
@@ -77,7 +80,10 @@ private fun QuickWellbeingCard(ctx: PluginContext) {
   val day by remember(collection, key) { collection.observe(key) }.collectAsState(collection.get(key))
   val current = day ?: WellbeingDay(key)
   fun update(next: WellbeingDay) {
-    if (next.isEmpty) collection.delete(key) else collection.save(key, next)
+    if (next.isEmpty)
+      collection.delete(key)
+    else
+      collection.save(key, next)
   }
   SectionCard(HealthText.howAreYou(), Icons.Outlined.SentimentSatisfied, onTitleClick = {
     ctx.nav.openPlugin(HealthPlugin.id, page = HealthPlugin.PAGE_WELLBEING)
@@ -86,6 +92,11 @@ private fun QuickWellbeingCard(ctx: PluginContext) {
     RatingRow(HealthText.mood(), current.mood) { update(current.copy(mood = it)) }
     RatingRow(HealthText.energy(), current.energy) { update(current.copy(energy = it)) }
     if (current.symptoms.isNotEmpty())
-      Text(current.symptoms.joinToString { "${it.name} (${severityLabel(it.severity)})" }, style = MaterialTheme.typography.bodySmall)
+      Text(
+        current.symptoms.joinToString {
+          "${it.name} (${severityLabel(it.severity)})"
+        },
+        style = MaterialTheme.typography.bodySmall,
+      )
   }
 }

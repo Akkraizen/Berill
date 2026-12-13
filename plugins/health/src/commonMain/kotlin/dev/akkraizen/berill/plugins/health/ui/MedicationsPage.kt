@@ -1,15 +1,22 @@
 package dev.akkraizen.berill.plugins.health.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -34,6 +41,7 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.dialogs.ConfirmDialog
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
@@ -42,10 +50,13 @@ import dev.akkraizen.berill.api.ui.fields.parseClock
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.layout.PageActions
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.minusDays
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
-import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.ui.toDateOrNull
+import dev.akkraizen.berill.api.ui.today
+import dev.akkraizen.berill.plugins.health.data.Intake
+import dev.akkraizen.berill.plugins.health.data.IntakeStatus
 import dev.akkraizen.berill.plugins.health.data.Medication
 import dev.akkraizen.berill.plugins.health.data.MedicationKind
 import dev.akkraizen.berill.plugins.health.data.intakes
@@ -58,8 +69,12 @@ private const val NEW = ""
 internal fun MedicationsPage(ctx: PluginContext) {
   val collection = remember(ctx) { medications(ctx) }
   val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val log by remember(ctx) { intakes(ctx).observe() }.collectAsState(emptyList())
   var editing by remember { mutableStateOf<String?>(null) }
-  val sorted = all.sortedWith(compareBy({ !it.value.active }, { it.value.name.lowercase() }))
+  val day = today()
+  val intakeMap = remember(log) { log.associate { it.id to it.value } }
+  val (active, inactive) = all.sortedBy { it.value.name.lowercase() }
+    .partition { it.value.active && !it.value.finished(day) }
 
   PluginList {
     item {
@@ -71,13 +86,28 @@ internal fun MedicationsPage(ctx: PluginContext) {
         }
       }
     }
-    item {
-      SectionCard {
-        if (sorted.isEmpty()) EmptyHint(HealthText.noMedications())
-        sorted.forEach { item -> MedicationRow(item) { editing = item.id } }
+    if (all.isEmpty())
+      item { SectionCard { EmptyHint(HealthText.noMedications()) } }
+    else
+      item { MedicationOverview(all, intakeMap, day) }
+    if (active.isNotEmpty()) {
+      item { SectionTitle(HealthText.medsActiveTitle(), active.size) }
+      item {
+        MedicationGrid(active) { med, modifier ->
+          MedicationCard(med, intakeMap, day, modifier) { editing = med.id }
+        }
       }
     }
-    item { IntakeHistory(ctx, all) }
+    if (inactive.isNotEmpty()) {
+      item { SectionTitle(HealthText.medsInactiveTitle(), inactive.size) }
+      item {
+        MedicationGrid(inactive) { med, modifier ->
+          MedicationCard(med, intakeMap, day, modifier) { editing = med.id }
+        }
+      }
+    }
+    if (log.isNotEmpty())
+      item { IntakeHistory(log.map { it.value }, all) }
   }
 
   editing?.let { id ->
@@ -89,57 +119,88 @@ internal fun MedicationsPage(ctx: PluginContext) {
         collection.save(key, value.copy(createdAt = current?.createdAt ?: nowMillis()))
         editing = null
       },
-      onDelete = if (id == NEW) null else ({
-        collection.delete(id)
-        editing = null
-      }),
-      onDismiss = { editing = null }
+      onDelete = if (id == NEW) null else (
+        {
+          collection.delete(id)
+          editing = null
+        }
+        ),
+      onDismiss = { editing = null },
     )
   }
 }
 
 @Composable
-private fun MedicationRow(item: Item<Medication>, onClick: () -> Unit) {
-  val med = item.value
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Column(Modifier.weight(1f)) {
-      Text(med.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        color = if (med.active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-      val schedule = med.sortedTimes().joinToString(", ").ifEmpty { HealthText.anyTime() }
-      val details = listOfNotNull(
-        kindLabel(med.kind),
-        med.dose?.takeIf { it.isNotBlank() },
-        schedule,
-        if (med.everyDays > 1) HealthText.everyDays(med.everyDays)() else null,
-        if (!med.active) HealthText.paused() else null
-      )
-      Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    IconButton(onClick = onClick) { Ic(BerillIcons.Edit, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-  }
-}
-
-@Composable
-private fun IntakeHistory(ctx: PluginContext, meds: List<Item<Medication>>) {
-  val log by remember(ctx) { intakes(ctx).observe() }.collectAsState(emptyList())
-  if (log.isEmpty()) return
-  val names = meds.associate { it.id to it.value.name }
+private fun IntakeHistory(log: List<Intake>, meds: List<Item<Medication>>) {
+  val names = meds.associate { it.id to it.value }
+  val day = today()
+  val colors = MaterialTheme.colorScheme
+  val recent = log.sortedWith(compareByDescending<Intake> { it.date }.thenByDescending { it.time ?: "" }).take(40)
   SectionCard(HealthText.history(), Icons.Outlined.History) {
-    log.map { it.value }.sortedWith(compareByDescending<dev.akkraizen.berill.plugins.health.data.Intake> { it.date }.thenByDescending { it.time ?: "" })
-      .take(40)
-      .forEach { intake ->
-        val day = intake.date.toDateOrNull()?.let { if (it == today()) HealthText.today() else it.toString() } ?: intake.date
-        val status = if (intake.status == dev.akkraizen.berill.plugins.health.data.IntakeStatus.TAKEN) HealthText.taken() else HealthText.skipped()
-        Text(
-          listOfNotNull(day, intake.time, names[intake.medication] ?: HealthText.deleted(), status).joinToString(" · "),
-          style = MaterialTheme.typography.bodySmall
-        )
+    recent.groupBy { it.date }.forEach { (date, entries) ->
+      val parsed = date.toDateOrNull()
+      Text(
+        when (parsed) {
+          day -> HealthText.today()
+          day.minusDays(1) -> HealthText.yesterday()
+          null -> date
+          else -> parsed.dayMonth()
+        },
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.primary,
+        modifier = Modifier.padding(top = 4.dp),
+      )
+      entries.forEach { intake ->
+        val med = names[intake.medication]
+        val taken = intake.status == IntakeStatus.TAKEN
+        Row(
+          Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Box(
+            Modifier.size(22.dp).background(if (taken) colors.primary else colors.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            Ic(
+              if (taken) Icons.Outlined.Check else Icons.Outlined.Close,
+              size = 14.dp,
+              tint = if (taken) colors.onPrimary else colors.onSurfaceVariant,
+            )
+          }
+          Text(
+            intake.time ?: "—",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.width(40.dp),
+          )
+          med?.let { Ic(medicationIcon(it.kind), size = 16.dp, tint = colors.onSurfaceVariant) }
+          Text(
+            med?.name ?: HealthText.deleted(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (taken) colors.onSurface else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+          )
+          Text(
+            if (taken) HealthText.taken() else HealthText.skipped(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+          )
+        }
       }
+    }
   }
 }
 
 @Composable
-private fun MedicationDialog(initial: Medication?, onSave: (Medication) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun MedicationDialog(
+  initial: Medication?,
+  onSave: (Medication) -> Unit,
+  onDelete: (() -> Unit)?,
+  onDismiss: () -> Unit,
+) {
   var name by remember { mutableStateOf(initial?.name ?: "") }
   var kind by remember { mutableStateOf(initial?.kind ?: MedicationKind.MEDICATION) }
   var dose by remember { mutableStateOf(initial?.dose ?: "") }
@@ -164,35 +225,51 @@ private fun MedicationDialog(initial: Medication?, onSave: (Medication) -> Unit,
     title = { Text(if (initial == null) HealthText.newMedication() else HealthText.editMedication()) },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BerillTextField(name, { name = it.take(120) }, label = { Text(HealthText.name()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        BerillTextField(name, {
+          name = it.take(120)
+        }, label = { Text(HealthText.name()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ChoiceChips(MedicationKind.entries, kind, ::kindLabel, { kind = it })
-        BerillTextField(dose, { dose = it.take(60) }, label = { Text(HealthText.dose()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        BerillTextField(dose, {
+          dose = it.take(60)
+        }, label = { Text(HealthText.dose()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         BerillTextField(
-          times, { times = it.take(120) },
+          times,
+          { times = it.take(120) },
           label = { Text(HealthText.times()) },
           placeholder = { Text("08:00, 20:00") },
           supportingText = { Text(HealthText.timesHint()) },
           isError = !timesValid,
           singleLine = true,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
         )
         BerillTextField(
-          every, { every = it.filter(Char::isDigit).take(3) },
+          every,
+          { every = it.filter(Char::isDigit).take(3) },
           label = { Text(HealthText.everyDaysLabel()) },
           isError = everyDays == null,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           singleLine = true,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
         )
         DateField(start, { start = it }, HealthText.startDate())
         DateField(end, { end = it }, HealthText.endDate())
-        if (!rangeValid) Text(HealthText.badRange(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (!rangeValid)
+          Text(
+            HealthText.badRange(),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+          )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Switch(checked = active, onCheckedChange = { active = it })
           Text(HealthText.activeLabel())
         }
-        BerillTextField(notes, { notes = it.take(500) }, label = { Text(HealthText.notes()) }, modifier = Modifier.fillMaxWidth())
-        if (onDelete != null) TextButton(onClick = { confirmDelete = true }) { Text(UiText.delete(), color = MaterialTheme.colorScheme.error) }
+        BerillTextField(notes, {
+          notes = it.take(500)
+        }, label = { Text(HealthText.notes()) }, modifier = Modifier.fillMaxWidth())
+        if (onDelete != null)
+          TextButton(onClick = {
+            confirmDelete = true
+          }) { Text(UiText.delete(), color = MaterialTheme.colorScheme.error) }
       }
     },
     confirmButton = {
@@ -207,14 +284,24 @@ private fun MedicationDialog(initial: Medication?, onSave: (Medication) -> Unit,
             start = startDate?.toString() ?: if ((everyDays ?: 1) > 1) today().toString() else null,
             end = endDate?.toString(),
             active = active,
-            notes = notes.trim().ifEmpty { null }
-          ).let { it.copy(times = it.sortedTimes()) }
+            notes = notes.trim().ifEmpty { null },
+          ).let { it.copy(times = it.sortedTimes()) },
         )
       }) { Text(HealthText.save()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } },
   )
 
   if (confirmDelete && onDelete != null)
-    ConfirmDialog(HealthText.deleteMedication(), HealthText.deleteMedicationText(name)(), onConfirm = onDelete, onDismiss = { confirmDelete = false })
+    ConfirmDialog(
+      HealthText.deleteMedication(),
+      HealthText.deleteMedicationText(
+        name,
+      )(),
+      onConfirm = onDelete,
+      onDismiss = {
+        confirmDelete =
+          false
+      },
+    )
 }

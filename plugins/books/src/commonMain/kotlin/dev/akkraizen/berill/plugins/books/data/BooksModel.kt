@@ -21,7 +21,7 @@ data class Book(
   val started: String? = null,
   val finished: String? = null,
   val cover: String? = null,
-  val body: String? = null
+  val body: String? = null,
 ) {
 
   val normalizedStatus: BookStatus

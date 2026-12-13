@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.media.Cover
 import dev.akkraizen.berill.plugins.books.BooksPlugin
 import dev.akkraizen.berill.plugins.books.data.READING
@@ -30,29 +31,32 @@ internal fun ReadingNow(ctx: PluginContext) {
   val all by remember(ctx) { books(ctx).observe() }.collectAsState(emptyList())
   val reading = all.filter { it.value.normalizedStatus == READING }
     .sortedByDescending { it.value.started ?: "" }
-  if (reading.isEmpty()) EmptyHint(BooksText.nothingReading())
-  if (reading.isNotEmpty()) dev.akkraizen.berill.api.ui.layout.BoundedList {
-    reading.forEach { item ->
-      Row(
-        Modifier.interactive(bleed = 6.dp) {
-          ctx.nav.openPlugin(BooksPlugin.id, BooksPlugin.BOOK_ROUTE + item.id)
-        },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Cover(item.value.cover, Icons.Outlined.MenuBook, Modifier.size(40.dp, 60.dp))
-        Column {
-          Text(
-            item.value.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-          )
-          Text(
-            item.value.author ?: BooksText.bookFallback(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
+  if (reading.isEmpty())
+    EmptyHint(BooksText.nothingReading())
+  if (reading.isNotEmpty()) {
+    BoundedList {
+      reading.forEach { item ->
+        Row(
+          Modifier.interactive(bleed = 6.dp) {
+            ctx.nav.openPlugin(BooksPlugin.id, BooksPlugin.BOOK_ROUTE + item.id)
+          },
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Cover(item.value.cover, Icons.Outlined.MenuBook, Modifier.size(40.dp, 60.dp))
+          Column {
+            Text(
+              item.value.title,
+              style = MaterialTheme.typography.titleSmall,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              item.value.author ?: BooksText.bookFallback(),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }

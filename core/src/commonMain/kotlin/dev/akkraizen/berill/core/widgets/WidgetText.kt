@@ -42,7 +42,8 @@ object WidgetText {
 
   fun journalNoteTitle(date: String) = I18n.text("widgets.journalNoteTitle", "date" to date)
 
-  fun checklistProgress(done: Int, total: Int) = I18n.text("widgets.checklistProgress", "done" to done, "total" to total)
+  fun checklistProgress(done: Int, total: Int) =
+    I18n.text("widgets.checklistProgress", "done" to done, "total" to total)
 
   val moods: List<String>
     get() = I18n.list("widgets.moods")

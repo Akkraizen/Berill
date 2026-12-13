@@ -22,14 +22,18 @@ internal fun UndoDeletions(store: LocalStore, modifier: Modifier = Modifier) {
   val pending by store.pendingDeletions.collectAsState()
   val host = remember { SnackbarHostState() }
   LaunchedEffect(pending) {
-    if (pending.isEmpty()) return@LaunchedEffect
+    if (pending.isEmpty())
+      return@LaunchedEffect
     val result = host.showSnackbar(
       message = I18n.text("undo.deleted", "count" to pending.size),
       actionLabel = I18n.text("undo.restore"),
       withDismissAction = true,
-      duration = SnackbarDuration.Long
+      duration = SnackbarDuration.Long,
     )
-    if (result == SnackbarResult.ActionPerformed) store.undoDeletions(pending) else store.dismissDeletions(pending)
+    if (result == SnackbarResult.ActionPerformed)
+      store.undoDeletions(pending)
+    else
+      store.dismissDeletions(pending)
   }
   SnackbarHost(host, modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 640.dp))
 }

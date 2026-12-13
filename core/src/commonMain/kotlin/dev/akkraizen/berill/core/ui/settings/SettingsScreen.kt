@@ -17,14 +17,14 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +64,8 @@ internal enum class SettingsPage(val icon: ImageVector, private val tr: Tr, priv
   Desktop(Icons.Outlined.Computer, DesktopText.desktopTitle, Tr("core.settings.desktopHint")),
   Assistants(Icons.Outlined.SmartToy, McpText.title, Tr("core.settings.mcpHint")),
   Updates(Icons.Outlined.SystemUpdate, Tr("core.update.title"), Tr("core.update.settingsHint")),
-  About(Icons.Outlined.Info, DiagText.about, Tr("core.settings.aboutHint"));
+  About(Icons.Outlined.Info, DiagText.about, Tr("core.settings.aboutHint")),
+  ;
 
   val id: String
     get() = name.lowercase()
@@ -78,7 +79,10 @@ internal enum class SettingsPage(val icon: ImageVector, private val tr: Tr, priv
   companion object {
     fun byId(id: String?): SettingsPage? = entries.firstOrNull { it.id == id }
 
-    fun available(core: BerillCore): List<SettingsPage> = entries.filter { (it != Desktop || core.desktop != null) && (it != Assistants || core.mcp != null) }
+    fun available(core: BerillCore): List<SettingsPage> = entries.filter {
+      (it != Desktop || core.desktop != null) &&
+        (it != Assistants || core.mcp != null)
+    }
   }
 }
 
@@ -93,17 +97,19 @@ internal fun SettingsScreen(core: BerillCore, section: String? = null) {
       Row(Modifier.fillMaxSize()) {
         Column(
           Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
+          verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Text(
             CoreText.settings(),
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp),
           )
           pages.forEach { p -> SettingsNavRow(p, selected = p == page, showChevron = false) { selected = p.id } }
         }
         VerticalDivider()
-        AnimatedContent(page, Modifier.weight(1f), transitionSpec = { BerillMotion.fadeThrough() }, label = "settings") {
+        AnimatedContent(page, Modifier.weight(1f), transitionSpec = {
+          BerillMotion.fadeThrough()
+        }, label = "settings") {
           SettingsPageContent(core, it, showTitle = true)
         }
       }
@@ -114,7 +120,9 @@ internal fun SettingsScreen(core: BerillCore, section: String? = null) {
         item { Text(CoreText.settings(), style = MaterialTheme.typography.headlineMedium) }
         item {
           SectionCard {
-            pages.forEach { p -> SettingsNavRow(p, selected = false, showChevron = true) { core.nav.openSettings(p.id) } }
+            pages.forEach { p ->
+              SettingsNavRow(p, selected = false, showChevron = true) { core.nav.openSettings(p.id) }
+            }
           }
         }
       }
@@ -129,12 +137,15 @@ private fun SettingsNavRow(page: SettingsPage, selected: Boolean, showChevron: B
     color = if (selected) colors.secondaryContainer else colors.surface.copy(alpha = 0f),
     contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
     shape = MaterialTheme.shapes.medium,
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth(),
   ) {
     Row(
-      Modifier.fillMaxWidth().interactive(MaterialTheme.shapes.medium, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+      Modifier.fillMaxWidth().interactive(
+        MaterialTheme.shapes.medium,
+        onClick = onClick,
+      ).padding(horizontal = 12.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(14.dp)
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Ic(page.icon, size = 22.dp, tint = if (selected) colors.onSecondaryContainer else colors.primary)
       Column(Modifier.weight(1f)) {
@@ -144,10 +155,11 @@ private fun SettingsNavRow(page: SettingsPage, selected: Boolean, showChevron: B
           style = MaterialTheme.typography.bodySmall,
           color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
           maxLines = 2,
-          overflow = TextOverflow.Ellipsis
+          overflow = TextOverflow.Ellipsis,
         )
       }
-      if (showChevron) Ic(Icons.AutoMirrored.Outlined.KeyboardArrowRight, tint = colors.onSurfaceVariant)
+      if (showChevron)
+        Ic(Icons.AutoMirrored.Outlined.KeyboardArrowRight, tint = colors.onSurfaceVariant)
     }
   }
 }
@@ -156,31 +168,48 @@ private fun SettingsNavRow(page: SettingsPage, selected: Boolean, showChevron: B
 private fun SettingsPageContent(core: BerillCore, page: SettingsPage, showTitle: Boolean) {
   if (page == SettingsPage.Home) {
     Column(Modifier.fillMaxSize()) {
-      if (showTitle) Text(page.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp))
+      if (showTitle)
+        Text(
+          page.title,
+          style = MaterialTheme.typography.headlineSmall,
+          modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
+        )
       HomeSettings(core, Modifier.weight(1f))
     }
     return
   }
   PluginList {
-    if (showTitle) item { Text(page.title, style = MaterialTheme.typography.headlineSmall) }
+    if (showTitle)
+      item { Text(page.title, style = MaterialTheme.typography.headlineSmall) }
     when (page) {
       SettingsPage.Home -> Unit
+
       SettingsPage.Notifications -> item { SectionCard { NotificationSettings(core) } }
+
       SettingsPage.Editor -> item { SectionCard { EditorSettings(core) } }
+
       SettingsPage.Appearance -> item { SectionCard { AppearanceSettings(core) } }
+
       SettingsPage.Sync -> item { SectionCard { SyncSettings(core) } }
+
       SettingsPage.Sections -> {
         item { SectionCard(CoreText.sections(), Icons.Outlined.Extension) { InstalledPlugins(core) } }
         item { SectionCard(CoreText.sectionCatalog(), Icons.Outlined.Apps) { AvailablePlugins(core) } }
       }
+
       SettingsPage.External -> item { SectionCard { ExternalPluginsSettings(core) } }
+
       SettingsPage.Data -> item { SectionCard { DataOverview(core) } }
+
       SettingsPage.Desktop -> core.desktop?.let { desktop ->
         item { SectionCard { DesktopSettings(desktop) } }
         item { ShortcutsSettings(core) }
       }
+
       SettingsPage.Assistants -> core.mcp?.let { mcp -> item { SectionCard { McpSettings(mcp) } } }
+
       SettingsPage.Updates -> item { SectionCard { UpdateSection(core) } }
+
       SettingsPage.About -> {
         item { SectionCard { AboutApp(core) } }
         item { TextButton(onClick = { core.replayOnboarding() }) { Text(OnboardingText.replay()) } }

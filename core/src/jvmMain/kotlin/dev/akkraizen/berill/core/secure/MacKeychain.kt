@@ -17,7 +17,7 @@ internal object MacKeychain {
       accountName: ByteArray,
       passwordLength: Int,
       passwordData: ByteArray,
-      itemRef: PointerByReference?
+      itemRef: PointerByReference?,
     ): Int
 
     fun SecKeychainFindGenericPassword(
@@ -28,7 +28,7 @@ internal object MacKeychain {
       accountName: ByteArray,
       passwordLength: IntByReference?,
       passwordData: PointerByReference?,
-      itemRef: PointerByReference?
+      itemRef: PointerByReference?,
     ): Int
 
     fun SecKeychainItemModifyAttributesAndData(itemRef: Pointer, attrList: Pointer?, length: Int, data: ByteArray): Int
@@ -53,9 +53,17 @@ internal object MacKeychain {
     val length = IntByReference()
     val data = PointerByReference()
     val status = security.SecKeychainFindGenericPassword(
-      null, service.size, service, account.size, account, length, data, null
+      null,
+      service.size,
+      service,
+      account.size,
+      account,
+      length,
+      data,
+      null,
     )
-    if (status == ERR_ITEM_NOT_FOUND) return null
+    if (status == ERR_ITEM_NOT_FOUND)
+      return null
     check(status == 0) { "SecKeychainFindGenericPassword: $status" }
     val pointer = data.value ?: return null
     try {
@@ -69,22 +77,40 @@ internal object MacKeychain {
     val account = name.encodeToByteArray()
     val item = PointerByReference()
     val found = security.SecKeychainFindGenericPassword(
-      null, service.size, service, account.size, account, null, null, item
+      null,
+      service.size,
+      service,
+      account.size,
+      account,
+      null,
+      null,
+      item,
     )
     check(found == 0 || found == ERR_ITEM_NOT_FOUND) { "SecKeychainFindGenericPassword: $found" }
     val existing = item.value.takeIf { found == 0 }
     try {
       when {
-        value.isNullOrEmpty() -> existing?.let { check(security.SecKeychainItemDelete(it) == 0) { "SecKeychainItemDelete failed" } }
+        value.isNullOrEmpty() -> existing?.let {
+          check(security.SecKeychainItemDelete(it) == 0) { "SecKeychainItemDelete failed" }
+        }
+
         existing != null -> {
           val bytes = value.encodeToByteArray()
           val status = security.SecKeychainItemModifyAttributesAndData(existing, null, bytes.size, bytes)
           check(status == 0) { "SecKeychainItemModifyAttributesAndData: $status" }
         }
+
         else -> {
           val bytes = value.encodeToByteArray()
           val status = security.SecKeychainAddGenericPassword(
-            null, service.size, service, account.size, account, bytes.size, bytes, null
+            null,
+            service.size,
+            service,
+            account.size,
+            account,
+            bytes.size,
+            bytes,
+            null,
           )
           check(status == 0) { "SecKeychainAddGenericPassword: $status" }
         }

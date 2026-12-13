@@ -72,44 +72,69 @@ internal fun RecipePhotoViewer(
   onClose: () -> Unit,
   onMakeCover: (String) -> Unit,
   onMove: (String, Int) -> Unit,
-  onDelete: (String) -> Unit
+  onDelete: (String) -> Unit,
 ) {
-  if (images.isEmpty()) { LaunchedEffect(Unit) { onClose() }; return }
+  if (images.isEmpty()) {
+    LaunchedEffect(Unit) { onClose() }
+    return
+  }
   val index = images.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
   val image = images[index]
   val focus = remember { FocusRequester() }
-  fun navigate(delta: Int) { onSelect(images[(index + delta).coerceIn(0, images.lastIndex)].id) }
+  fun navigate(delta: Int) {
+    onSelect(images[(index + delta).coerceIn(0, images.lastIndex)].id)
+  }
   DialogKeys(onConfirm = null, onDismiss = onClose)
   Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-      Column(Modifier.fillMaxSize().safeDrawingPadding().onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-          Key.DirectionLeft -> { navigate(-1); true }
-          Key.DirectionRight -> { navigate(1); true }
-          Key.Escape -> { onClose(); true }
-          else -> false
-        }
-      }.focusRequester(focus).focusable()) {
+      Column(
+        Modifier.fillMaxSize().safeDrawingPadding().onPreviewKeyEvent { event ->
+          if (event.type != KeyEventType.KeyDown)
+            return@onPreviewKeyEvent false
+          when (event.key) {
+            Key.DirectionLeft -> {
+              navigate(-1)
+              true
+            }
+
+            Key.DirectionRight -> {
+              navigate(1)
+              true
+            }
+
+            Key.Escape -> {
+              onClose()
+              true
+            }
+
+            else -> false
+          }
+        }.focusRequester(focus).focusable(),
+      ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
           IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, RecipesText.close()) }
           Text("${index + 1} / ${images.size}", style = MaterialTheme.typography.titleMedium)
           Spacer(Modifier.weight(1f))
-          if (index == 0) Text(pluginI18n.text("photos.cover"), color = MaterialTheme.colorScheme.primary)
-          else TextButton(onClick = { onMakeCover(image.id) }) { Text(RecipesText.makeCover()) }
+          if (index == 0)
+            Text(pluginI18n.text("photos.cover"), color = MaterialTheme.colorScheme.primary)
+          else
+            TextButton(onClick = { onMakeCover(image.id) }) { Text(RecipesText.makeCover()) }
           IconButton(onClick = { onDelete(image.id) }) {
             Icon(Icons.Outlined.Delete, RecipesText.deletePhoto(), tint = MaterialTheme.colorScheme.error)
           }
         }
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
           key(image.id) { ZoomableRecipePhoto(image.value.data) }
-          FilledTonalIconButton(onClick = { navigate(-1) }, enabled = index > 0, modifier = Modifier.align(Alignment.CenterStart)) {
+          FilledTonalIconButton(onClick = {
+            navigate(-1)
+          }, enabled = index > 0, modifier = Modifier.align(Alignment.CenterStart)) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, pluginI18n.text("photos.previous"))
           }
           FilledTonalIconButton(
             onClick = { navigate(1) },
             enabled = index < images.lastIndex,
-            modifier = Modifier.align(Alignment.CenterEnd)
+            modifier = Modifier.align(Alignment.CenterEnd),
           ) {
             Icon(Icons.AutoMirrored.Outlined.ArrowForward, pluginI18n.text("photos.next"))
           }
@@ -157,11 +182,21 @@ private fun ZoomableRecipePhoto(data: String) {
               }
             }
           }
-        }
+        },
     ) {
-      Cover(null, categoryIcon(""), Modifier.fillMaxSize().graphicsLayer {
-        scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-      }, shape = RectangleShape, bytes = bytes, contentScale = ContentScale.Fit)
+      Cover(
+        null,
+        categoryIcon(""),
+        Modifier.fillMaxSize().graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+          translationX = offset.x
+          translationY = offset.y
+        },
+        shape = RectangleShape,
+        bytes = bytes,
+        contentScale = ContentScale.Fit,
+      )
     }
     Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
       FilledTonalIconButton(onClick = { zoom(1f / 1.4f) }, enabled = scale > 1f) {

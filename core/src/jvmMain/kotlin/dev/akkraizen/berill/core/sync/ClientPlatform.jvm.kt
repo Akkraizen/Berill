@@ -5,11 +5,10 @@ import java.util.concurrent.TimeUnit
 
 private val osName = System.getProperty("os.name").orEmpty()
 
-internal actual fun clientDeviceName(): String =
-  System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
-    ?: macComputerName()
-    ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()
-    ?: "PC"
+internal actual fun clientDeviceName(): String = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
+  ?: macComputerName()
+  ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()
+  ?: "PC"
 
 internal actual val clientPlatform: String = when {
   osName.startsWith("Windows") -> "windows"
@@ -19,7 +18,8 @@ internal actual val clientPlatform: String = when {
 }
 
 private fun macComputerName(): String? {
-  if (!osName.startsWith("Mac")) return null
+  if (!osName.startsWith("Mac"))
+    return null
   return runCatching {
     val process =
       ProcessBuilder("scutil", "--get", "ComputerName").redirectErrorStream(true).start()

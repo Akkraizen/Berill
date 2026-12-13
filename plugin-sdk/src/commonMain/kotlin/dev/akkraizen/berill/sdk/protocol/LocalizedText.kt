@@ -1,7 +1,7 @@
 package dev.akkraizen.berill.sdk.protocol
 
-import kotlin.jvm.JvmInline
 import kotlinx.serialization.Serializable
+import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline

@@ -10,5 +10,10 @@ import androidx.compose.runtime.remember
 actual fun rememberTimerSignal(): () -> Unit {
   val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull() }
   DisposableEffect(tone) { onDispose { tone?.release() } }
-  return remember(tone) { { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400); Unit } }
+  return remember(tone) {
+    {
+      tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+      Unit
+    }
+  }
 }

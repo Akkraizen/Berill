@@ -23,12 +23,17 @@ class TodayFeed(private val core: BerillCore) {
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observe(date: LocalDate): Flow<List<TodayItem>> = core.plugins.enabled.flatMapLatest { plugins ->
     val flows = plugins.flatMap { plugin -> sources(plugin, date) }
-    if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { parts -> sortToday(parts.flatMap { it }) }
+    if (flows.isEmpty())
+      flowOf(emptyList())
+    else
+      combine(flows) { parts -> sortToday(parts.flatMap { it }) }
   }
 
   private fun sources(plugin: BerillPlugin, date: LocalDate): List<Flow<List<TodayItem>>> {
     val ctx = runCatching { core.plugins.context(plugin) }.getOrNull() ?: return emptyList()
-    val capabilities = try { plugin.provides(ctx) } catch (e: Exception) {
+    val capabilities = try {
+      plugin.provides(ctx)
+    } catch (e: Exception) {
       AppLog.error("today", plugin.id, e)
       return emptyList()
     }
@@ -36,14 +41,16 @@ class TodayFeed(private val core: BerillCore) {
     val flows = if (own.isNotEmpty()) own.map { it.today(date) }
     else capabilities.filterIsInstance<DeadlineSource>().map { source ->
       source.deadlines().map { list ->
-        list.filter { it.date.daysUntil(date) <= OVERDUE_DAYS && it.date <= date.plus(AHEAD_DAYS, DateTimeUnit.DAY) }.map { deadline ->
+        list.filter {
+          it.date.daysUntil(date) <= OVERDUE_DAYS && it.date <= date.plus(AHEAD_DAYS, DateTimeUnit.DAY)
+        }.map { deadline ->
           TodayItem(
             id = "${deadline.pluginId}/deadline/${deadline.title}/${deadline.date}",
             title = deadline.title,
             kind = TodayKind.DEADLINE,
             pluginId = deadline.pluginId,
             due = deadline.date,
-            overdue = deadline.date < date
+            overdue = deadline.date < date,
           ) { core.nav.openPlugin(deadline.pluginId, deadline.route) }
         }
       }
@@ -62,13 +69,12 @@ class TodayFeed(private val core: BerillCore) {
   }
 }
 
-fun sortToday(items: List<TodayItem>): List<TodayItem> =
-  items.sortedWith(
-    compareBy<TodayItem> { it.done == true }
-      .thenByDescending { it.overdue }
-      .thenBy { it.time == null }
-      .thenBy { it.time ?: "" }
-      .thenBy { it.due }
-      .thenBy { it.kind.ordinal }
-      .thenBy { it.title.lowercase() }
-  )
+fun sortToday(items: List<TodayItem>): List<TodayItem> = items.sortedWith(
+  compareBy<TodayItem> { it.done == true }
+    .thenByDescending { it.overdue }
+    .thenBy { it.time == null }
+    .thenBy { it.time ?: "" }
+    .thenBy { it.due }
+    .thenBy { it.kind.ordinal }
+    .thenBy { it.title.lowercase() },
+)

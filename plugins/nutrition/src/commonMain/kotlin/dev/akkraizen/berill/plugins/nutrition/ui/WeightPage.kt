@@ -53,7 +53,6 @@ internal fun WeightPage(ctx: PluginContext) {
   val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
   val entries = all.mapNotNull { item -> item.value.date.toDateOrNull()?.let { it to item.value.kg } }
     .sortedBy { it.first }
-  var range by rememberSaveable { mutableStateOf<Int?>(90) }
 
   PluginList {
     item { WeighInCard(ctx) }
@@ -66,18 +65,18 @@ internal fun WeightPage(ctx: PluginContext) {
             Row(
               Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(
                 date.dayMonth() + if (date.year != today().year) " ${date.year}" else "",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
               )
               if (prev != null) {
                 val d = kg - prev
                 Text(
                   (if (d > 0) "+" else "") + formatNum(d),
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
               Text(NutritionText.kgValue(formatNum(kg))(), style = MaterialTheme.typography.titleSmall)
@@ -88,33 +87,40 @@ internal fun WeightPage(ctx: PluginContext) {
           }
         }
       }
-    item {
-      SectionCard(NutritionText.chart(), Icons.Outlined.ShowChart) {
-        ChoiceChips(WEIGHT_RANGES, range, { rangeLabel(it) }, { range = it })
-        val from = range?.let { today().minusDays(it) }
-        val shown = if (from == null) entries else entries.filter { it.first >= from }
-        if (shown.isEmpty()) {
-          EmptyHint(
-            if (entries.isEmpty())
-              NutritionText.noWeights()
-            else
-              NutritionText.noStats()
-          )
-        } else {
-          LineChart(shown, { NutritionText.kgValue(formatNum(it))() })
-        }
-      }
+  }
+}
+
+/** Weight trend over a selectable range; shown on the nutrition statistics page. */
+@Composable
+internal fun WeightChartCard(ctx: PluginContext) {
+  val collection = remember(ctx) { weights(ctx) }
+  val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val entries = all.mapNotNull { item -> item.value.date.toDateOrNull()?.let { it to item.value.kg } }
+    .sortedBy { it.first }
+  var range by rememberSaveable { mutableStateOf<Int?>(90) }
+  SectionCard(NutritionText.chart(), Icons.Outlined.ShowChart) {
+    ChoiceChips(WEIGHT_RANGES, range, { rangeLabel(it) }, { range = it })
+    val from = range?.let { today().minusDays(it) }
+    val shown = if (from == null) entries else entries.filter { it.first >= from }
+    if (shown.isEmpty()) {
+      EmptyHint(
+        if (entries.isEmpty())
+          NutritionText.noWeights()
+        else
+          NutritionText.noStats(),
+      )
+    } else {
+      LineChart(shown, { NutritionText.kgValue(formatNum(it))() })
     }
   }
 }
 
-private fun rangeLabel(days: Int?): String =
-  when (days) {
-    30 -> NutritionText.range30()
-    90 -> NutritionText.range90()
-    365 -> NutritionText.range365()
-    else -> NutritionText.rangeAll()
-  }
+private fun rangeLabel(days: Int?): String = when (days) {
+  30 -> NutritionText.range30()
+  90 -> NutritionText.range90()
+  365 -> NutritionText.range365()
+  else -> NutritionText.rangeAll()
+}
 
 @Composable
 private fun WeighInCard(ctx: PluginContext) {
@@ -123,7 +129,8 @@ private fun WeighInCard(ctx: PluginContext) {
   var date by rememberSaveable { mutableStateOf<String?>(null) }
   val kg = parseAmount(value)?.takeIf { it in 20.0..400.0 }
   fun submit() {
-    if (kg == null) return
+    if (kg == null)
+      return
     val day = date?.toDateOrNull()?.toString() ?: today().toString()
     collection.save(day, WeightEntry(day, kg))
     value = ""
@@ -138,7 +145,7 @@ private fun WeighInCard(ctx: PluginContext) {
         isError = value.isNotBlank() && kg == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
-        onSubmit = ::submit
+        onSubmit = ::submit,
       )
       DateField(date ?: today().toString(), { date = it }, NutritionText.date())
     }

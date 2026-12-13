@@ -21,7 +21,7 @@ fun BodyEditor(
   value: String,
   onCommit: (String) -> Unit,
   placeholder: String = UiText.bodyPlaceholder(),
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
 ) {
   val state =
     rememberCommitState(value, normalize = { if (it.isBlank()) "" else it }, onCommit = onCommit)
@@ -37,10 +37,10 @@ fun BodyEditor(
         if (state.text.isEmpty())
           Text(
             placeholder,
-            style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)),
           )
         inner()
       }
-    }
+    },
   )
 }

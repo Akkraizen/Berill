@@ -62,7 +62,7 @@ internal fun CalculatorPage(ctx: PluginContext) {
           MaxesCard(ctx, prefs)
         },
         right = { PlatesCard(prefs) },
-        leftWeight = 1f
+        leftWeight = 1f,
       )
     }
   }
@@ -90,7 +90,7 @@ private fun OneRepMaxCard(ctx: PluginContext, prefs: WorkoutPrefs) {
     Text(
       WorkoutsText.oneRepMaxHint(),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     FieldsRow {
       BerillTextField(
@@ -99,14 +99,14 @@ private fun OneRepMaxCard(ctx: PluginContext, prefs: WorkoutPrefs) {
         label = { Text(WorkoutsText.liftedWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         isError = weight.isNotBlank() && w == null,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
       )
       BerillTextField(
         reps,
         { reps = it.filter(Char::isDigit).take(2) },
         label = { Text(WorkoutsText.liftedReps(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
       )
     }
     FieldWithActions(
@@ -117,38 +117,41 @@ private fun OneRepMaxCard(ctx: PluginContext, prefs: WorkoutPrefs) {
           label = { Text(WorkoutsText.exercise(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
-          onSubmit = { if (exercise.isNotBlank() && max != null) setMax(ctx, exercise, roundTo(max, 0.5)) }
+          onSubmit = { if (exercise.isNotBlank() && max != null) setMax(ctx, exercise, roundTo(max, 0.5)) },
         )
       },
       actions = {
         IconButton(onClick = { picking = true }) {
           Icon(Icons.Outlined.MenuBook, contentDescription = CatalogText.addFromCatalog())
         }
-        FilledTonalButton(enabled = exercise.isNotBlank() && max != null, onClick = { max?.let { setMax(ctx, exercise, roundTo(it, 0.5)) } }) {
+        FilledTonalButton(enabled = exercise.isNotBlank() && max != null, onClick = {
+          max?.let { setMax(ctx, exercise, roundTo(it, 0.5)) }
+        }) {
           Text(WorkoutsText.saveAsMax())
         }
-      }
+      },
     )
     if (max != null) {
       Text(
         WorkoutsText.estimatedMax(formatKg(roundTo(max, 0.5)))(),
         style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
       )
       Text(WorkoutsText.percentTable(), style = MaterialTheme.typography.titleSmall)
       Column {
         PERCENTS.forEachIndexed { i, p ->
-          if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+          if (i > 0)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
           Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("$p%", modifier = Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge)
             Text(
               WorkoutsText.kgValue(formatKg(roundTo(max * p / 100.0, prefs.rounding)))(),
               modifier = Modifier.weight(1f),
-              fontWeight = FontWeight.SemiBold
+              fontWeight = FontWeight.SemiBold,
             )
             Text(
               WorkoutsText.repsApprox(repsAtPercent(p.toDouble()))(),
-              color = MaterialTheme.colorScheme.onSurfaceVariant
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         }
@@ -157,7 +160,7 @@ private fun OneRepMaxCard(ctx: PluginContext, prefs: WorkoutPrefs) {
       Text(
         WorkoutsText.saveMaxFor(),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -178,7 +181,7 @@ private fun PlatesCard(prefs: WorkoutPrefs) {
         label = { Text(WorkoutsText.targetWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         isError = target.isNotBlank() && t == null,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
       )
       BerillTextField(
         bar,
@@ -186,7 +189,7 @@ private fun PlatesCard(prefs: WorkoutPrefs) {
         label = { Text(WorkoutsText.barWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         isError = bar.isNotBlank() && b == null,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
       )
     }
     if (t != null && b != null) {
@@ -199,9 +202,8 @@ private fun PlatesCard(prefs: WorkoutPrefs) {
         Text(load.perSide.joinToString(" + ") { formatKg(it) }, style = MaterialTheme.typography.titleMedium)
       }
       Text(WorkoutsText.totalLoaded(formatKg(load.total))(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-      if (load.remainder > 0.001) {
+      if (load.remainder > 0.001)
         Text(WorkoutsText.remainder(formatKg(load.remainder))(), color = MaterialTheme.colorScheme.error)
-      }
     }
   }
 }
@@ -213,19 +215,19 @@ private fun BarbellPicture(plates: List<Double>) {
   Row(
     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(3.dp)
+    horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     Box(
       Modifier.width(36.dp)
         .height(10.dp)
         .clip(MaterialTheme.shapes.extraSmall)
-        .background(colors.outline)
+        .background(colors.outline),
     )
     Box(
       Modifier.width(8.dp)
         .height(28.dp)
         .clip(MaterialTheme.shapes.extraSmall)
-        .background(colors.onSurfaceVariant)
+        .background(colors.onSurfaceVariant),
     )
     plates.forEach { plate ->
       val (fill, text) = plateColors(plate, colors.surfaceContainerHighest, colors.onSurface)
@@ -236,7 +238,7 @@ private fun BarbellPicture(plates: List<Double>) {
           .clip(MaterialTheme.shapes.extraSmall)
           .background(fill)
           .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.extraSmall),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
       ) {
         Text(
           formatKg(plate),
@@ -244,7 +246,7 @@ private fun BarbellPicture(plates: List<Double>) {
           style = MaterialTheme.typography.labelSmall,
           textAlign = TextAlign.Center,
           maxLines = 1,
-          softWrap = false
+          softWrap = false,
         )
       }
     }
@@ -253,21 +255,27 @@ private fun BarbellPicture(plates: List<Double>) {
       Modifier.width(24.dp)
         .height(10.dp)
         .clip(MaterialTheme.shapes.extraSmall)
-        .background(colors.outline)
+        .background(colors.outline),
     )
   }
 }
 
-private fun plateColors(plate: Double, neutral: Color, onNeutral: Color): Pair<Color, Color> =
-  when (plate) {
-    25.0 -> Color(0xFFD32F2F) to Color.White
-    20.0 -> Color(0xFF1E63D6) to Color.White
-    15.0 -> Color(0xFFF9A825) to Color.Black
-    10.0 -> Color(0xFF2E7D32) to Color.White
-    5.0 -> Color(0xFFF5F5F5) to Color.Black
-    2.5 -> Color(0xFF263238) to Color.White
-    1.25,
-    1.0 -> Color(0xFF9E9E9E) to Color.Black
+private fun plateColors(plate: Double, neutral: Color, onNeutral: Color): Pair<Color, Color> = when (plate) {
+  25.0 -> Color(0xFFD32F2F) to Color.White
 
-    else -> neutral to onNeutral
-  }
+  20.0 -> Color(0xFF1E63D6) to Color.White
+
+  15.0 -> Color(0xFFF9A825) to Color.Black
+
+  10.0 -> Color(0xFF2E7D32) to Color.White
+
+  5.0 -> Color(0xFFF5F5F5) to Color.Black
+
+  2.5 -> Color(0xFF263238) to Color.White
+
+  1.25,
+  1.0,
+  -> Color(0xFF9E9E9E) to Color.Black
+
+  else -> neutral to onNeutral
+}

@@ -25,7 +25,7 @@ class LoopbackRedirectsTest {
     var page = ""
     val params = LoopbackRedirects(
       timeoutMillis = 10_000,
-      openContext = Dispatchers.Unconfined
+      openContext = Dispatchers.Unconfined,
     ).receive { redirect ->
       assertTrue(redirect.startsWith("http://127.0.0.1:"))
       thread {

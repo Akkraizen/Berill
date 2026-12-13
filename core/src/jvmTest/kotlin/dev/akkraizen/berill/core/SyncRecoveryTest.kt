@@ -13,11 +13,7 @@ import dev.akkraizen.berill.protocol.HybridClock
 import dev.akkraizen.berill.protocol.SyncRecord
 import dev.akkraizen.berill.protocol.SyncRequest
 import dev.akkraizen.berill.protocol.SyncResponse
-import java.net.InetSocketAddress
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +22,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.InetSocketAddress
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SyncRecoveryTest {
   private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
@@ -44,9 +47,12 @@ class SyncRecoveryTest {
     server.createContext("/api/sync") { exchange ->
       val request = Json.decodeFromString<SyncRequest>(exchange.requestBody.bufferedReader().use { it.readText() })
       val status = if (reject) 503 else 200
-      if (!reject) uploaded.addAll(request.changes)
+      if (!reject)
+        uploaded.addAll(request.changes)
       val records = incoming.filter { it.rev > request.since }
-      val bytes = Json.encodeToString(SyncResponse(records, records.lastOrNull()?.rev ?: request.since, dataset = dataset)).encodeToByteArray()
+      val bytes = Json.encodeToString(
+        SyncResponse(records, records.lastOrNull()?.rev ?: request.since, dataset = dataset),
+      ).encodeToByteArray()
       exchange.responseHeaders.set("Content-Type", "application/json")
       exchange.sendResponseHeaders(status, bytes.size.toLong())
       exchange.responseBody.use { it.write(bytes) }
@@ -79,11 +85,17 @@ class SyncRecoveryTest {
   @Test
   fun cancellationLeavesQueuedRecordsAndDoesNotPersistAnError() = runBlocking {
     store.put("notes", "pending", mapOf("title" to JsonPrimitive("Unsent")))
-    val cancelled = SyncEngine(store, "local", scope, SyncEncryption(store, vault), vault,
-      beforeUpload = { throw kotlinx.coroutines.CancellationException("cancel upload") })
-    kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> { cancelled.syncNow() }
+    val cancelled = SyncEngine(
+      store,
+      "local",
+      scope,
+      SyncEncryption(store, vault),
+      vault,
+      beforeUpload = { throw CancellationException("cancel upload") },
+    )
+    assertFailsWith<CancellationException> { cancelled.syncNow() }
     assertEquals(SyncState.Idle, cancelled.state.value)
-    kotlin.test.assertNull(cancelled.diagnostics().lastError)
+    assertNull(cancelled.diagnostics().lastError)
     assertTrue(store.dirty().any { it.first.id == "pending" })
     engine().syncNow()
     assertTrue(store.dirty().isEmpty())
@@ -140,7 +152,7 @@ class SyncRecoveryTest {
     val newer = original.copy(
       fields = JsonObject(mapOf("title" to JsonPrimitive("newer remote title"))),
       clocks = mapOf("title" to HybridClock.encode(200L, 0, "remote")),
-      rev = 1L
+      rev = 1L,
     )
     incoming = listOf(newer)
     engine().syncNow()

@@ -60,6 +60,13 @@ import dev.akkraizen.berill.api.ui.interaction.mouseScrollable
 import dev.akkraizen.berill.core.ui.media.ImagePickerActions
 import dev.akkraizen.berill.core.ui.media.ImagePickerHeader
 import dev.akkraizen.berill.core.ui.media.ImagePickerPlaceholder
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.awt.EventQueue
 import java.awt.Image
 import java.awt.KeyEventDispatcher
@@ -70,13 +77,6 @@ import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.resume
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 object DesktopImagePicker {
   private val mutex = Mutex()
@@ -99,7 +99,8 @@ object DesktopImagePicker {
   private fun finish(source: List<DesktopImageSource>) {
     val request = pending
     pending = null
-    if (request?.isActive == true) request.resume(source)
+    if (request?.isActive == true)
+      request.resume(source)
   }
 
   @Composable
@@ -162,27 +163,40 @@ private fun ImagePickerDialog(multiple: Boolean, onDismiss: () -> Unit, onChoose
         }
       }
       candidates = if (multiple) candidates + previews else previews
-      if (previews.size != incoming.size) error = "imagePicker.unreadable"
+      if (previews.size != incoming.size) {
+        error = "imagePicker.unreadable"
+      }
     } finally {
       loading = false
     }
   }
 
   val paste: () -> Unit = {
-    if (!loading) scope.launch {
-      val sources = runCatching { clipboardImageSources(Toolkit.getDefaultToolkit().systemClipboard.getContents(null)) }
-        .getOrDefault(emptyList())
-      if (sources.isEmpty()) error = "imagePicker.clipboardEmpty" else show(sources)
+    if (!loading) {
+      scope.launch {
+        val sources = runCatching {
+          clipboardImageSources(Toolkit.getDefaultToolkit().systemClipboard.getContents(null))
+        }
+          .getOrDefault(emptyList())
+        if (sources.isEmpty()) {
+          error = "imagePicker.clipboardEmpty"
+        } else {
+          show(sources)
+        }
+      }
     }
   }
   val browse: () -> Unit = {
-    if (!loading) scope.launch {
-      loading = true
-      try {
-        val files = openDesktopFiles(I18n.text("desktopFileAccess.dialog"), IMAGE_EXTENSIONS.toList(), multiple)
-        if (files.isNotEmpty()) show(files.map { DesktopImageSource.FromFile(it) })
-      } finally {
-        loading = false
+    if (!loading) {
+      scope.launch {
+        loading = true
+        try {
+          val files = openDesktopFiles(I18n.text("desktopFileAccess.dialog"), IMAGE_EXTENSIONS.toList(), multiple)
+          if (files.isNotEmpty())
+            show(files.map { DesktopImageSource.FromFile(it) })
+        } finally {
+          loading = false
+        }
       }
     }
   }
@@ -194,15 +208,17 @@ private fun ImagePickerDialog(multiple: Boolean, onDismiss: () -> Unit, onChoose
         .onPreviewKeyEvent { event ->
           when {
             event.type != KeyEventType.KeyDown -> false
+
             rootFocused && (event.key == Key.Enter || event.key == Key.NumPadEnter) -> {
               candidates.takeIf { it.isNotEmpty() && !loading }?.let { onChoose(it.map { it.source }) }
               true
             }
+
             else -> false
           }
         }.focusRequester(focus).onFocusChanged { rootFocused = it.isFocused }.focusTarget(),
       shape = MaterialTheme.shapes.extraLarge,
-      color = MaterialTheme.colorScheme.surfaceContainerLow
+      color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
       DesktopImagePickerPanel(
         candidates,
@@ -212,7 +228,7 @@ private fun ImagePickerDialog(multiple: Boolean, onDismiss: () -> Unit, onChoose
         browse,
         paste,
         { onChoose(candidates.map { it.source }) },
-        { removed -> candidates = candidates.filterNot { it === removed } }
+        { removed -> candidates = candidates.filterNot { it === removed } },
       )
     }
   }
@@ -228,25 +244,25 @@ internal fun DesktopImagePickerPanel(
   onBrowse: () -> Unit,
   onPaste: () -> Unit,
   onChoose: () -> Unit,
-  onRemove: (DesktopImagePreview) -> Unit
+  onRemove: (DesktopImagePreview) -> Unit,
 ) {
   Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     ImagePickerHeader(I18n.text("imagePicker.title"), onDismiss)
     Column(
       Modifier.weight(1f, fill = false).mouseScrollable(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(16.dp)
+      verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
         I18n.text("imagePicker.desktopHint", "shortcut" to pasteShortcutLabel),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(
           onClick = onBrowse,
           enabled = !loading,
           shapes = ButtonDefaults.shapes(),
-          modifier = Modifier.heightIn(min = 48.dp)
+          modifier = Modifier.heightIn(min = 48.dp),
         ) {
           Icon(Icons.Outlined.FolderOpen, null, Modifier.size(20.dp))
           Spacer(Modifier.width(8.dp))
@@ -256,7 +272,7 @@ internal fun DesktopImagePickerPanel(
           onClick = onPaste,
           enabled = !loading,
           shapes = ButtonDefaults.shapes(),
-          modifier = Modifier.heightIn(min = 48.dp)
+          modifier = Modifier.heightIn(min = 48.dp),
         ) {
           Icon(Icons.Outlined.ContentPaste, null, Modifier.size(20.dp))
           Spacer(Modifier.width(8.dp))
@@ -267,35 +283,38 @@ internal fun DesktopImagePickerPanel(
         Surface(
           Modifier.fillMaxWidth().aspectRatio(1.9f),
           shape = MaterialTheme.shapes.extraLarge,
-          color = MaterialTheme.colorScheme.surfaceContainerHighest
+          color = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
           ImagePickerPlaceholder(I18n.text(if (loading) "imagePicker.loading" else "imagePicker.preview"), loading)
         }
       } else {
         Text(I18n.text("imagePicker.count", "count" to previews.size), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          previews.forEach { preview ->
-            Surface(
-              Modifier.size(160.dp),
-              shape = MaterialTheme.shapes.large,
-              color = MaterialTheme.colorScheme.surfaceContainerHighest
-            ) {
-              Box {
-                Image(preview.bitmap, I18n.text("imagePicker.photo"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                IconButton(onClick = { onRemove(preview) }, enabled = !loading, modifier = Modifier.align(Alignment.TopEnd)) {
-                  Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Icon(Icons.Outlined.Close, I18n.text("imagePicker.remove"), Modifier.padding(6.dp).size(20.dp))
-                  }
-                }
-              }
-            }
-          }
+          previews.forEach { preview -> PreviewTile(preview, enabled = !loading, onRemove = { onRemove(preview) }) }
         }
       }
-      if (error != null) {
+      if (error != null)
         Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-      }
     }
     ImagePickerActions(previews.isNotEmpty() && !loading, onChoose, onDismiss)
+  }
+}
+
+/** A chosen photo with a button that takes it out of the selection. */
+@Composable
+private fun PreviewTile(preview: DesktopImagePreview, enabled: Boolean, onRemove: () -> Unit) {
+  Surface(
+    Modifier.size(160.dp),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+  ) {
+    Box {
+      Image(preview.bitmap, I18n.text("imagePicker.photo"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+      IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.align(Alignment.TopEnd)) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+          Icon(Icons.Outlined.Close, I18n.text("imagePicker.remove"), Modifier.padding(6.dp).size(20.dp))
+        }
+      }
+    }
   }
 }

@@ -11,7 +11,7 @@ data class SyncRecord(
   val fields: JsonObject = JsonObject(emptyMap()),
   val clocks: Map<String, String> = emptyMap(),
   val deletedAt: String? = null,
-  val rev: Long = 0
+  val rev: Long = 0,
 ) {
   val deleted: Boolean
     get() {
@@ -55,7 +55,7 @@ data class SyncRecord(
       fields = JsonObject(mergedFields),
       clocks = mergedClocks,
       deletedAt = del,
-      rev = maxOf(rev, other.rev)
+      rev = maxOf(rev, other.rev),
     )
   }
 
@@ -63,7 +63,7 @@ data class SyncRecord(
     mine: String?,
     theirs: String?,
     myField: JsonElement?,
-    theirField: JsonElement?
+    theirField: JsonElement?,
   ): Boolean {
     if (theirs == null)
       return false
@@ -71,18 +71,15 @@ data class SyncRecord(
     if (mine == null)
       return true
 
-    return theirs > mine
-      ||
+    return theirs > mine ||
       (
-        theirs == mine
-          &&
+        theirs == mine &&
           (theirField?.toString().orEmpty() > myField?.toString().orEmpty())
-      )
+        )
   }
 
-  fun sameContentAs(other: SyncRecord?): Boolean =
-    other != null &&
-      fields == other.fields &&
-      clocks == other.clocks &&
-      deletedAt == other.deletedAt
+  fun sameContentAs(other: SyncRecord?): Boolean = other != null &&
+    fields == other.fields &&
+    clocks == other.clocks &&
+    deletedAt == other.deletedAt
 }

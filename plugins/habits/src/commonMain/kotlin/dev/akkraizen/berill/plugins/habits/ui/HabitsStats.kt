@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.ui.BerillIcons
@@ -59,16 +60,16 @@ import dev.akkraizen.berill.plugins.habits.data.HabitsData
 import dev.akkraizen.berill.plugins.habits.data.active
 import dev.akkraizen.berill.plugins.habits.data.dayValue
 import dev.akkraizen.berill.plugins.habits.i18n.HabitsText
-import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlin.math.roundToInt
 
 private val PERIODS = listOf(7, 30, 90, 365)
 
 internal class HabitStats(
   val habits: List<Item<HabitDef>>,
   private val values: Map<String, Map<String, Int>>,
-  val today: LocalDate
+  val today: LocalDate,
 ) {
 
   val allDays: List<LocalDate> = run {
@@ -107,42 +108,40 @@ internal class HabitStats(
   fun lastDays(n: Int): List<LocalDate> = (n - 1 downTo 0).map { today.minusDays(it) }
 
   fun completion(period: Int): Float {
-    if (habits.isEmpty()) return 0f
+    if (habits.isEmpty())
+      return 0f
     val days = lastDays(period)
     return days.sumOf { doneCount(it) } / (period * habits.size).toFloat()
   }
 
   fun habitRate(h: Item<HabitDef>, period: Int): Float = lastDays(period).count { isDone(it, h) } / period.toFloat()
 
-  fun sumInMonth(h: Item<HabitDef>, month: YearMonth): Int =
-    values
-      .filterKeys { it.toDateOrNull()?.let { d -> d in month } == true }
-      .values
-      .sumOf { it[h.id] ?: 0 }
+  fun sumInMonth(h: Item<HabitDef>, month: YearMonth): Int = values
+    .filterKeys { it.toDateOrNull()?.let { d -> d in month } == true }
+    .values
+    .sumOf { it[h.id] ?: 0 }
 
   fun sumTotal(h: Item<HabitDef>): Int = values.values.sumOf { it[h.id] ?: 0 }
 
   fun perfectIn(predicate: (LocalDate) -> Boolean): Int = allDays.count { predicate(it) && isPerfect(it) }
 
-  fun weekdayRates(period: Int): List<Float> =
-    (0..6).map { wd ->
-      val days = lastDays(period).filter { it.weekdayIndex == wd }
-      if (days.isEmpty() || habits.isEmpty())
-        0f
-      else
-        days.sumOf { doneCount(it) } / (days.size * habits.size).toFloat()
-    }
+  fun weekdayRates(period: Int): List<Float> = (0..6).map { wd ->
+    val days = lastDays(period).filter { it.weekdayIndex == wd }
+    if (days.isEmpty() || habits.isEmpty())
+      0f
+    else
+      days.sumOf { doneCount(it) } / (days.size * habits.size).toFloat()
+  }
 
-  fun months(): List<Triple<YearMonth, Float, Int>> =
-    (5 downTo 0).map { back ->
-      val month = YearMonth.of(today) + -back
-      val days = allDays.filter { it in month }
-      val rate = if (days.isEmpty() || habits.isEmpty())
-        0f
-      else
-        days.sumOf { doneCount(it) } / (days.size * habits.size).toFloat()
-      Triple(month, rate, days.count { isPerfect(it) })
-    }
+  fun months(): List<Triple<YearMonth, Float, Int>> = (5 downTo 0).map { back ->
+    val month = YearMonth.of(today) + -back
+    val days = allDays.filter { it in month }
+    val rate = if (days.isEmpty() || habits.isEmpty())
+      0f
+    else
+      days.sumOf { doneCount(it) } / (days.size * habits.size).toFloat()
+    Triple(month, rate, days.count { isPerfect(it) })
+  }
 }
 
 @Composable
@@ -157,7 +156,7 @@ internal fun HabitsStatsScreen(data: HabitsData) {
       values = days.associate { r ->
         r.id to r.fields.keys.associateWith { k -> dayValue(r.fields, k) }
       },
-      today = now
+      today = now,
     )
   }
   PluginList {
@@ -169,7 +168,7 @@ internal fun HabitsStatsScreen(data: HabitsData) {
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically,
       ) {
         Text(HabitsText.periodForPercent(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChoiceChips(PERIODS, period, { if (it == 365) HabitsText.year() else HabitsText.days(it)() }, { period = it })
@@ -183,9 +182,29 @@ internal fun HabitsStatsScreen(data: HabitsData) {
   }
 }
 
+private const val HEATMAP_WEEKS = 26
+private val HEATMAP_CELL_SHAPE = RoundedCornerShape(3.dp)
+
+/** One day of the heatmap: the more habits done, the brighter; future days stay blank. */
+@Composable
+private fun HeatmapCell(stats: HabitStats, day: LocalDate, primary: Color, empty: Color) {
+  val ratio = if (day > stats.today) -1f else stats.doneCount(day) / stats.habits.size.toFloat()
+  val color = when {
+    ratio < 0f -> empty.copy(alpha = 0f)
+    ratio == 0f -> empty
+    else -> primary.copy(alpha = 0.25f + 0.75f * ratio)
+  }
+  val todayBorder =
+    if (day == stats.today)
+      Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, HEATMAP_CELL_SHAPE)
+    else
+      Modifier
+  Box(Modifier.size(14.dp).clip(HEATMAP_CELL_SHAPE).background(color).then(todayBorder))
+}
+
 @Composable
 private fun Heatmap(stats: HabitStats) {
-  val start = stats.today.mondayOfWeek().minusDays(25 * 7)
+  val start = stats.today.mondayOfWeek().minusDays((HEATMAP_WEEKS - 1) * 7)
   val primary = MaterialTheme.colorScheme.primary
   val empty = MaterialTheme.colorScheme.surfaceContainerHighest
   SectionCard(HabitsText.halfYearActivity(), Icons.Outlined.CalendarMonth) {
@@ -198,32 +217,9 @@ private fun Heatmap(stats: HabitStats) {
           }
         }
       }
-      (0 until 26).forEach { week ->
+      (0 until HEATMAP_WEEKS).forEach { week ->
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          (0..6).forEach { wd ->
-            val day = start.plusDays(week * 7 + wd)
-            val ratio = if (day > stats.today)
-              -1f
-            else
-              stats.doneCount(day) / stats.habits.size.toFloat()
-            Box(
-              Modifier.size(14.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(
-                  when {
-                    ratio < 0f -> empty.copy(alpha = 0f)
-                    ratio == 0f -> empty
-                    else -> primary.copy(alpha = 0.25f + 0.75f * ratio)
-                  }
-                )
-                .then(
-                  if (day == stats.today)
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp))
-                  else
-                    Modifier
-                )
-            )
-          }
+          (0..6).forEach { weekday -> HeatmapCell(stats, start.plusDays(week * 7 + weekday), primary, empty) }
         }
       }
     }
@@ -233,7 +229,7 @@ private fun Heatmap(stats: HabitStats) {
         Box(
           Modifier.size(12.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(if (r == 0f) empty else primary.copy(alpha = 0.25f + 0.75f * r))
+            .background(if (r == 0f) empty else primary.copy(alpha = 0.25f + 0.75f * r)),
         )
       }
       Text(HabitsText.more(), style = MaterialTheme.typography.labelSmall)
@@ -247,7 +243,7 @@ private fun BarChart(values: List<Float>, labels: List<String>) {
     labels,
     listOf(ChartSeries(HabitsText.statistics(), values.map { it * 100.0 })),
     target = 100.0,
-    valueLabel = { "${it.roundToInt()}%" }
+    valueLabel = { "${it.roundToInt()}%" },
   )
 }
 
@@ -261,9 +257,9 @@ private fun WeekdayChart(stats: HabitStats, period: Int) {
       Text(
         HabitsText.overDays(period)(),
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-    }
+    },
   ) {
     BarChart(rates, DAYS_SHORT)
   }
@@ -289,20 +285,20 @@ internal fun HabitsSettings(data: HabitsData) {
     Text(
       HabitsText.perfectGoalsHint(),
       style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       IntField(
         goalMonth,
         { v -> v?.let { data.setPerfectGoal(GOAL_MONTH, it.coerceAtLeast(0)) } },
         HabitsText.perMonth(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
       IntField(
         goalYear,
         { v -> v?.let { data.setPerfectGoal(GOAL_YEAR, it.coerceAtLeast(0)) } },
         HabitsText.perYear(),
-        Modifier.weight(1f)
+        Modifier.weight(1f),
       )
     }
   }
@@ -310,7 +306,7 @@ internal fun HabitsSettings(data: HabitsData) {
     Text(
       HabitsText.habitListHint(),
       style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     TextButton(onClick = { data.ctx.nav.openPlugin(HabitsPlugin.id, HabitsPlugin.EDIT) }) {
       Text(HabitsText.openHabitList())

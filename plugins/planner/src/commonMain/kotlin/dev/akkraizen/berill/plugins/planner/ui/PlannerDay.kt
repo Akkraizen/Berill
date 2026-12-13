@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,13 +40,17 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.DAYS_FULL
 import dev.akkraizen.berill.api.ui.DAYS_SHORT
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.dayMonthShort
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
+import dev.akkraizen.berill.api.ui.interaction.RowSwipeAction
+import dev.akkraizen.berill.api.ui.interaction.SwipeActions
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.plusDays
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import dev.akkraizen.berill.api.ui.today
@@ -54,10 +58,10 @@ import dev.akkraizen.berill.api.ui.weekdayIndex
 import dev.akkraizen.berill.plugins.planner.data.PlannerData
 import dev.akkraizen.berill.plugins.planner.data.PlannerTask
 import dev.akkraizen.berill.plugins.planner.data.parse
-import dev.akkraizen.berill.plugins.planner.data.taskOrder
 import dev.akkraizen.berill.plugins.planner.data.plannerDayTotals
-import dev.akkraizen.berill.plugins.planner.i18n.pluginI18n
+import dev.akkraizen.berill.plugins.planner.data.taskOrder
 import dev.akkraizen.berill.plugins.planner.i18n.PlannerText
+import dev.akkraizen.berill.plugins.planner.i18n.pluginI18n
 import kotlinx.datetime.LocalDate
 
 @Composable
@@ -67,7 +71,7 @@ internal fun DayCard(
   all: List<Item<PlannerTask>>,
   deadlines: List<Deadline>,
   compact: Boolean,
-  showHeader: Boolean = true
+  showHeader: Boolean = true,
 ) {
   val tasks = all.filter { it.value.date == date.toString() }.sortedWith(taskOrder)
   val dayDeadlines = deadlines.filter { it.date == date }
@@ -83,11 +87,11 @@ internal fun DayCard(
       BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
     else
       null,
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
       Modifier.animateContentSize(BerillMotion.spatial()).padding(if (compact) 12.dp else 18.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       if (showHeader)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,47 +101,56 @@ internal fun DayCard(
               MaterialTheme.typography.titleSmall
             else
               MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
           )
           Text(
             "${date.dayMonthShort()} · $done/${totals.planned}",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-      if (totals.planned > 0) ProgressLine(done / totals.planned.toFloat())
-      if (totals.deferred > 0) Text(pluginI18n.text("planner.deferredCount", "count" to totals.deferred),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      dev.akkraizen.berill.api.ui.layout.BoundedList {
+      if (totals.planned > 0)
+        ProgressLine(done / totals.planned.toFloat())
+      if (totals.deferred > 0) {
+        Text(
+          pluginI18n.text("planner.deferredCount", "count" to totals.deferred),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      BoundedList {
         dayDeadlines.forEach { d ->
           Row(
             Modifier.interactive(bleed = 6.dp) { data.ctx.nav.openPlugin(d.pluginId, d.route) },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Ic(Icons.Outlined.Alarm, size = 18.dp, tint = MaterialTheme.colorScheme.error)
             Text(
               PlannerText.deadline(d.title)(),
               color = MaterialTheme.colorScheme.error,
-              style = MaterialTheme.typography.bodyMedium
+              style = MaterialTheme.typography.bodyMedium,
             )
           }
         }
-        if (totals.planned == 0 && dayDeadlines.isEmpty()) EmptyHint(PlannerText.empty())
+        if (totals.planned == 0 && dayDeadlines.isEmpty())
+          EmptyHint(PlannerText.empty())
         tasks.forEach { item ->
-          dev.akkraizen.berill.api.ui.interaction.SwipeActions(
-            start = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(
-              if (item.value.done) dev.akkraizen.berill.api.ui.UiText.swipeUndo() else dev.akkraizen.berill.api.ui.UiText.swipeDone(),
-              if (item.value.done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle
+          SwipeActions(
+            start = RowSwipeAction(
+              if (item.value.done) UiText.swipeUndo() else UiText.swipeDone(),
+              if (item.value.done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle,
             ) { data.edit(item.id) { it.copy(done = !it.done) } },
-            end = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(dev.akkraizen.berill.api.ui.UiText.bulkDelete(), BerillIcons.Delete, destructive = true) { data.tasks.delete(item.id) }
+            end = RowSwipeAction(UiText.bulkDelete(), BerillIcons.Delete, destructive = true) {
+              data.tasks.delete(item.id)
+            },
           ) {
             TaskRow(
               item.value,
               compact = compact,
               onToggle = { data.edit(item.id) { it.copy(done = !it.done) } },
               onNextDay = { data.edit(item.id) { it.rescheduled(date.plusDays(1)) } },
-              onDelete = { data.tasks.delete(item.id) }
+              onDelete = { data.tasks.delete(item.id) },
             )
           }
         }
@@ -151,7 +164,7 @@ internal fun DayCard(
             Text(
               if (compact) PlannerText.taskShort() else PlannerText.newTaskHint(),
               maxLines = 1,
-              overflow = TextOverflow.Ellipsis
+              overflow = TextOverflow.Ellipsis,
             )
           },
           singleLine = true,
@@ -161,14 +174,14 @@ internal fun DayCard(
               data.addDayTask(date.toString(), input)
               input = ""
             }
-          }
+          },
         )
         TextButton(
           enabled = input.isNotBlank(),
           onClick = {
             data.addDayTask(date.toString(), input)
             input = ""
-          }
+          },
         ) {
           Icon(BerillIcons.Add, contentDescription = PlannerText.addTask())
         }
@@ -183,33 +196,34 @@ internal fun TaskRow(
   compact: Boolean,
   onToggle: () -> Unit,
   onNextDay: (() -> Unit)?,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
 ) {
   val p = parse(task.text)
   val circle by
-  animateColorAsState(
-    if (task.done)
-      MaterialTheme.colorScheme.primary
-    else
-      MaterialTheme.colorScheme.surfaceContainerHighest,
-    BerillMotion.effects(),
-    label = "task-check"
-  )
+    animateColorAsState(
+      if (task.done)
+        MaterialTheme.colorScheme.primary
+      else
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+      BerillMotion.effects(),
+      label = "task-check",
+    )
   Row(
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Surface(
       onClick = onToggle,
       shape = CircleShape,
       color = circle,
-      modifier = Modifier.size(24.dp)
+      modifier = Modifier.size(24.dp),
     ) {
       Box(contentAlignment = Alignment.Center) {
+        // Qualified on purpose: unqualified, the call resolves to the outer Row/Column scope overload.
         androidx.compose.animation.AnimatedVisibility(
           visible = task.done,
           enter = scaleIn(BerillMotion.fastSpatial()) + fadeIn(BerillMotion.effects()),
-          exit = scaleOut(BerillMotion.effects()) + fadeOut(BerillMotion.effects())
+          exit = scaleOut(BerillMotion.effects()) + fadeOut(BerillMotion.effects()),
         ) {
           Ic(BerillIcons.Check, size = 16.dp, tint = MaterialTheme.colorScheme.onPrimary)
         }
@@ -222,7 +236,7 @@ internal fun TaskRow(
         style = MaterialTheme.typography.labelLarge,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.widthIn(min = 44.dp).padding(end = 4.dp)
+        modifier = Modifier.widthIn(min = 44.dp).padding(end = 4.dp),
       )
     Text(
       p.title,
@@ -236,7 +250,7 @@ internal fun TaskRow(
       style = if (compact)
         MaterialTheme.typography.bodySmall
       else
-        MaterialTheme.typography.bodyLarge
+        MaterialTheme.typography.bodyLarge,
     )
     if (!task.done && onNextDay != null)
       IconButton(onClick = onNextDay, modifier = Modifier.size(32.dp)) {
@@ -244,7 +258,7 @@ internal fun TaskRow(
           BerillIcons.Forward,
           contentDescription = PlannerText.toTomorrow(),
           modifier = Modifier.size(18.dp),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
@@ -252,7 +266,7 @@ internal fun TaskRow(
         BerillIcons.Close,
         contentDescription = PlannerText.delete(),
         modifier = Modifier.size(18.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }

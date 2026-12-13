@@ -16,7 +16,7 @@ fun SearchField(
   value: String,
   onChange: (String) -> Unit,
   placeholder: String = UiText.search(),
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
 ) {
   BerillTextField(
     value,
@@ -24,6 +24,6 @@ fun SearchField(
     placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
     shape = MaterialTheme.shapes.extraLarge,
-    modifier = modifier.fillMaxWidth()
+    modifier = modifier.fillMaxWidth(),
   )
 }

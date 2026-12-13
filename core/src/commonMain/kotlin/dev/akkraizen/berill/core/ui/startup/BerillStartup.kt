@@ -41,7 +41,7 @@ fun BerillStartup(
   initialAppearance: Appearance = Appearance(),
   windowChrome: (@Composable (String) -> Unit)? = null,
   overlay: @Composable () -> Unit = {},
-  onReady: (BerillCore) -> Unit = {}
+  onReady: (BerillCore) -> Unit = {},
 ) {
   var core by remember { mutableStateOf<BerillCore?>(null) }
   var failed by remember { mutableStateOf(false) }
@@ -71,22 +71,31 @@ fun BerillStartup(
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize()) {
           windowChrome?.invoke("Berill")
-          Box(Modifier.fillMaxWidth().weight(1f).safeDrawingPadding().padding(24.dp),
-            contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 360.dp),
+          Box(
+            Modifier.fillMaxWidth().weight(1f).safeDrawingPadding().padding(24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Column(
+              Modifier.widthIn(max = 360.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(20.dp)) {
+              verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
               MosaicLogo(108.dp)
-              Text("Berill", style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface)
-              Text(I18n.text(if (failed) "startup.failed" else "startup.loading"),
+              Text(
+                "Berill",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                I18n.text(if (failed) "startup.failed" else "startup.loading"),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-              if (failed) {
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+              )
+              if (failed)
                 Button(onClick = { attempt++ }) { Text(I18n.text("startup.retry")) }
-              } else {
+              else
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-              }
             }
           }
         }

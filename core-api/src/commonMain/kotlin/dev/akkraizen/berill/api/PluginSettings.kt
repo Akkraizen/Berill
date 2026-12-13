@@ -19,10 +19,8 @@ interface PluginSettings {
 
 fun PluginSettings.string(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
 
-fun PluginSettings.boolean(
-  key: String,
-  default: Boolean = false
-): Boolean = get(key)?.jsonPrimitive?.booleanOrNull ?: default
+fun PluginSettings.boolean(key: String, default: Boolean = false): Boolean =
+  get(key)?.jsonPrimitive?.booleanOrNull ?: default
 
 fun PluginSettings.observeString(key: String): Flow<String?> = observe(key).map { it?.jsonPrimitive?.contentOrNull }
 
@@ -30,19 +28,16 @@ fun PluginSettings.set(key: String, value: String) = set(key, JsonPrimitive(valu
 
 fun PluginSettings.set(key: String, value: Boolean) = set(key, JsonPrimitive(value))
 
-fun PluginSettings.stringList(key: String): List<String>? = (get(key) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+fun PluginSettings.stringList(key: String): List<String>? = (get(key) as? JsonArray)?.mapNotNull {
+  (it as? JsonPrimitive)?.contentOrNull
+}
 
-fun PluginSettings.observeStringList(key: String): Flow<List<String>?> =
-  observe(key).map { e ->
-    (e as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-  }
+fun PluginSettings.observeStringList(key: String): Flow<List<String>?> = observe(key).map { e ->
+  (e as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+}
 
-fun PluginSettings.setStringList(
-  key: String,
-  value: List<String>
-) = set(key, JsonArray(value.map { JsonPrimitive(it) }))
+fun PluginSettings.setStringList(key: String, value: List<String>) =
+  set(key, JsonArray(value.map { JsonPrimitive(it) }))
 
-fun PluginSettings.observeBoolean(
-  key: String,
-  default: Boolean
-): Flow<Boolean> = observe(key).map { (it as? JsonPrimitive)?.booleanOrNull ?: default }
+fun PluginSettings.observeBoolean(key: String, default: Boolean): Flow<Boolean> =
+  observe(key).map { (it as? JsonPrimitive)?.booleanOrNull ?: default }

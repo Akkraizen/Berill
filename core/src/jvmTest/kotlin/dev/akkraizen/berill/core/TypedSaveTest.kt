@@ -12,7 +12,11 @@ import kotlin.test.*
 
 @Serializable(with = StateSerializer::class)
 enum class State { OPEN, DONE }
-object StateSerializer : LegacyEnumSerializer<State>("test.state", State.entries, { if (it == State.OPEN) "open" else "done" }, State.OPEN)
+object StateSerializer : LegacyEnumSerializer<State>("test.state", State.entries, {
+  if (it ==
+    State.OPEN
+  ) "open" else "done"
+}, State.OPEN)
 
 @Serializable
 data class Task(val title: String, val state: State = State.OPEN, val count: Int = 0)
@@ -25,7 +29,15 @@ class TypedSaveTest {
       val store = LocalStore(BerillDatabase(driver), HybridClock("typed") { 1L })
       val tasks = StoreDataAccess(store).collection("tasks", Task.serializer())
       // A newer client stored a state this version does not know, and a lenient number.
-      store.put("tasks", "t1", mapOf("title" to JsonPrimitive("Old"), "state" to JsonPrimitive("archived"), "count" to JsonPrimitive("7")))
+      store.put(
+        "tasks",
+        "t1",
+        mapOf(
+          "title" to JsonPrimitive("Old"),
+          "state" to JsonPrimitive("archived"),
+          "count" to JsonPrimitive("7"),
+        ),
+      )
       val task = tasks.get("t1")!!
       assertEquals(State.OPEN, task.state)
       assertEquals(7, task.count)
@@ -41,7 +53,9 @@ class TypedSaveTest {
 
       tasks.save("t2", Task("Fresh"))
       assertEquals(setOf("title", "state", "count"), store.get("tasks", "t2")!!.fields.keys)
-    } finally { driver.close() }
+    } finally {
+      driver.close()
+    }
   }
 
   @Test fun localChangesMadeWithAClockFarAheadAreReStampedBeforeUpload() {
@@ -57,6 +71,8 @@ class TypedSaveTest {
       assertTrue(HybridClock.decode(stamp)!!.first <= now + HybridClock.MAX_DRIFT_MILLIS)
       assertEquals(0, store.restampFutureChanges())
       assertEquals(1, store.dirty().size)
-    } finally { driver.close() }
+    } finally {
+      driver.close()
+    }
   }
 }

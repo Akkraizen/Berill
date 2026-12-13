@@ -32,10 +32,8 @@ internal object CoreText {
   val goodEvening = Tr("core.goodEvening")
   val goodNight = Tr("core.goodNight")
 
-  fun homeDate(
-    dayMonth: String,
-    weekday: String
-  ) = Tr("core.homeDate", "dayMonth" to dayMonth, "p1" to weekday.lowercase(), "weekday" to weekday)
+  fun homeDate(dayMonth: String, weekday: String) =
+    Tr("core.homeDate", "dayMonth" to dayMonth, "p1" to weekday.lowercase(), "weekday" to weekday)
 
   val newNote = Tr("core.newNote")
   val recentNotes = Tr("core.recentNotes")
@@ -134,14 +132,10 @@ internal object CoreText {
   val syncIdle = Tr("core.syncIdle")
   val syncInProgress = Tr("core.syncInProgress")
 
-  fun syncDone(
-    time: String,
-    sent: Int,
-    received: Int
-  ) = Tr("core.syncDone", "time" to time, "sent" to sent, "received" to received)
+  fun syncDone(time: String, sent: Int, received: Int) =
+    Tr("core.syncDone", "time" to time, "sent" to sent, "received" to received)
 
-  fun syncFailed(message: String) =
-    Tr("core.syncFailed", "message" to message)
+  fun syncFailed(message: String) = Tr("core.syncFailed", "message" to message)
 
   fun serverResponded(status: String) = Tr("core.serverResponded", "status" to status)
 
@@ -164,8 +158,7 @@ internal object CoreText {
   val e2eForgetText = Tr("core.e2eForgetText")
   val e2eLockedSync = Tr("core.e2eLockedSync")
 
-  fun e2eSkipped(n: Int) =
-    Tr("core.e2eSkipped", "n" to n)
+  fun e2eSkipped(n: Int) = Tr("core.e2eSkipped", "n" to n)
 
   val autoSync = Tr("core.autoSync")
   val autoSyncHint = Tr("core.autoSyncHint")

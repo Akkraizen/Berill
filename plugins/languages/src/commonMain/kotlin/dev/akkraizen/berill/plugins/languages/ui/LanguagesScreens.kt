@@ -1,7 +1,5 @@
 package dev.akkraizen.berill.plugins.languages.ui
 
-import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
-import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -42,10 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.akkraizen.berill.plugins.languages.data.reviews
-import dev.akkraizen.berill.plugins.languages.data.WordReview
-import dev.akkraizen.berill.plugins.languages.data.answer
-import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
@@ -56,7 +50,10 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.BerillChip
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
+import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
 import dev.akkraizen.berill.api.ui.layout.TwoPane
+import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
@@ -68,10 +65,13 @@ import dev.akkraizen.berill.plugins.languages.data.Lesson
 import dev.akkraizen.berill.plugins.languages.data.RULE
 import dev.akkraizen.berill.plugins.languages.data.WORDS_SECTION
 import dev.akkraizen.berill.plugins.languages.data.Word
+import dev.akkraizen.berill.plugins.languages.data.WordReview
+import dev.akkraizen.berill.plugins.languages.data.answer
 import dev.akkraizen.berill.plugins.languages.data.byCode
 import dev.akkraizen.berill.plugins.languages.data.lessons
 import dev.akkraizen.berill.plugins.languages.data.naturalOrder
 import dev.akkraizen.berill.plugins.languages.data.rememberLanguages
+import dev.akkraizen.berill.plugins.languages.data.reviews
 import dev.akkraizen.berill.plugins.languages.data.saveLanguages
 import dev.akkraizen.berill.plugins.languages.data.selected
 import dev.akkraizen.berill.plugins.languages.data.wordOfDay
@@ -92,7 +92,7 @@ internal fun LanguagesHome(ctx: PluginContext) {
   val lessonCollection = remember(ctx) { lessons(ctx) }
   val allWords by remember(wordCollection) { wordCollection.observe() }.collectAsState(emptyList())
   val allLessons by
-  remember(lessonCollection) { lessonCollection.observe() }.collectAsState(emptyList())
+    remember(lessonCollection) { lessonCollection.observe() }.collectAsState(emptyList())
   val languages = rememberLanguages(ctx)
   var addingLanguage by remember { mutableStateOf(false) }
 
@@ -108,7 +108,7 @@ internal fun LanguagesHome(ctx: PluginContext) {
         initial = null,
         takenCodes = languages.map { it.code }.toSet(),
         onDismiss = { addingLanguage = false },
-        onSave = ::addLanguage
+        onSave = ::addLanguage,
       )
   }
 
@@ -117,7 +117,10 @@ internal fun LanguagesHome(ctx: PluginContext) {
       item {
         SectionCard(LanguagesText.title(), Icons.Outlined.Translate) {
           EmptyHint(LanguagesText.emptyLanguages())
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             FilledTonalButton(onClick = { addingLanguage = true }) {
               Ic(BerillIcons.Add, size = 18.dp)
               Spacer(Modifier.width(8.dp))
@@ -162,19 +165,19 @@ internal fun LanguagesHome(ctx: PluginContext) {
     item {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         ChoiceChips(
           codes,
           lang,
           { languages.byCode(it).let { l -> "${l.flag} ${l.name}" } },
           { LanguageSelection.code = it },
-          Modifier.weight(1f, fill = false)
+          Modifier.weight(1f, fill = false),
         )
         BerillChip(
           onClick = { addingLanguage = true },
           label = { Text(LanguagesText.language(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          leadingIcon = { Ic(BerillIcons.Add, size = 18.dp) }
+          leadingIcon = { Ic(BerillIcons.Add, size = 18.dp) },
         )
 
         IconButton(onClick = { ctx.nav.openSettings() }) {
@@ -191,80 +194,18 @@ internal fun LanguagesHome(ctx: PluginContext) {
           }
         },
         right = {
-          val wod = wordOfDay(entries, today().toString(), lang)
-          SectionCard(LanguagesText.wordOfDay(), Icons.Outlined.Lightbulb) {
-            if (wod == null)
-              EmptyHint(LanguagesText.dictionaryEmpty())
-            else {
-              Text(wod.word, style = MaterialTheme.typography.headlineSmall)
-              Text(
-                listOfNotNull(wod.pron, wod.translation).joinToString(" — "),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-              )
-            }
-          }
-          SectionCard(
-            LanguagesText.lessons(),
-            LESSON_ICON,
-            trailing = {
-              FilledTonalButton(
-                onClick = {
-                  LanguageSelection.code = lang
-                  ctx.nav.openPage(LanguagesPlugin.PAGE_DICTIONARY)
-                }
-              ) {
-                Ic(DICT_ICON, size = 18.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(LanguagesText.dictionary())
-              }
-            }
-          ) {
-            val latest = langLessons.lastOrNull()
-            if (latest != null) {
-              val date = latest.value.date.toDateOrNull()?.let { " · ${it.dayMonth()}" } ?: ""
-              Text(
-                LanguagesText.latestLesson(latest.value.title)() + date,
-                fontWeight = FontWeight.SemiBold
-              )
-            }
-            if (langLessons.isEmpty()) EmptyHint(LanguagesText.noLessons())
-            langLessons.forEach { item ->
-              Text(
-                item.value.title,
-                modifier = Modifier.fillMaxWidth()
-                  .interactive(bleed = 6.dp) {
-                    ctx.nav.open(LanguagesPlugin.LESSON_ROUTE + item.id)
-                  }
-                  .padding(vertical = 4.dp)
-              )
-            }
-            if (rules.isNotEmpty())
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-              ) {
-                rules.forEach { item ->
-                  BerillChip(
-                    onClick = { ctx.nav.open(LanguagesPlugin.LESSON_ROUTE + item.id) },
-                    label = { Text(item.value.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Ic(RULE_ICON, size = 18.dp) }
-                  )
-                }
-              }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              TextButton(onClick = { newLesson(LESSON) }) {
-                Ic(BerillIcons.Add, size = 18.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(LanguagesText.lesson())
-              }
-              TextButton(onClick = { newLesson(RULE) }) {
-                Ic(BerillIcons.Add, size = 18.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(LanguagesText.rule())
-              }
-            }
-          }
-        }
+          WordOfDayCard(wordOfDay(entries, today().toString(), lang))
+          LessonsCard(
+            langLessons,
+            rules,
+            onOpen = { id -> ctx.nav.open(LanguagesPlugin.LESSON_ROUTE + id) },
+            onDictionary = {
+              LanguageSelection.code = lang
+              ctx.nav.openPage(LanguagesPlugin.PAGE_DICTIONARY)
+            },
+            onNew = ::newLesson,
+          )
+        },
       )
     }
   }
@@ -276,7 +217,7 @@ private fun Trainer(
   items: List<Item<Word>>,
   lang: Language,
   lessons: List<Item<Lesson>>,
-  openLesson: (String) -> Unit
+  openLesson: (String) -> Unit,
 ) {
   var reverse by rememberSaveable { mutableStateOf(false) }
   var onlyWords by rememberSaveable { mutableStateOf(false) }
@@ -289,14 +230,19 @@ private fun Trainer(
   val dueItems = if (onlyWords) due.filter { it.value.section == WORDS_SECTION } else due
   val pool = dueItems.map { it.value }
   var index by
-  remember(pool.size) {
-    mutableIntStateOf(0)
-  }
+    remember(pool.size) {
+      mutableIntStateOf(0)
+    }
   var revealed by remember(index) { mutableStateOf(false) }
 
   fun next(known: Boolean) {
-    dueItems.getOrNull(index)?.let { item -> reviewStore.save(item.id, (reviewStore.get(item.id) ?: WordReview()).answer(if (known) 4 else 1, nowMillis())) }
-    if (known) ok++ else bad++
+    dueItems.getOrNull(index)?.let { item ->
+      reviewStore.save(item.id, (reviewStore.get(item.id) ?: WordReview()).answer(if (known) 4 else 1, nowMillis()))
+    }
+    if (known)
+      ok++
+    else
+      bad++
     if (pool.size > 1) {
       var n: Int
       do {
@@ -313,7 +259,7 @@ private fun Trainer(
     trailing = {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Ic(BerillIcons.Check, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
         Text("$ok", style = MaterialTheme.typography.labelLarge)
@@ -321,7 +267,7 @@ private fun Trainer(
         Ic(BerillIcons.Close, size = 16.dp, tint = MaterialTheme.colorScheme.error)
         Text("$bad", style = MaterialTheme.typography.labelLarge)
       }
-    }
+    },
   ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(onClick = { reverse = !reverse }) {
@@ -342,17 +288,17 @@ private fun Trainer(
       onClick = { revealed = !revealed },
       shape = MaterialTheme.shapes.extraLarge,
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
+      modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
     ) {
       Column(
         Modifier.padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           if (reverse) card.translation else card.word,
           style = MaterialTheme.typography.headlineMedium,
-          textAlign = TextAlign.Center
+          textAlign = TextAlign.Center,
         )
         if (!reverse && card.pron != null)
           Text(card.pron, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
@@ -360,15 +306,16 @@ private fun Trainer(
           Text(
             LanguagesText.tapToReveal(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
           )
         } else {
           Text(
             if (reverse) card.word else card.translation,
             style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
           )
-          if (reverse && card.pron != null) Text(card.pron)
+          if (reverse && card.pron != null)
+            Text(card.pron)
           card.lesson?.let { name ->
             val lesson = lessons.firstOrNull {
               it.value.title == name && it.value.language == card.language
@@ -379,7 +326,7 @@ private fun Trainer(
               else
                 Modifier,
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               Ic(LESSON_ICON, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
               Text(name, color = MaterialTheme.colorScheme.primary)
@@ -400,5 +347,83 @@ private fun Trainer(
         Text(LanguagesText.know())
       }
     }
+  }
+}
+
+@Composable
+private fun WordOfDayCard(word: Word?) {
+  SectionCard(LanguagesText.wordOfDay(), Icons.Outlined.Lightbulb) {
+    if (word == null) {
+      EmptyHint(LanguagesText.dictionaryEmpty())
+      return@SectionCard
+    }
+    Text(word.word, style = MaterialTheme.typography.headlineSmall)
+    Text(
+      listOfNotNull(word.pron, word.translation).joinToString(" — "),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+/** Lessons of the language with the latest one first, rules as chips, and buttons to add either. */
+@Composable
+private fun LessonsCard(
+  lessons: List<Item<Lesson>>,
+  rules: List<Item<Lesson>>,
+  onOpen: (String) -> Unit,
+  onDictionary: () -> Unit,
+  onNew: (String) -> Unit,
+) {
+  SectionCard(
+    LanguagesText.lessons(),
+    LESSON_ICON,
+    trailing = {
+      FilledTonalButton(onClick = onDictionary) {
+        Ic(DICT_ICON, size = 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(LanguagesText.dictionary())
+      }
+    },
+  ) {
+    lessons.lastOrNull()?.let { latest ->
+      val date = latest.value.date.toDateOrNull()?.let { " · ${it.dayMonth()}" } ?: ""
+      Text(LanguagesText.latestLesson(latest.value.title)() + date, fontWeight = FontWeight.SemiBold)
+    }
+    if (lessons.isEmpty())
+      EmptyHint(LanguagesText.noLessons())
+    lessons.forEach { item ->
+      Text(
+        item.value.title,
+        modifier = Modifier.fillMaxWidth().interactive(bleed = 6.dp) { onOpen(item.id) }.padding(vertical = 4.dp),
+      )
+    }
+    if (rules.isNotEmpty())
+      RuleChips(rules, onOpen)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      AddButton(LanguagesText.lesson()) { onNew(LESSON) }
+      AddButton(LanguagesText.rule()) { onNew(RULE) }
+    }
+  }
+}
+
+@Composable
+private fun RuleChips(rules: List<Item<Lesson>>, onOpen: (String) -> Unit) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    rules.forEach { item ->
+      BerillChip(
+        onClick = { onOpen(item.id) },
+        label = { Text(item.value.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Ic(RULE_ICON, size = 18.dp) },
+      )
+    }
+  }
+}
+
+@Composable
+private fun AddButton(label: String, onClick: () -> Unit) {
+  TextButton(onClick = onClick) {
+    Ic(BerillIcons.Add, size = 18.dp)
+    Spacer(Modifier.width(6.dp))
+    Text(label)
   }
 }

@@ -23,7 +23,9 @@ object NoSecrets : SecretStore {
 
 fun PluginContext.migrateSecretFromSettings(key: String) {
   val old = (settings.get(key) as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-  if (old.isEmpty()) return
-  if (secrets.get(key).isNullOrEmpty()) secrets.set(key, old)
+  if (old.isEmpty())
+    return
+  if (secrets.get(key).isNullOrEmpty())
+    secrets.set(key, old)
   settings.set(key, JsonPrimitive(""))
 }

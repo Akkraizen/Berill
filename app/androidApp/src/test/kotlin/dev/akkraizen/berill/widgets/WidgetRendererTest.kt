@@ -7,9 +7,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceTheme
 import androidx.glance.action.actionParametersOf
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.isNotChecked
+import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import dev.akkraizen.berill.api.widgets.WidgetAction
@@ -32,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -43,7 +44,7 @@ class WidgetRendererTest {
       val resource = receiver.metaData.getInt("android.appwidget.provider")
       val parser = context.resources.getXml(resource)
       try {
-        while (parser.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) parser.next()
+        while (parser.eventType != XmlPullParser.START_TAG) parser.next()
         val preview = parser.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "previewImage", 0)
         assertTrue(preview != 0)
         assertNotNull(context.getDrawable(preview))

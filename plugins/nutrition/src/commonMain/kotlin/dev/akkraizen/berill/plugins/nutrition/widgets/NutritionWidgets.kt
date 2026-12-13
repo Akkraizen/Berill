@@ -29,11 +29,12 @@ import dev.akkraizen.berill.plugins.nutrition.data.totals
 import dev.akkraizen.berill.plugins.nutrition.data.water
 import dev.akkraizen.berill.plugins.nutrition.data.weights
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 internal fun nutritionWidgets(ctx: PluginContext): List<WidgetProvider> =
   listOf(CaloriesWidget(ctx), WaterWidget(ctx), WeightWidget(ctx))
@@ -41,7 +42,10 @@ internal fun nutritionWidgets(ctx: PluginContext): List<WidgetProvider> =
 private fun addFoodAction(nowMillis: Long): WidgetAction {
   val now = if (nowMillis > 0) Instant.fromEpochMilliseconds(nowMillis) else Clock.System.now()
   val hour = now.toLocalDateTime(TimeZone.currentSystemDefault()).hour
-  return WidgetAction.Open(route = "${NutritionPlugin.ADD_ROUTE}${today()}:${mealByHour(hour)}", page = NutritionPlugin.PAGE_DIARY)
+  return WidgetAction.Open(
+    route = "${NutritionPlugin.ADD_ROUTE}${today()}:${mealByHour(hour)}",
+    page = NutritionPlugin.PAGE_DIARY,
+  )
 }
 
 private fun liters(ml: Int) = NutritionText.litersValue(formatNum(ml / 1000.0))()
@@ -68,15 +72,32 @@ private class CaloriesWidget(private val ctx: PluginContext) : WidgetProvider {
           WidgetMetric(
             label = NutritionText.kcal(),
             value = totals.kcal.kcalText(),
-            subtitle = if (left >= 0) "${NutritionText.left()}: ${left.kcalText()}" else "${NutritionText.over()}: ${(-left).kcalText()}",
+            subtitle = if (left >=
+              0
+            ) "${NutritionText.left()}: ${left.kcalText()}" else "${NutritionText.over()}: ${(-left).kcalText()}",
             progress = widgetFraction(totals.kcal, norm.kcal.toDouble()),
-            tone = if (left < 0) WidgetTone.Warn else WidgetTone.Accent
-          )
+            tone = if (left < 0) WidgetTone.Warn else WidgetTone.Accent,
+          ),
         ),
-        WidgetBlock.Bar(NutritionText.proteinShort(), "${totals.protein.roundToInt()}/${norm.protein}", widgetFraction(totals.protein, norm.protein.toDouble()), WidgetTone.Good),
-        WidgetBlock.Bar(NutritionText.fatShort(), "${totals.fat.roundToInt()}/${norm.fat}", widgetFraction(totals.fat, norm.fat.toDouble()), WidgetTone.Warn),
-        WidgetBlock.Bar(NutritionText.carbsShort(), "${totals.carbs.roundToInt()}/${norm.carbs}", widgetFraction(totals.carbs, norm.carbs.toDouble()), WidgetTone.Accent)
-      )
+        WidgetBlock.Bar(
+          NutritionText.proteinShort(),
+          "${totals.protein.roundToInt()}/${norm.protein}",
+          widgetFraction(totals.protein, norm.protein.toDouble()),
+          WidgetTone.Good,
+        ),
+        WidgetBlock.Bar(
+          NutritionText.fatShort(),
+          "${totals.fat.roundToInt()}/${norm.fat}",
+          widgetFraction(totals.fat, norm.fat.toDouble()),
+          WidgetTone.Warn,
+        ),
+        WidgetBlock.Bar(
+          NutritionText.carbsShort(),
+          "${totals.carbs.roundToInt()}/${norm.carbs}",
+          widgetFraction(totals.carbs, norm.carbs.toDouble()),
+          WidgetTone.Accent,
+        ),
+      ),
     )
   }
 
@@ -91,7 +112,7 @@ private class CaloriesWidget(private val ctx: PluginContext) : WidgetProvider {
       trailing = "${eaten.kcalText()} / ${norm.kcal}",
       action = WidgetAction.Open(pluginId = NutritionPlugin.id, page = NutritionPlugin.PAGE_DIARY),
       tone = if (eaten > norm.kcal) WidgetTone.Warn else WidgetTone.Normal,
-      icon = WidgetIcon.Food
+      icon = WidgetIcon.Food,
     )
   }
 }
@@ -113,20 +134,41 @@ private class WaterWidget(private val ctx: PluginContext) : WidgetProvider {
       icon = WidgetIcon.Water,
       open = WidgetAction.Open(page = NutritionPlugin.PAGE_DIARY),
       blocks = listOf(
-        WidgetBlock.Bar(NutritionText.today(), NutritionText.mlValue(ml.toString())(), widgetFraction(ml.toDouble(), prefs.norm.waterMl.toDouble()), WidgetTone.Accent),
+        WidgetBlock.Bar(
+          NutritionText.today(),
+          NutritionText.mlValue(ml.toString())(),
+          widgetFraction(ml.toDouble(), prefs.norm.waterMl.toDouble()),
+          WidgetTone.Accent,
+        ),
         WidgetBlock.Buttons(
           listOfNotNull(
-            WidgetButton("+$glass", WidgetAction.Run(CHANGE, mapOf(DELTA to glass.toString())), WidgetIcon.Water, primary = true),
-            WidgetButton("+${glass * 2}", WidgetAction.Run(CHANGE, mapOf(DELTA to (glass * 2).toString())), WidgetIcon.Water),
-            if (ml > 0) WidgetButton("−$glass", WidgetAction.Run(CHANGE, mapOf(DELTA to (-glass).toString())), WidgetIcon.Remove) else null
-          )
-        )
-      )
+            WidgetButton(
+              "+$glass",
+              WidgetAction.Run(CHANGE, mapOf(DELTA to glass.toString())),
+              WidgetIcon.Water,
+              primary = true,
+            ),
+            WidgetButton(
+              "+${glass * 2}",
+              WidgetAction.Run(CHANGE, mapOf(DELTA to (glass * 2).toString())),
+              WidgetIcon.Water,
+            ),
+            if (ml >
+              0
+            ) WidgetButton(
+              "−$glass",
+              WidgetAction.Run(CHANGE, mapOf(DELTA to (-glass).toString())),
+              WidgetIcon.Remove,
+            ) else null,
+          ),
+        ),
+      ),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
-    if (action.id != CHANGE) return WidgetEffect.Refresh()
+    if (action.id != CHANGE)
+      return WidgetEffect.Refresh()
     val delta = action.args[DELTA]?.toIntOrNull() ?: return WidgetEffect.Refresh()
     val day = today().toString()
     val collection = water(ctx)
@@ -148,7 +190,11 @@ private class WeightWidget(private val ctx: PluginContext) : WidgetProvider {
   override val size = WidgetSize.Medium
 
   override suspend fun content(request: WidgetRequest): WidgetContent {
-    val entries = weights(ctx).all().map { it.value }.filter { it.date.toDateOrNull() != null }.sortedBy { it.date }.takeLast(POINTS)
+    val entries = weights(ctx).all()
+      .map { it.value }
+      .filter { it.date.toDateOrNull() != null }
+      .sortedBy { it.date }
+      .takeLast(POINTS)
     val latest = entries.lastOrNull()
     val first = entries.firstOrNull()
     val delta = if (latest != null && first != null && entries.size > 1) latest.kg - first.kg else null
@@ -161,16 +207,27 @@ private class WeightWidget(private val ctx: PluginContext) : WidgetProvider {
         listOfNotNull(latest?.let { WidgetBlock.Text(NutritionText.kgValue(formatNum(it.kg))(), large = true) })
       else
         listOfNotNull(
-          WidgetBlock.Sparkline(entries.map { it.kg }, first?.date?.toDateOrNull()?.ddMM(), latest?.date?.toDateOrNull()?.ddMM()),
+          WidgetBlock.Sparkline(
+            entries.map { it.kg },
+            first?.date?.toDateOrNull()?.ddMM(),
+            latest?.date?.toDateOrNull()?.ddMM(),
+          ),
           delta?.let {
-            WidgetBlock.Text(
-              NutritionText.widgetWeightDelta((if (it > 0) "+" else if (it < 0) "−" else "") + formatNum(kotlin.math.abs(it)), entries.size)(),
-              WidgetTone.Muted
-            )
-          }
+            WidgetBlock.Text(NutritionText.widgetWeightDelta(signedKg(it), entries.size)(), WidgetTone.Muted)
+          },
         ),
-      empty = NutritionText.widgetNoWeight()
+      empty = NutritionText.widgetNoWeight(),
     )
+  }
+
+  /** Weight change with its sign; a typographic minus reads better than a hyphen. */
+  private fun signedKg(delta: Double): String {
+    val sign = when {
+      delta > 0 -> "+"
+      delta < 0 -> "−"
+      else -> ""
+    }
+    return sign + formatNum(abs(delta))
   }
 
   private companion object {

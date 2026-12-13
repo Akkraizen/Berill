@@ -14,6 +14,12 @@ import dev.akkraizen.berill.sdk.protocol.ManifestPage
 import dev.akkraizen.berill.sdk.protocol.PluginClassRules
 import dev.akkraizen.berill.sdk.protocol.PluginManifest
 import dev.akkraizen.berill.sdk.protocol.problems
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,12 +28,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 
 class SecurityTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -84,7 +84,7 @@ class SecurityTest {
       name = LocalizedText("ru" to "Счётчики"),
       entry = "com.example.Counters",
       pages = listOf(ManifestPage("main", LocalizedText("ru" to "Главная"))),
-      collections = listOf("counters_items")
+      collections = listOf("counters_items"),
     )
     assertEquals(emptyList(), ok.problems())
     assertTrue(ok.copy(collections = listOf("books")).problems().isNotEmpty())

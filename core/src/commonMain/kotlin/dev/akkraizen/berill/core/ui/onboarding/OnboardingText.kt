@@ -21,8 +21,7 @@ internal object OnboardingText {
   val all = Tr("onboarding.all")
   val none = Tr("onboarding.none")
 
-  fun enabledCount(n: Int) =
-    I18n.plural("onboarding.enabledCount", n)
+  fun enabledCount(n: Int) = I18n.plural("onboarding.enabledCount", n)
 
   val doneTitle = Tr("onboarding.doneTitle")
   val doneText = Tr("onboarding.doneText")

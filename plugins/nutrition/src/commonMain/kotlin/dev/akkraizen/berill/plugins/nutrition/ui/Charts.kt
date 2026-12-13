@@ -19,7 +19,7 @@ internal fun LineChart(points: List<Pair<LocalDate, Double>>, unit: (Double) -> 
     modifier,
     kind = ChartKind.Line,
     positions = sorted.map { it.first.toEpochDays().toDouble() },
-    valueLabel = unit
+    valueLabel = unit,
   )
 }
 
@@ -30,6 +30,6 @@ internal fun BarChart(days: List<LocalDate>, values: List<Double?>, target: Doub
     listOf(ChartSeries(NutritionText.kcal(), values)),
     modifier,
     target = target,
-    valueLabel = { NutritionText.kcalValue(it.kcalText())() }
+    valueLabel = { NutritionText.kcalValue(it.kcalText())() },
   )
 }

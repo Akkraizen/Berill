@@ -10,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.i18n.Tr
-import dev.akkraizen.berill.api.ui.selection.ChoiceChips
+import dev.akkraizen.berill.api.ui.selection.ChoiceButtons
 import dev.akkraizen.berill.core.platform.DesktopIntegration
 
 @Composable
@@ -36,7 +36,7 @@ internal fun DesktopSettings(desktop: DesktopIntegration) {
         autostartError -> DesktopText.autostartFailed()
         else -> DesktopText.autostartHint()
       },
-      autostart
+      autostart,
     ) { enable ->
       autostartError = !desktop.setAutostart(enable)
       autostart = desktop.isAutostartEnabled()
@@ -44,10 +44,10 @@ internal fun DesktopSettings(desktop: DesktopIntegration) {
     SettingSwitch(
       DesktopText.hotkey(combo)(),
       if (hotkeyEnabled && !hotkeyActive) DesktopText.hotkeyTaken() else DesktopText.hotkeyHint(),
-      hotkeyEnabled
+      hotkeyEnabled,
     ) { enable -> applyHotkey(enable, combo) }
     AnimatedVisibility(hotkeyEnabled) {
-      ChoiceChips(desktop.hotkeyOptions, combo, { it }, { applyHotkey(true, it) })
+      ChoiceButtons(desktop.hotkeyOptions, combo, { it }, { applyHotkey(true, it) })
     }
   }
 }

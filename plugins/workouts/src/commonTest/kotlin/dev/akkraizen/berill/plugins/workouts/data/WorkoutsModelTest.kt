@@ -1,19 +1,21 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 class WorkoutsModelTest {
   @Test
   fun weekSpansGroupConsecutiveWeeksWithTheSamePlan() {
     val a = Program("A", listOf(WorkoutDay("Push")))
     val b = Program("B", listOf(WorkoutDay("Pull")))
-    val cycle = Cycle(weeks = 6).applyProgram(a, setOf(2, 3), "a").applyProgram(b, setOf(4), "b").applyProgram(a, setOf(6), "a")
+    val cycle = Cycle(
+      weeks = 6,
+    ).applyProgram(a, setOf(2, 3), "a").applyProgram(b, setOf(4), "b").applyProgram(a, setOf(6), "a")
     val spans = cycle.weekSpans()
     assertEquals(listOf(1 to 1, 2 to 3, 4 to 4, 5 to 5, 6 to 6), spans.map { it.from to it.to })
     assertEquals(listOf(null, "A", "B", null, "A"), spans.map { it.plan?.title })
@@ -22,9 +24,13 @@ class WorkoutsModelTest {
 
   @Test
   fun weeklyPercentOverrideUsesMaxWithoutAdditionalProgressionOrDeload() {
-    val cycle = Cycle(weeks = 4, days = listOf(WorkoutDay(exercises = listOf(Exercise("Squat", percent = 60.0)))),
-      progression = Progression(PROGRESSION_PERCENT, 5.0), deloadLast = true,
-      overrides = mapOf(overrideKey(4, 0, 0) to ExerciseOverride(percent = 73.0)))
+    val cycle = Cycle(
+      weeks = 4,
+      days = listOf(WorkoutDay(exercises = listOf(Exercise("Squat", percent = 60.0)))),
+      progression = Progression(PROGRESSION_PERCENT, 5.0),
+      deloadLast = true,
+      overrides = mapOf(overrideKey(4, 0, 0) to ExerciseOverride(percent = 73.0)),
+    )
     val planned = cycle.planned(4, 0, 0, mapOf("Squat" to 120.0), 2.5)
     assertEquals(73.0, planned.percent)
     assertEquals(87.5, planned.weight)
@@ -50,7 +56,13 @@ class WorkoutsModelTest {
     assertEquals(87.5, logFromDay(day, mapOf(" squat " to 120.0), 2.5).single().sets.first().weight)
     assertEquals(null, logFromDay(day).single().sets.first().weight)
     assertEquals(73.0, exercise.percent)
-    assertEquals(45.0, logFromDay(WorkoutDay(exercises = listOf(Exercise("Squat", weight = 45.0))), mapOf("Squat" to 120.0)).single().sets.first().weight)
+    assertEquals(
+      45.0,
+      logFromDay(
+        WorkoutDay(exercises = listOf(Exercise("Squat", weight = 45.0))),
+        mapOf("Squat" to 120.0),
+      ).single().sets.first().weight,
+    )
   }
 
   @Test
@@ -63,14 +75,25 @@ class WorkoutsModelTest {
 
   @Test
   fun markingExercisePreservesSetValuesAndDoesNotMutateOriginal() {
-    val original = LoggedExercise("Plank", listOf(
-      LoggedSet(weight = 20.0, reps = 8, done = true),
-      LoggedSet(durationSeconds = 90)
-    ), durationPerSet = true, restSeconds = 45)
+    val original = LoggedExercise(
+      "Plank",
+      listOf(
+        LoggedSet(weight = 20.0, reps = 8, done = true),
+        LoggedSet(durationSeconds = 90),
+      ),
+      durationPerSet = true,
+      restSeconds = 45,
+    )
     val completed = original.markAllSetsDone()
-    assertEquals(original.copy(sets = listOf(
-      original.sets[0], original.sets[1].copy(done = true)
-    )), completed)
+    assertEquals(
+      original.copy(
+        sets = listOf(
+          original.sets[0],
+          original.sets[1].copy(done = true),
+        ),
+      ),
+      completed,
+    )
     assertFalse(original.sets[1].done)
     assertEquals(completed, completed.markAllSetsDone())
     assertEquals(LoggedExercise(), LoggedExercise().markAllSetsDone())
@@ -79,12 +102,16 @@ class WorkoutsModelTest {
   @Test
   fun markingWorkoutCompletesAllExercisesWithoutFinishingWorkout() {
     val original = WorkoutLog(
-      date = "2026-10-25", title = "Workout", source = "program:1:0",
+      date = "2026-10-25",
+      title = "Workout",
+      source = "program:1:0",
       exercises = listOf(
         LoggedExercise("Squat", listOf(LoggedSet(50.0, 10))),
         LoggedExercise("Plank", listOf(LoggedSet(durationSeconds = 60))),
-        LoggedExercise("Empty")
-      ), notes = "Keep", createdAt = 42
+        LoggedExercise("Empty"),
+      ),
+      notes = "Keep",
+      createdAt = 42,
     )
     val completed = original.markAllSetsDone()
     assertEquals(2, completed.doneSets())
@@ -100,8 +127,12 @@ class WorkoutsModelTest {
   fun timedExercisesKeepDurationThroughPlansOverridesAndLogs() {
     val exercise = Exercise("Plank", weight = 20.0, percent = 70.0, durationSeconds = 90)
     val day = WorkoutDay(exercises = listOf(exercise))
-    val cycle = Cycle(weeks = 4, days = listOf(day), deloadLast = true,
-      overrides = mapOf(overrideKey(4, 0, 0) to ExerciseOverride(durationSeconds = 120)))
+    val cycle = Cycle(
+      weeks = 4,
+      days = listOf(day),
+      deloadLast = true,
+      overrides = mapOf(overrideKey(4, 0, 0) to ExerciseOverride(durationSeconds = 120)),
+    )
     val planned = cycle.planned(4, 0, 0, emptyMap(), 2.5)
     assertEquals(120, planned.durationSeconds)
     assertEquals(null, planned.weight)
@@ -140,10 +171,14 @@ class WorkoutsModelTest {
   @Test
   fun assignsOneProgramToSeveralWeeksAndKeepsOtherPlans() {
     val oldPlan = ProgramWeek("Other", listOf(base))
-    val cycle = Cycle(days = listOf(base), weekPrograms = mapOf(4 to oldPlan), overrides = mapOf(
-      "1:0:0" to ExerciseOverride(weight = 90.0),
-      "2:0:0" to ExerciseOverride(weight = 100.0)
-    ))
+    val cycle = Cycle(
+      days = listOf(base),
+      weekPrograms = mapOf(4 to oldPlan),
+      overrides = mapOf(
+        "1:0:0" to ExerciseOverride(weight = 90.0),
+        "2:0:0" to ExerciseOverride(weight = 100.0),
+      ),
+    )
     val result = cycle.applyProgram(program, setOf(2, 3))
     assertEquals(program.days, result.daysForWeek(2))
     assertEquals(program.days, result.daysForWeek(3))

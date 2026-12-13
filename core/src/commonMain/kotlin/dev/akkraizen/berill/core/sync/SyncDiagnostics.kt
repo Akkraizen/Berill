@@ -14,5 +14,5 @@ data class SyncDiagnostics(
   val lastError: String?,
   val lastErrorMillis: Long?,
   val deviceId: String,
-  val encryption: E2eState
+  val encryption: E2eState,
 )

@@ -13,6 +13,7 @@ class SpacedRepetitionTest {
     assertEquals(0, two.answer(1, two.dueAt).repetitions)
     assertEquals(1, two.answer(1, two.dueAt).intervalDays)
   }
+
   @Test fun easeHasSafeFloorAndBadGradesAreRejected() {
     var review = WordReview()
     repeat(50) { review = review.answer(0, 0) }

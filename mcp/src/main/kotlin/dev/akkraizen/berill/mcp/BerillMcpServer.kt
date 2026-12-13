@@ -1,11 +1,7 @@
 package dev.akkraizen.berill.mcp
 
-import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.api.mcp.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonObject
+import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.core.log.AppLog
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -16,13 +12,18 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 private const val INSTRUCTIONS =
@@ -161,17 +162,21 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
     (registered - desired).forEach(server::removeTool)
     active.forEach { source ->
       val readName = "berill_${source.pluginId}_read"
-      if (readName !in registered) register(readName, "Read ${source.pluginId} records. Model and behavior supplied by its plugin.", schema(listOf("action", "collection")) { choice("action", "Read operation", listOf(McpOperation.LIST, McpOperation.GET).map { it.wire }); choice("collection", "Plugin collection", source.collections.map { it.name }); string("id", "Record id for get"); integer("limit", "1..200, default 50"); integer("offset", "Default 0") }, read) { args ->
-        val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException("Plugin disabled", McpErrorCode.UNAVAILABLE)
-        val collection = current.collections.firstOrNull { it.name == args.string("collection") } ?: throw ToolException("Unknown plugin collection")
-        when (args.operation()) { McpOperation.LIST -> collection.list(args.int("limit", 50, 1..200), args.int("offset", 0, 0..Int.MAX_VALUE)); McpOperation.GET -> collection.get(args.string("id")); else -> throw ToolException("Use list or get") }
+      if (readName !in registered) {
+        register(readName, "Read ${source.pluginId} records. Model and behavior supplied by its plugin.", schema(listOf("action", "collection")) { choice("action", "Read operation", listOf(McpOperation.LIST, McpOperation.GET).map { it.wire }); choice("collection", "Plugin collection", source.collections.map { it.name }); string("id", "Record id for get"); integer("limit", "1..200, default 50"); integer("offset", "Default 0") }, read) { args ->
+          val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException("Plugin disabled", McpErrorCode.UNAVAILABLE)
+          val collection = current.collections.firstOrNull { it.name == args.string("collection") } ?: throw ToolException("Unknown plugin collection")
+          when (args.operation()) { McpOperation.LIST -> collection.list(args.int("limit", 50, 1..200), args.int("offset", 0, 0..Int.MAX_VALUE)); McpOperation.GET -> collection.get(args.string("id")); else -> throw ToolException("Use list or get") }
+        }
       }
       val editName = "berill_${source.pluginId}_edit"
-      if (editName in desired && editName !in registered) register(editName, "Create, update or delete ${source.pluginId} records with plugin validation. Updates/deletes require the etag from the last read. Deletion requires confirm=true.", schema(listOf("action", "collection")) { choice("action", "Edit operation", listOf(McpOperation.CREATE, McpOperation.UPDATE, McpOperation.DELETE).map { it.wire }); choice("collection", "Editable plugin collection", source.collections.filter { it.writable }.map { it.name }); string("id", "Record id"); obj("fields", "Field patch"); string("etag", "etag from the last read"); obj("expected", "Older alternative to etag"); boolean("confirm", "Required for deletion") }, ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false)) { args ->
-        val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException("Plugin disabled", McpErrorCode.UNAVAILABLE)
-        val collection = current.collections.firstOrNull { it.name == args.string("collection") && it.writable } ?: throw ToolException("Collection is not editable")
-        when (args.operation()) { McpOperation.CREATE -> collection.create(args.obj("fields")); McpOperation.UPDATE -> args.string("id").let { id -> collection.update(id, args.obj("fields"), collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected"))) }
-          McpOperation.DELETE -> args.string("id").let { id -> collection.delete(id, collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected")), args.boolean("confirm")) }; else -> throw ToolException("Unknown edit action") }
+      if (editName in desired && editName !in registered) {
+        register(editName, "Create, update or delete ${source.pluginId} records with plugin validation. Updates/deletes require the etag from the last read. Deletion requires confirm=true.", schema(listOf("action", "collection")) { choice("action", "Edit operation", listOf(McpOperation.CREATE, McpOperation.UPDATE, McpOperation.DELETE).map { it.wire }); choice("collection", "Editable plugin collection", source.collections.filter { it.writable }.map { it.name }); string("id", "Record id"); obj("fields", "Field patch"); string("etag", "etag from the last read"); obj("expected", "Older alternative to etag"); boolean("confirm", "Required for deletion") }, ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false)) { args ->
+          val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException("Plugin disabled", McpErrorCode.UNAVAILABLE)
+          val collection = current.collections.firstOrNull { it.name == args.string("collection") && it.writable } ?: throw ToolException("Collection is not editable")
+          when (args.operation()) { McpOperation.CREATE -> collection.create(args.obj("fields")); McpOperation.UPDATE -> args.string("id").let { id -> collection.update(id, args.obj("fields"), collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected"))) }
+            McpOperation.DELETE -> args.string("id").let { id -> collection.delete(id, collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected")), args.boolean("confirm")) }; else -> throw ToolException("Unknown edit action") }
+        }
       }
       source.actions.forEach { action ->
         val actionName = "berill_${source.pluginId}_${action.name}"
@@ -186,7 +191,7 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
     registered = desired
   }
   refreshPluginTools()
-  var watcher: kotlinx.coroutines.Job? = null
+  var watcher: Job? = null
   server.onConnect { synchronized(server) { if (watcher == null) watcher = tools.scope.launch { tools.enabled.collect { refreshPluginTools() } } } }
   server.onClose { watcher?.cancel() }
   return server
@@ -255,7 +260,8 @@ private fun JsonObject.string(name: String): String =
 private fun JsonObject.int(name: String, default: Int, range: IntRange): Int {
   val value = this[name] ?: return default
   val number = (value as? JsonPrimitive)?.intOrNull ?: throw ToolException("`$name` must be an integer.")
-  if (number !in range) throw ToolException("`$name` must be between ${range.first} and ${range.last}.")
+  if (number !in range)
+    throw ToolException("`$name` must be between ${range.first} and ${range.last}.")
   return number
 }
 

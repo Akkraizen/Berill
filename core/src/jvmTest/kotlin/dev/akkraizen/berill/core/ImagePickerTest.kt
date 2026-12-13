@@ -32,8 +32,7 @@ class ImagePickerTest {
   @Test
   fun recognizesImagePasteOnKeyPressWithControlAndIgnoresOtherShortcuts() {
     val component = Canvas()
-    fun event(id: Int, modifiers: Int, code: Int) =
-      KeyEvent(component, id, 0, modifiers, code, KeyEvent.CHAR_UNDEFINED)
+    fun event(id: Int, modifiers: Int, code: Int) = KeyEvent(component, id, 0, modifiers, code, KeyEvent.CHAR_UNDEFINED)
     val control = InputEvent.CTRL_DOWN_MASK
     val alt = InputEvent.ALT_DOWN_MASK
     val press = KeyEvent.KEY_PRESSED
@@ -49,8 +48,7 @@ class ImagePickerTest {
   @Test
   fun recognizesCommandPasteOnMac() {
     val component = Canvas()
-    fun event(id: Int, modifiers: Int, code: Int) =
-      KeyEvent(component, id, 0, modifiers, code, KeyEvent.CHAR_UNDEFINED)
+    fun event(id: Int, modifiers: Int, code: Int) = KeyEvent(component, id, 0, modifiers, code, KeyEvent.CHAR_UNDEFINED)
     val press = KeyEvent.KEY_PRESSED
     val v = KeyEvent.VK_V
     assertTrue(isImagePasteKey(event(press, InputEvent.META_DOWN_MASK, v), mac = true))
@@ -63,7 +61,7 @@ class ImagePickerTest {
     val original = BufferedImage(12, 8, BufferedImage.TYPE_INT_ARGB)
     original.setRGB(2, 3, Color.RED.rgb)
     val result = assertIs<DesktopImageSource.FromClipboard>(
-      clipboardImageSources(transferable(DataFlavor.imageFlavor, original)).single()
+      clipboardImageSources(transferable(DataFlavor.imageFlavor, original)).single(),
     )
     assertEquals(12, result.image.width)
     assertEquals(Color.RED.rgb, result.image.getRGB(2, 3))

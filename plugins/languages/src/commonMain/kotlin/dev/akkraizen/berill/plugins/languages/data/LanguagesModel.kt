@@ -11,7 +11,8 @@ internal object LanguageSelection {
   var code: String by mutableStateOf("")
 }
 
-internal fun List<Language>.selected(): String? = LanguageSelection.code.takeIf { c -> any { it.code == c } } ?: firstOrNull()?.code
+internal fun List<Language>.selected(): String? =
+  LanguageSelection.code.takeIf { c -> any { it.code == c } } ?: firstOrNull()?.code
 
 val WORDS_SECTION = WordSection.WORDS
 val PHRASES_SECTION = WordSection.PHRASES
@@ -24,7 +25,7 @@ data class Word(
   val pron: String? = null,
   val translation: String = "",
   val pos: String? = null,
-  val lesson: String? = null
+  val lesson: String? = null,
 )
 
 const val LESSON = "lesson"
@@ -36,7 +37,7 @@ data class Lesson(
   val kind: String = LESSON,
   val title: String = "",
   val date: String? = null,
-  val body: String? = null
+  val body: String? = null,
 )
 
 internal fun words(ctx: PluginContext) = ctx.data.collection(LanguagesPlugin.WORDS, Word.serializer())
@@ -54,7 +55,8 @@ val naturalOrder: Comparator<String> = Comparator { a, b ->
       compareValues(x.toBigIntegerLike(), y.toBigIntegerLike())
     else
       x.compareTo(y)
-    if (c != 0) return@Comparator c
+    if (c != 0)
+      return@Comparator c
   }
   pa.size - pb.size
 }
@@ -62,7 +64,8 @@ val naturalOrder: Comparator<String> = Comparator { a, b ->
 private fun String.toBigIntegerLike(): Long = trimStart('0').take(18).ifEmpty { "0" }.toLong()
 
 fun wordOfDay(entries: List<Word>, dayIso: String, lang: String): Word? {
-  if (entries.isEmpty()) return null
+  if (entries.isEmpty())
+    return null
   var acc = 7L
   for (ch in dayIso + lang) acc = (acc * 31 + ch.code) and 0xFFFFFFFFL
   return entries[(acc % entries.size).toInt()]

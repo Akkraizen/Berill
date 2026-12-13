@@ -7,7 +7,7 @@ data class SyncRequest(
   val deviceId: String,
   val since: Long,
   val changes: List<SyncRecord> = emptyList(),
-  val client: ClientInfo? = null
+  val client: ClientInfo? = null,
 )
 
 @Serializable
@@ -19,7 +19,7 @@ data class SyncResponse(
   val cursor: Long,
   val hasMore: Boolean = false,
   val dataset: String? = null,
-  val user: String? = null
+  val user: String? = null,
 )
 
 @Serializable
@@ -31,7 +31,7 @@ data class LatestRelease(
   val linuxDeb: String? = null,
   val linuxRpm: String? = null,
   val artifacts: Map<String, ReleaseArtifact> = emptyMap(),
-  val notes: String? = null
+  val notes: String? = null,
 )
 
 @Serializable
@@ -50,7 +50,7 @@ data class DeviceStatus(
   val platform: String? = null,
   val version: String? = null,
   val firstSeen: Long,
-  val lastSync: Long
+  val lastSync: Long,
 )
 
 @Serializable
@@ -59,7 +59,7 @@ data class ServerStatus(
   val user: String,
   val records: Long,
   val deleted: Long,
-  val devices: List<DeviceStatus>
+  val devices: List<DeviceStatus>,
 )
 
 object Collections {

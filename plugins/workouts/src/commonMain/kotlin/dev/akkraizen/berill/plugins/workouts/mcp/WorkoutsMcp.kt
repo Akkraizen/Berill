@@ -6,12 +6,14 @@ import dev.akkraizen.berill.api.mcp.*
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.*
+import dev.akkraizen.berill.plugins.workouts.ui.WorkoutPrefs
 import dev.akkraizen.berill.plugins.workouts.ui.setMax
 import dev.akkraizen.berill.plugins.workouts.ui.weekNow
 import dev.akkraizen.berill.plugins.workouts.ui.workoutPrefs
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -91,7 +93,8 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
 
   private fun cycleItem(id: String?): Item<Cycle> {
     val all = cycles(ctx).all()
-    if (id != null) return all.firstOrNull { it.id == id }?.let { Item(it.id, it.value) } ?: throw McpException("Cycle not found", McpErrorCode.NOT_FOUND)
+    if (id != null)
+      return all.firstOrNull { it.id == id }?.let { Item(it.id, it.value) } ?: throw McpException("Cycle not found", McpErrorCode.NOT_FOUND)
     return all.firstOrNull { it.value.weekNow() != null }
       ?: all.maxByOrNull { it.value.createdAt }
       ?: throw McpException("There are no cycles yet; create one in workout_cycles", McpErrorCode.NOT_FOUND)
@@ -100,7 +103,6 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
   private fun weekPlan(args: JsonObject): JsonElement {
     val item = cycleItem(args.mcpOptionalString("cycle"))
     val cycle = item.value
-    val prefs = workoutPrefs(ctx)
     val current = cycle.weekNow()
     return buildJsonObject {
       put("cycle", item.id)
@@ -109,56 +111,66 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
       cycle.start?.let { put("start", it) }
       current?.let { put("currentWeek", it) }
       if (args.mcpOptionalBoolean("all_weeks") == true) {
-        put("plan", buildJsonArray {
-          for (week in 1..cycle.weeks) add(buildJsonObject {
-            put("week", week)
-            val assigned = cycle.weekPrograms[week]
-            put("program", assigned?.title ?: cycle.title)
-            assigned?.programId?.let { put("programId", it) }
-            put("days", JsonArray(cycle.daysForWeek(week).map { JsonPrimitive(it.title) }))
-            put("overrides", cycle.overrides.keys.count { it.substringBefore(':') == week.toString() })
-            put("deload", cycle.deloadLast && cycle.weeks > 1 && week == cycle.weeks)
-          })
-        })
+        put("plan", JsonArray((1..cycle.weeks).map { weekSummaryJson(cycle, it) }))
         return@buildJsonObject
       }
       val week = args.mcpOptionalInt("week", 1..cycle.weeks) ?: current ?: 1
       val onlyDay = args.mcpOptionalInt("day", 0 until MAX_PROGRAM_DAYS)
-      put("week", week)
-      val assigned = cycle.weekPrograms[week]
-      put("program", assigned?.title ?: cycle.title)
-      assigned?.programId?.let { put("programId", it) }
-      put("deload", cycle.deloadLast && cycle.weeks > 1 && week == cycle.weeks)
       val days = cycle.daysForWeek(week)
-      if (onlyDay != null && onlyDay !in days.indices) throw McpException("Week $week has ${days.size} days")
-      put("days", buildJsonArray {
-        days.forEachIndexed { d, day ->
-          if (onlyDay != null && d != onlyDay) return@forEachIndexed
-          add(buildJsonObject {
-            put("day", d)
-            put("title", day.title)
-            put("exercises", buildJsonArray {
-              day.exercises.indices.forEach { e ->
-                val p = cycle.planned(week, d, e, prefs.maxes, prefs.rounding)
-                add(buildJsonObject {
-                  put("index", e)
-                  put("name", p.name)
-                  put("sets", p.sets)
-                  if (p.reps.isNotBlank()) put("reps", p.reps)
-                  p.weight?.let { put("weightKg", it) }
-                  p.percent?.let { put("percentOf1RM", it) }
-                  p.durationSeconds?.let { put("durationSeconds", it) }
-                  put("restSeconds", p.restSeconds)
-                  if (p.missingMax) put("missingOneRepMax", true)
-                  if (p.overridden) put("overridden", true)
-                })
-              }
-            })
-          })
-        }
-      })
+      if (onlyDay != null && onlyDay !in days.indices)
+        throw McpException("Week $week has ${days.size} days")
+      put("week", week)
+      putWeekProgram(cycle, week)
+      val prefs = workoutPrefs(ctx)
+      val shown = days.indices.filter { onlyDay == null || it == onlyDay }
+      put("days", JsonArray(shown.map { day -> dayPlanJson(cycle, week, day, prefs) }))
     }
   }
+
+  /** The program assigned to [week] and whether it is the deload week. */
+  private fun JsonObjectBuilder.putWeekProgram(cycle: Cycle, week: Int) {
+    val assigned = cycle.weekPrograms[week]
+    put("program", assigned?.title ?: cycle.title)
+    assigned?.programId?.let { put("programId", it) }
+    put("deload", cycle.deloadLast && cycle.weeks > 1 && week == cycle.weeks)
+  }
+
+  private fun weekSummaryJson(cycle: Cycle, week: Int): JsonObject =
+    buildJsonObject {
+      put("week", week)
+      putWeekProgram(cycle, week)
+      put("days", JsonArray(cycle.daysForWeek(week).map { JsonPrimitive(it.title) }))
+      put("overrides", cycle.overrides.keys.count { it.substringBefore(':') == week.toString() })
+    }
+
+  private fun dayPlanJson(cycle: Cycle, week: Int, day: Int, prefs: WorkoutPrefs): JsonObject {
+    val workoutDay = cycle.daysForWeek(week)[day]
+    return buildJsonObject {
+      put("day", day)
+      put("title", workoutDay.title)
+      val exercises = workoutDay.exercises.indices.map { exercise ->
+        plannedJson(exercise, cycle.planned(week, day, exercise, prefs.maxes, prefs.rounding))
+      }
+      put("exercises", JsonArray(exercises))
+    }
+  }
+
+  private fun plannedJson(index: Int, planned: PlannedExercise): JsonObject =
+    buildJsonObject {
+      put("index", index)
+      put("name", planned.name)
+      put("sets", planned.sets)
+      if (planned.reps.isNotBlank())
+        put("reps", planned.reps)
+      planned.weight?.let { put("weightKg", it) }
+      planned.percent?.let { put("percentOf1RM", it) }
+      planned.durationSeconds?.let { put("durationSeconds", it) }
+      put("restSeconds", planned.restSeconds)
+      if (planned.missingMax)
+        put("missingOneRepMax", true)
+      if (planned.overridden)
+        put("overridden", true)
+    }
 
   private fun weeksArgument(args: JsonObject, cycle: Cycle): Set<Int> {
     val listed = args.mcpIntList("weeks").orEmpty()
@@ -169,9 +181,11 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
       else -> emptyList()
     }
     val weeks = (listed + range).toSet()
-    if (weeks.isEmpty()) throw McpException("Pass weeks or from/to")
+    if (weeks.isEmpty())
+      throw McpException("Pass weeks or from/to")
     val outside = weeks.filter { it !in 1..cycle.weeks }
-    if (outside.isNotEmpty()) throw McpException("Cycle has ${cycle.weeks} weeks; invalid: ${outside.sorted()}")
+    if (outside.isNotEmpty())
+      throw McpException("Cycle has ${cycle.weeks} weeks; invalid: ${outside.sorted()}")
     return weeks
   }
 
@@ -187,8 +201,10 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
     val item = cycleItem(args.mcpString("cycle"))
     val programId = args.mcpString("program")
     val program = programs(ctx).get(programId) ?: throw McpException("Program not found", McpErrorCode.NOT_FOUND)
-    if (program.days.isEmpty()) throw McpException("Program has no days")
-    if (program.days.size > MAX_PROGRAM_DAYS) throw McpException("Program has more than $MAX_PROGRAM_DAYS days")
+    if (program.days.isEmpty())
+      throw McpException("Program has no days")
+    if (program.days.size > MAX_PROGRAM_DAYS)
+      throw McpException("Program has more than $MAX_PROGRAM_DAYS days")
     val weeks = weeksArgument(args, item.value)
     saveCycle(item.id) { it.applyProgram(program, weeks, programId) }
     return weekPlan(buildJsonObject { put("cycle", item.id); put("all_weeks", true) })
@@ -223,8 +239,10 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
     } else {
       val weight = args.mcpOptionalDouble("weight")
       val percent = args.mcpOptionalDouble("percent")
-      if (weight != null && weight < 0) throw McpException("Weight must not be negative")
-      if (percent != null && percent !in 1.0..150.0) throw McpException("Percent must be between 1 and 150")
+      if (weight != null && weight < 0)
+        throw McpException("Weight must not be negative")
+      if (percent != null && percent !in 1.0..150.0)
+        throw McpException("Percent must be between 1 and 150")
       val override = ExerciseOverride(
         sets = args.mcpOptionalInt("sets", 1..50),
         reps = args.mcpOptionalString("reps")?.trim()?.takeIf { it.isNotEmpty() },
@@ -232,7 +250,8 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
         durationSeconds = args.mcpOptionalInt("duration_seconds", 1..86400),
         percent = percent
       )
-      if (override == ExerciseOverride()) throw McpException("Pass at least one value to override, or clear=true")
+      if (override == ExerciseOverride())
+        throw McpException("Pass at least one value to override, or clear=true")
       saveCycle(item.id) { it.copy(overrides = it.overrides + (key to override)) }
     }
     return weekPlan(buildJsonObject { put("cycle", item.id); put("week", week); put("day", day) })
@@ -241,7 +260,8 @@ internal class WorkoutsMcp(private val ctx: PluginContext) : McpSource {
   private fun setOneRepMax(args: JsonObject): JsonElement {
     val exercise = args.mcpString("exercise").trim()
     val weight = args.mcpOptionalDouble("weight") ?: throw McpException("Missing number argument `weight`")
-    if (weight < 0 || weight > 1000) throw McpException("Weight must be between 0 and 1000 kg")
+    if (weight < 0 || weight > 1000)
+      throw McpException("Weight must be between 0 and 1000 kg")
     setMax(ctx, exercise, weight.takeIf { it > 0 })
     return buildJsonObject {
       put("maxes", JsonObject(workoutPrefs(ctx).maxes.mapValues { JsonPrimitive(it.value) }))

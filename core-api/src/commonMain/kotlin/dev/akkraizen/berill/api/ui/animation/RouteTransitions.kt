@@ -18,10 +18,10 @@ fun AnimatedRoute(route: String?, modifier: Modifier = Modifier, content: @Compo
     transitionSpec = {
       BerillMotion.slide(
         forward = targetState != null &&
-          (initialState == null || targetState!!.length >= initialState!!.length)
+          (initialState == null || targetState!!.length >= initialState!!.length),
       )
     },
-    label = "route"
+    label = "route",
   ) { target ->
     content(target)
   }
@@ -36,7 +36,7 @@ fun AppearAnimated(modifier: Modifier = Modifier, content: @Composable () -> Uni
     enter = fadeIn(BerillMotion.effects()) +
       scaleIn(BerillMotion.fastSpatial(), initialScale = 0.96f),
     exit = fadeOut(BerillMotion.effects()),
-    label = "appear"
+    label = "appear",
   ) {
     content()
   }

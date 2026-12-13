@@ -29,9 +29,13 @@ internal class OpenFoodFacts(private val ctx: PluginContext) {
     val json = try {
       ctx.http.getJson("$BASE/api/v2/product/${code.urlEncode()}.json?fields=$fields")
     } catch (e: HttpException) {
-      if (e.status == 404) return null else throw e
+      if (e.status == 404)
+        return null
+      else
+        throw e
     }
-    if (json.int("status") == 0) return null
+    if (json.int("status") == 0)
+      return null
     return json.obj("product")?.toProduct()
   }
 
@@ -49,7 +53,7 @@ internal class OpenFoodFacts(private val ctx: PluginContext) {
       carbs100 = n.double("carbohydrates_100g") ?: 0.0,
       code = str("code"),
       image = str("image_small_url") ?: str("image_front_small_url"),
-      servingGrams = double("serving_quantity")?.takeIf { it > 0 && it < 5000 }
+      servingGrams = double("serving_quantity")?.takeIf { it > 0 && it < 5000 },
     )
   }
 

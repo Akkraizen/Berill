@@ -5,6 +5,7 @@ import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.protocol.HybridClock
 import dev.akkraizen.berill.protocol.SyncRecord
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -21,7 +22,10 @@ class UndoDeletionTest {
     BerillDatabase.Schema.create(driver)
     store = LocalStore(BerillDatabase(driver), clock)
   }
-  @AfterTest fun close() { driver.close() }
+
+  @AfterTest fun close() {
+    driver.close()
+  }
 
   @Test
   fun purgeKeepsTombstoneErasesContentAndCannotDeleteRestoredRecords() {
@@ -33,7 +37,7 @@ class UndoDeletionTest {
     assertTrue(store.deletedRecords().isEmpty())
     val purged = store.get("notes", "old")!!
     assertTrue(purged.deleted)
-    assertEquals(kotlinx.serialization.json.JsonNull, purged.fields["body"])
+    assertEquals(JsonNull, purged.fields["body"])
     assertTrue(store.dirty().any { it.first == purged })
     store.applyRemote(listOf(stale))
     assertTrue(store.deletedRecords().isEmpty())

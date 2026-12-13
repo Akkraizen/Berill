@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.core.attachments.FileAttachmentCache
+import dev.akkraizen.berill.core.connections.AndroidReminderScheduler
 import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.core.external.AndroidExternalPlugins
 import dev.akkraizen.berill.core.files.AndroidFileAccess
@@ -14,6 +16,7 @@ import dev.akkraizen.berill.core.log.installFileLog
 import dev.akkraizen.berill.core.secure.AndroidVault
 import dev.akkraizen.berill.core.secure.LoopbackRedirects
 import dev.akkraizen.berill.core.ui.theme.PreferencesAppearanceCache
+import dev.akkraizen.berill.core.update.AndroidUpdateInstaller
 import java.io.File
 
 fun createAndroidCore(context: Context, plugins: List<BerillPlugin>): BerillCore {
@@ -25,16 +28,16 @@ fun createAndroidCore(context: Context, plugins: List<BerillPlugin>): BerillCore
     driver = AndroidSqliteDriver(BerillDatabase.Schema, context.applicationContext, "berill.db"),
     plugins = plugins,
     scope = coreScope(),
-    reminderScheduler = dev.akkraizen.berill.core.connections.AndroidReminderScheduler(context.applicationContext),
-    updateInstaller = dev.akkraizen.berill.core.update.AndroidUpdateInstaller(context.applicationContext),
+    reminderScheduler = AndroidReminderScheduler(context.applicationContext),
+    updateInstaller = AndroidUpdateInstaller(context.applicationContext),
     files = AndroidFileAccess(context.applicationContext),
-    attachmentCache = dev.akkraizen.berill.core.attachments.FileAttachmentCache(File(context.applicationContext.filesDir, "attachments")),
+    attachmentCache = FileAttachmentCache(File(context.applicationContext.filesDir, "attachments")),
     externalPlatform = runCatching {
       AndroidExternalPlugins(context, File(context.applicationContext.filesDir, "plugins"))
     }.getOrNull(),
     vault = AndroidVault(context.applicationContext),
     oauth = LoopbackRedirects(),
-    appearanceCache = PreferencesAppearanceCache(context)
+    appearanceCache = PreferencesAppearanceCache(context),
   )
     .also { it.start() }
 }

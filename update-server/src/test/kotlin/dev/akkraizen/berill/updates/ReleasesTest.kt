@@ -2,6 +2,7 @@ package dev.akkraizen.berill.updates
 
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,10 +18,14 @@ class ReleasesTest {
       val artifact = Releases(dir).latest()!!
       assertEquals("Release notes", artifact.notes)
       assertEquals(bytes.size.toLong(), artifact.artifacts.getValue("windows").size)
-      val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+      val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+        "%02x".format(it.toInt() and 255)
+      }
       assertEquals(hash, artifact.artifacts.getValue("windows").sha256)
       assertEquals(artifact.windows, artifact.artifacts.getValue("windows").path)
-    } finally { dir.deleteRecursively() }
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 
   @Test
@@ -36,7 +41,9 @@ class ReleasesTest {
       File(dir, "Berill-1.2.1-windows.exe").writeText("next")
       assertEquals("1.2.1", releases.latest()!!.version)
       assertEquals("/download/Berill-1.2.1-windows.exe", releases.latest()!!.windows)
-    } finally { dir.deleteRecursively() }
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 
   @Test
@@ -48,7 +55,7 @@ class ReleasesTest {
       "Berill-1.10.0-Setup.exe",
       "Berill-1.10.0-macos.dmg",
       "Berill-1.9.9-Setup.exe",
-      "notes.txt"
+      "notes.txt",
     ).forEach { File(dir, it).writeText("x") }
 
     val latest = Releases(dir).latest()!!
@@ -85,7 +92,7 @@ class ReleasesTest {
       File(dir, "Berill-9.1.0-android.apk").writeText("apk")
       val signature = "MEUCIQ" + "A".repeat(90) + "=="
       File(dir, "Berill-9.1.0-signatures.json").writeText(
-        """{"files":{"Berill-9.1.0-windows.exe":"$signature","Berill-9.1.0-android.apk":"not base64 !","../evil.exe":"$signature"}}"""
+        """{"files":{"Berill-9.1.0-windows.exe":"$signature","Berill-9.1.0-android.apk":"not base64 !","../evil.exe":"$signature"}}""",
       )
       val release = Releases(dir).latest()!!
       assertEquals(signature, release.artifacts.getValue("windows").signature)
@@ -93,6 +100,8 @@ class ReleasesTest {
       File(dir, "Berill-9.1.0-signatures.json").writeText("{broken")
       assertNull(Releases(dir).latest()!!.artifacts.getValue("windows").signature)
       assertNull(Releases(dir).file("Berill-9.1.0-signatures.json"), "signatures are not a download")
-    } finally { dir.deleteRecursively() }
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 }

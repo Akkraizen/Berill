@@ -1,5 +1,10 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +18,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,20 +34,13 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
+import dev.akkraizen.berill.api.ui.cards.CollapseToggle
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.cards.rememberExpanded
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
-import dev.akkraizen.berill.api.ui.layout.PageActions
-import dev.akkraizen.berill.api.ui.cards.CollapseToggle
-import dev.akkraizen.berill.api.ui.cards.rememberExpanded
 import dev.akkraizen.berill.api.ui.interaction.interactive
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import dev.akkraizen.berill.api.ui.layout.PageActions
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
@@ -84,7 +83,8 @@ private fun ProgramList(ctx: PluginContext) {
         }
       }
     }
-    if (sorted.isEmpty()) item { SectionCard { EmptyHint(WorkoutsText.noPrograms()) } }
+    if (sorted.isEmpty())
+      item { SectionCard { EmptyHint(WorkoutsText.noPrograms()) } }
     items(sorted, key = { it.id }) { item -> ProgramCard(ctx, item) }
   }
 
@@ -96,11 +96,11 @@ private fun ProgramList(ctx: PluginContext) {
         val id = ctx.data.newId()
         collection.save(
           id,
-          Program(name, days = listOf(WorkoutDay(WorkoutsText.dayTitle(1)())), createdAt = nowMillis())
+          Program(name, days = listOf(WorkoutDay(WorkoutsText.dayTitle(1)())), createdAt = nowMillis()),
         )
         creating = false
         ctx.nav.open(WorkoutsPlugin.PROGRAM_ROUTE + id)
-      }
+      },
     )
 }
 
@@ -113,78 +113,120 @@ private fun ProgramCard(ctx: PluginContext, item: Item<Program>) {
     p.title.ifBlank { WorkoutsText.pageProgram() },
     Icons.Outlined.FitnessCenter,
     trailing = { TextButton(onClick = open) { Text(WorkoutsText.edit()) } },
-    collapseKey = "workouts/program/${item.id}"
+    collapseKey = "workouts/program/${item.id}",
   ) {
-    if (p.days.isEmpty()) EmptyHint(WorkoutsText.programSummaryEmpty())
+    if (p.days.isEmpty())
+      EmptyHint(WorkoutsText.programSummaryEmpty())
     p.days.forEachIndexed { d, day ->
-      DayStartRow(day.title, day.exercises.map { exerciseSummary(it, prefs.maxes, prefs.rounding) }, collapseKey = "workouts/program/${item.id}/$d") {
-        startWorkout(ctx, WorkoutsText.fromProgram(p.title, day.title)(), "program:${item.id}:$d", logFromDay(day, prefs.maxes, prefs.rounding))
+      DayStartRow(
+        day.title,
+        day.exercises.map {
+          exerciseSummary(it, prefs.maxes, prefs.rounding)
+        },
+        collapseKey = "workouts/program/${item.id}/$d",
+      ) {
+        startWorkout(
+          ctx,
+          WorkoutsText.fromProgram(p.title, day.title)(),
+          "program:${item.id}:$d",
+          logFromDay(day, prefs.maxes, prefs.rounding),
+        )
       }
     }
   }
 }
 
-internal fun exerciseSummary(e: Exercise, maxes: Map<String, Double> = emptyMap(), rounding: Double = DEFAULT_ROUNDING): String {
-  val weight = if (e.durationSeconds != null) null else e.resolvedWeight(maxes, rounding)?.let { WorkoutsText.kgValue(formatKg(it))() }
+internal fun exerciseSummary(
+  e: Exercise,
+  maxes: Map<String, Double> = emptyMap(),
+  rounding: Double = DEFAULT_ROUNDING,
+): String {
+  val weight = if (e.durationSeconds !=
+    null
+  ) null else e.resolvedWeight(maxes, rounding)?.let { WorkoutsText.kgValue(formatKg(it))() }
     ?: e.percent?.let { "${formatKg(it)}% · ${WorkoutsText.noMax()}" }
   return listOfNotNull(
     e.name.ifBlank { WorkoutsText.exercise() } +
       " " +
-      (e.durationSeconds?.let { WorkoutsText.timingSummary(e.sets, it, e.durationPerSet) } ?: WorkoutsText.setsReps(e.sets, e.reps)()),
-    weight
+      (
+        e.durationSeconds?.let { WorkoutsText.timingSummary(e.sets, it, e.durationPerSet) }
+          ?: WorkoutsText.setsReps(e.sets, e.reps)()
+        ),
+    weight,
   )
     .joinToString(" · ")
 }
 
 @Composable
-internal fun DayStartRow(title: String, exercises: List<String>, collapseKey: String? = null, onStart: () -> Unit) {
+internal fun DayStartRow(
+  title: String,
+  exercises: List<String>,
+  collapseKey: String? = null,
+  status: (@Composable () -> Unit)? = null,
+  actionLabel: String? = null,
+  onStart: () -> Unit,
+) {
   var expanded by rememberExpanded(collapseKey)
   val collapsible = collapseKey != null && exercises.isNotEmpty()
   Column(
     Modifier.fillMaxWidth().padding(vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp)
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(
       Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
         Modifier.weight(1f).let { if (collapsible) it.interactive(bleed = 6.dp) { expanded = !expanded } else it },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        if (collapsible) CollapseToggle(expanded) { expanded = !expanded }
+        if (collapsible)
+          CollapseToggle(expanded) { expanded = !expanded }
         Column {
           Text(title, style = MaterialTheme.typography.titleSmall)
           if (collapsible && !expanded)
-            Text(WorkoutsText.exercises(exercises.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              WorkoutsText.exercises(exercises.size),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          status?.invoke()
         }
       }
-      FilledTonalButton(onClick = onStart) {
-        Ic(Icons.Outlined.PlayArrow, size = 18.dp)
-        Spacer(Modifier.width(6.dp))
-        Text(WorkoutsText.start())
-      }
+      if (actionLabel != null)
+        OutlinedButton(onClick = onStart) { Text(actionLabel) }
+      else
+        FilledTonalButton(onClick = onStart) {
+          Ic(Icons.Outlined.PlayArrow, size = 18.dp)
+          Spacer(Modifier.width(6.dp))
+          Text(WorkoutsText.start())
+        }
     }
-    AnimatedVisibility(!collapsible || expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    AnimatedVisibility(
+      !collapsible || expanded,
+      enter = expandVertically() + fadeIn(),
+      exit =
+      shrinkVertically() + fadeOut(),
+    ) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         exercises.forEachIndexed { index, exercise ->
           Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.Top,
           ) {
             Text(
               "${index + 1}.",
               modifier = Modifier.width(28.dp),
               style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
               exercise,
               modifier = Modifier.weight(1f),
-              style = MaterialTheme.typography.bodyMedium
+              style = MaterialTheme.typography.bodyMedium,
             )
           }
         }

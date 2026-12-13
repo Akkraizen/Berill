@@ -31,7 +31,10 @@ distributions {
             .values
             .filter { it.size > 1 }
             .flatten()
-            .filter { (it.id.componentIdentifier as? ModuleComponentIdentifier)?.group?.startsWith("org.jetbrains.compose") == true }
+            .filter {
+              (it.id.componentIdentifier as? ModuleComponentIdentifier)?.group?.startsWith("org.jetbrains.compose") ==
+                true
+            }
             .map { it.file }
             .toSet()
         }

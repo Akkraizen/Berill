@@ -16,26 +16,30 @@ fun Modifier.dragAnywhere(
   onStart: (Offset) -> Unit,
   onMove: (Offset) -> Unit,
   onEnd: () -> Unit,
-  onCancel: () -> Unit = onEnd
-): Modifier =
-  pointerInput(key) {
-    awaitEachGesture {
-      val down = awaitFirstDown(requireUnconsumed = false)
-      val start =
-        if (down.type == PointerType.Touch) awaitLongPressOrCancellation(down.id)
-        else awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-      if (start == null) return@awaitEachGesture
-      onStart(start.position)
-      var finished = false
-      try {
-        val completed = drag(start.id) { change ->
-          onMove(change.positionChange())
-          change.consume()
-        }
-        finished = true
-        if (completed) onEnd() else onCancel()
-      } finally {
-        if (!finished) onCancel()
+  onCancel: () -> Unit = onEnd,
+): Modifier = pointerInput(key) {
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val start =
+      if (down.type == PointerType.Touch) awaitLongPressOrCancellation(down.id)
+      else awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+    if (start == null)
+      return@awaitEachGesture
+    onStart(start.position)
+    var finished = false
+    try {
+      val completed = drag(start.id) { change ->
+        onMove(change.positionChange())
+        change.consume()
       }
+      finished = true
+      if (completed)
+        onEnd()
+      else
+        onCancel()
+    } finally {
+      if (!finished)
+        onCancel()
     }
   }
+}

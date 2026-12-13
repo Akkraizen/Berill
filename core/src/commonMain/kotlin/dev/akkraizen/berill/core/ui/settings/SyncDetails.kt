@@ -88,16 +88,16 @@ internal object DiagText {
 }
 
 private fun formatTime(millis: Long?): String {
-  if (millis == null) return DiagText.never()
+  if (millis == null)
+    return DiagText.never()
   val t = localDateTime(millis)
   return "${t.date.ddMMyyyy()} ${t.hhmmss()}"
 }
 
 internal fun versionLine(): String = DiagText.version(BuildInfo.VERSION_NAME, BuildInfo.VERSION_CODE)()
 
-internal fun commitLine(): String =
-  DiagText.commit(BuildInfo.COMMIT, BuildInfo.COMMIT_TIME.take(10))() +
-    if (BuildInfo.DIRTY) " · ${DiagText.dirty()}" else ""
+internal fun commitLine(): String = DiagText.commit(BuildInfo.COMMIT, BuildInfo.COMMIT_TIME.take(10))() +
+  if (BuildInfo.DIRTY) " · ${DiagText.dirty()}" else ""
 
 private fun encryptionLabel(state: E2eState) = when (state) {
   E2eState.Off -> DiagText.encOff()
@@ -110,8 +110,10 @@ private fun rows(d: SyncDiagnostics): List<Pair<String, String>> = listOf(
   DiagText.account() to (d.user ?: DiagText.unknownUser()),
   DiagText.dataset() to (d.dataset ?: DiagText.none()),
   DiagText.cursor() to d.cursor.toString(),
-  DiagText.pending() to (d.pending.toString() +
-    if (d.pendingExcluded > 0) " · ${DiagText.pendingExcluded(d.pendingExcluded)()}" else ""),
+  DiagText.pending() to (
+    d.pending.toString() +
+      if (d.pendingExcluded > 0) " · ${DiagText.pendingExcluded(d.pendingExcluded)()}" else ""
+    ),
   DiagText.total() to d.totalRecords.toString(),
   DiagText.lastOk() to formatTime(d.lastOkMillis),
   DiagText.lastError() to (d.lastError?.let { "${formatTime(d.lastErrorMillis)} — $it" } ?: DiagText.none()),
@@ -123,7 +125,8 @@ private fun report(d: SyncDiagnostics): String = buildString {
   appendLine(commitLine())
   appendLine(CoreText.device(d.deviceId)())
   rows(d).forEach { (k, v) -> appendLine("$k: $v") }
-  if (d.fullResendPending) appendLine(DiagText.fullResendPending())
+  if (d.fullResendPending)
+    appendLine(DiagText.fullResendPending())
   appendLine()
   appendLine("--- ${DiagText.logTitle()} ---")
   append(AppLog.tail(8_000))
@@ -138,6 +141,7 @@ internal fun SyncDetails(core: BerillCore) {
   var showLog by remember { mutableStateOf(false) }
   var copied by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
+
   @Suppress("DEPRECATION")
   val clipboard = LocalClipboardManager.current
   val openLink = rememberOpenLink()
@@ -157,14 +161,14 @@ internal fun SyncDetails(core: BerillCore) {
           Text(
             DiagText.fullResendPending(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.tertiary
+            color = MaterialTheme.colorScheme.tertiary,
           )
         }
       }
       Text(
         DiagText.resendAllHint(),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { scope.launch { sync.resendAll() } }) { Text(DiagText.resendAll()) }
@@ -184,7 +188,8 @@ internal fun SyncDetails(core: BerillCore) {
       }
     }
   }
-  if (showLog) LogDialog(onDismiss = { showLog = false })
+  if (showLog)
+    LogDialog(onDismiss = { showLog = false })
 }
 
 @Composable
@@ -194,7 +199,7 @@ private fun DetailRow(label: String, value: String) {
       label,
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(0.45f)
+      modifier = Modifier.weight(0.45f),
     )
     SelectionContainer(Modifier.weight(0.55f)) {
       Text(value, style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis, maxLines = 4)
@@ -224,17 +229,18 @@ internal fun LogDialog(onDismiss: () -> Unit) {
             .heightIn(max = 420.dp)
             .verticalScroll(vertical)
             .horizontalScroll(rememberScrollState())
-            .padding(end = 8.dp)
+            .padding(end = 8.dp),
         )
       }
     },
     confirmButton = { TextButton(onClick = onDismiss) { Text(DiagText.close()) } },
     dismissButton = {
       Row {
-        if (open != null) TextButton(onClick = { runCatching { open() } }) { Text(DiagText.openFolder()) }
+        if (open != null)
+          TextButton(onClick = { runCatching { open() } }) { Text(DiagText.openFolder()) }
         TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text(DiagText.copy()) }
       }
-    }
+    },
   )
 }
 
@@ -247,10 +253,11 @@ internal fun AboutApp(core: BerillCore) {
     Text(
       CoreText.device(core.deviceId)(),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
-  TextButton(onClick = { core.nav.openSettings(SettingsPage.Updates.id) }) { Text(dev.akkraizen.berill.api.i18n.Tr("core.update.title")()) }
+  TextButton(onClick = { core.nav.openSettings(SettingsPage.Updates.id) }) { Text(Tr("core.update.title")()) }
   OutlinedButton(onClick = { showLog = true }) { Text(DiagText.log()) }
-  if (showLog) LogDialog(onDismiss = { showLog = false })
+  if (showLog)
+    LogDialog(onDismiss = { showLog = false })
 }

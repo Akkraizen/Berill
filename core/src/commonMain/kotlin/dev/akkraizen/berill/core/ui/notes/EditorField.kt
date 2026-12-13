@@ -19,7 +19,7 @@ internal fun EditorField(
   onValueChange: (String) -> Unit,
   placeholder: String,
   style: TextStyle,
-  modifier: Modifier
+  modifier: Modifier,
 ) {
   BasicTextField(
     value = value,
@@ -32,10 +32,10 @@ internal fun EditorField(
         if (value.isEmpty())
           Text(
             placeholder,
-            style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)),
           )
         inner()
       }
-    }
+    },
   )
 }

@@ -6,10 +6,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-internal fun coreScope(): CoroutineScope =
-  CoroutineScope(
-    SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> AppLog.error("coroutine", "unhandled", e) }
-  )
+internal fun coreScope(): CoroutineScope = CoroutineScope(
+  SupervisorJob() + Dispatchers.Default +
+    CoroutineExceptionHandler { _, e -> AppLog.error("coroutine", "unhandled", e) },
+)
 
 internal fun logStartup(platform: String) {
   val build = "${BuildInfo.VERSION_CODE}, ${BuildInfo.COMMIT}${if (BuildInfo.DIRTY) "+" else ""}"

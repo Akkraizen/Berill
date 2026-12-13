@@ -38,33 +38,32 @@ class StatusRepository(private val db: Database) {
     }
   }
 
-  fun status(user: String): ServerStatus =
-    transaction(db) {
-      val total = Records.selectAll().where { Records.userId eq user }.count()
-      val deleted = Records.selectAll()
-        .where { (Records.userId eq user) and Records.deletedAt.isNotNull() }
-        .count()
-      val devices = Devices.selectAll()
-        .where { Devices.userId eq user }
-        .orderBy(Devices.lastSync, SortOrder.DESC)
-        .map {
-          DeviceStatus(
-            deviceId = it[Devices.deviceId],
-            name = it[Devices.name],
-            platform = it[Devices.platform],
-            version = it[Devices.version],
-            firstSeen = it[Devices.firstSeen],
-            lastSync = it[Devices.lastSync]
-          )
-        }
-      ServerStatus(
-        serverVersion = ServerVersion.value,
-        user = user,
-        records = total - deleted,
-        deleted = deleted,
-        devices = devices
-      )
-    }
+  fun status(user: String): ServerStatus = transaction(db) {
+    val total = Records.selectAll().where { Records.userId eq user }.count()
+    val deleted = Records.selectAll()
+      .where { (Records.userId eq user) and Records.deletedAt.isNotNull() }
+      .count()
+    val devices = Devices.selectAll()
+      .where { Devices.userId eq user }
+      .orderBy(Devices.lastSync, SortOrder.DESC)
+      .map {
+        DeviceStatus(
+          deviceId = it[Devices.deviceId],
+          name = it[Devices.name],
+          platform = it[Devices.platform],
+          version = it[Devices.version],
+          firstSeen = it[Devices.firstSeen],
+          lastSync = it[Devices.lastSync],
+        )
+      }
+    ServerStatus(
+      serverVersion = ServerVersion.value,
+      user = user,
+      records = total - deleted,
+      deleted = deleted,
+      devices = devices,
+    )
+  }
 }
 
 object ServerVersion {

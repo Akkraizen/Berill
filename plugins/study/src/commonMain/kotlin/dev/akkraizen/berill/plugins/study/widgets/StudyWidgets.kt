@@ -22,15 +22,14 @@ import kotlinx.coroutines.flow.first
 
 internal fun studyWidgets(ctx: PluginContext): List<WidgetProvider> = listOf(DeadlinesWidget(ctx))
 
-internal fun Tone.widgetTone(): WidgetTone =
-  when (this) {
-    Tone.Bad -> WidgetTone.Bad
-    Tone.Warn -> WidgetTone.Warn
-    Tone.Good -> WidgetTone.Good
-    Tone.Muted -> WidgetTone.Muted
-    Tone.Info -> WidgetTone.Accent
-    Tone.Normal -> WidgetTone.Normal
-  }
+internal fun Tone.widgetTone(): WidgetTone = when (this) {
+  Tone.Bad -> WidgetTone.Bad
+  Tone.Warn -> WidgetTone.Warn
+  Tone.Good -> WidgetTone.Good
+  Tone.Muted -> WidgetTone.Muted
+  Tone.Info -> WidgetTone.Accent
+  Tone.Normal -> WidgetTone.Normal
+}
 
 private class DeadlinesWidget(private val ctx: PluginContext) : WidgetProvider {
   override val id = "deadlines"
@@ -41,7 +40,8 @@ private class DeadlinesWidget(private val ctx: PluginContext) : WidgetProvider {
 
   private suspend fun upcoming(): List<Deadline> {
     val sources = ctx.capabilities.all<DeadlineSource>()
-    if (sources.isEmpty()) return emptyList()
+    if (sources.isEmpty())
+      return emptyList()
     return combine(sources.map { it.deadlines() }) { lists -> lists.flatMap { it } }
       .first()
       .sortedBy { it.date }
@@ -54,7 +54,7 @@ private class DeadlinesWidget(private val ctx: PluginContext) : WidgetProvider {
       trailing = info.label,
       action = WidgetAction.Open(pluginId = pluginId, route = route),
       tone = info.tone.widgetTone(),
-      icon = WidgetIcon.School
+      icon = WidgetIcon.School,
     )
   }
 
@@ -65,7 +65,7 @@ private class DeadlinesWidget(private val ctx: PluginContext) : WidgetProvider {
       icon = WidgetIcon.School,
       open = WidgetAction.Open(),
       blocks = if (list.isEmpty()) emptyList() else listOf(WidgetBlock.Rows(list.map { it.row() })),
-      empty = StudyText.noDeadlines()
+      empty = StudyText.noDeadlines(),
     )
   }
 

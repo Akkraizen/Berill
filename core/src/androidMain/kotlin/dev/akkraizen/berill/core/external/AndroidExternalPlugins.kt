@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import android.util.Base64
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.sdk.protocol.FromRunner
 import dev.akkraizen.berill.sdk.protocol.PLUGIN_DEX
 import dev.akkraizen.berill.sdk.protocol.PluginManifest
@@ -25,7 +26,7 @@ class AndroidExternalPlugins(context: Context, dir: File) : PluginPackageStore(d
   private val app = context.applicationContext
 
   override fun codeProblems(code: ByteArray?): List<String> =
-    if (code == null) listOf(dev.akkraizen.berill.api.i18n.I18n.text("diagnostics.AndroidExternalPlugins.m0", "p0" to (PLUGIN_DEX))) else emptyList()
+    if (code == null) listOf(I18n.text("diagnostics.AndroidExternalPlugins.m0", "p0" to (PLUGIN_DEX))) else emptyList()
 
   override val launcher: RunnerLauncher = object : RunnerLauncher {
     override fun start(manifest: PluginManifest, language: String, listener: RunnerListener): RunnerConnection =
@@ -34,7 +35,7 @@ class AndroidExternalPlugins(context: Context, dir: File) : PluginPackageStore(d
         manifest,
         File(File(dir, manifest.id), PLUGIN_DEX),
         language,
-        listener
+        listener,
       )
   }
 }
@@ -44,7 +45,7 @@ private class AndroidRunnerConnection(
   private val manifest: PluginManifest,
   dexFile: File,
   language: String,
-  private val listener: RunnerListener
+  private val listener: RunnerListener,
 ) : RunnerConnection {
   private val lock = Any()
   private var remote: Messenger? = null
@@ -59,7 +60,7 @@ private class AndroidRunnerConnection(
           ?.let { listener.onMessage(it) }
       }
       true
-    }
+    },
   )
 
   private val serviceConnection = object : ServiceConnection {
@@ -75,11 +76,13 @@ private class AndroidRunnerConnection(
 
     override fun onServiceDisconnected(name: ComponentName?) {
       synchronized(lock) { remote = null }
-      if (!closed) listener.onExit("disconnected")
+      if (!closed)
+        listener.onExit("disconnected")
     }
 
     override fun onBindingDied(name: ComponentName?) {
-      if (!closed) listener.onExit("binding died")
+      if (!closed)
+        listener.onExit("binding died")
     }
   }
 
@@ -91,7 +94,7 @@ private class AndroidRunnerConnection(
         Context.BIND_AUTO_CREATE,
         "plugin_${manifest.id}",
         context.mainExecutor,
-        serviceConnection
+        serviceConnection,
       )
     } else {
       context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
@@ -109,7 +112,8 @@ private class AndroidRunnerConnection(
 
   override fun send(message: ToRunner) {
     val target = synchronized(lock) {
-      if (closed) return
+      if (closed)
+        return
       remote
         ?: run {
           queue += message

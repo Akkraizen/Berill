@@ -57,27 +57,28 @@ internal fun FinanceHomeCard(ctx: PluginContext) {
         FinanceText.onAccounts(),
         formatRub(savings),
         tone = Tone.Info,
-        icon = Icons.Outlined.AccountBalance
-      )
+        icon = Icons.Outlined.AccountBalance,
+      ),
     ),
-    minTileWidth = 120.dp
+    minTileWidth = 120.dp,
   )
   var amount by rememberDraft("finance/quick/amount")
   val categories = rememberCategories(ctx)
   var category by remember { mutableStateOf(categories.firstFor(EXPENSE)) }
 
-  if (category !in categories[EXPENSE].orEmpty()) category = categories.firstFor(EXPENSE)
+  if (category !in categories[EXPENSE].orEmpty())
+    category = categories.firstFor(EXPENSE)
   fun addExpense() {
     val value = parseAmount(amount)?.takeIf { it > 0 } ?: return
     opsCollection.save(
       ctx.data.newId(),
-      Operation(EXPENSE, value, category, null, today().toString())
+      Operation(EXPENSE, value, category, null, today().toString()),
     )
     amount = ""
   }
   Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     BerillTextField(
       amount,
@@ -86,13 +87,13 @@ internal fun FinanceHomeCard(ctx: PluginContext) {
         Text(
           FinanceText.quickExpense(),
           maxLines = 1,
-          overflow = TextOverflow.Ellipsis
+          overflow = TextOverflow.Ellipsis,
         )
       },
       singleLine = true,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       modifier = Modifier.weight(1f),
-      onSubmit = { addExpense() }
+      onSubmit = { addExpense() },
     )
     FilledTonalButton(enabled = (parseAmount(amount) ?: 0.0) > 0, onClick = { addExpense() }) {
       Icon(BerillIcons.Add, contentDescription = FinanceText.addExpense())
@@ -103,6 +104,6 @@ internal fun FinanceHomeCard(ctx: PluginContext) {
     categories[EXPENSE].orEmpty(),
     category,
     { FinanceText.categoryLabel(it) },
-    { category = it }
+    { category = it },
   )
 }

@@ -60,48 +60,14 @@ internal fun HabitsEditScreen(data: HabitsData) {
   PluginList {
     sorted.forEachIndexed { index, h ->
       item(key = h.id) {
-        Surface(
-          onClick = { editing = h },
-          shape = MaterialTheme.shapes.large,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
-          modifier = Modifier.fillMaxWidth().animateItem()
-        ) {
-          Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Ic(habitIcon(h.id, h.value), size = 28.dp, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-              Text(
-                h.value.label + if (h.value.archived) HabitsText.archivedSuffix() else "",
-                style = MaterialTheme.typography.titleMedium
-              )
-              Text(
-                listOfNotNull(
-                  HabitsText.norm(formatAmount(h.value.unit, h.value.defaultDuration))(),
-                  h.value.monthlyGoal?.let {
-                    HabitsText.monthGoal(formatAmount(h.value.unit, it))()
-                  }
-                )
-                  .joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-              )
-            }
-
-            IconButton(
-              enabled = index > 0,
-              onClick = { swapOrder(data, sorted, index, index - 1) }) {
-              Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = HabitsText.moveUp())
-            }
-            IconButton(
-              enabled = index < sorted.lastIndex,
-              onClick = { swapOrder(data, sorted, index, index + 1) }) {
-              Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = HabitsText.moveDown())
-            }
-          }
-        }
+        HabitEditRow(
+          h,
+          canMoveUp = index > 0,
+          canMoveDown = index < sorted.lastIndex,
+          onEdit = { editing = h },
+          onMove = { step -> swapOrder(data, sorted, index, index + step) },
+          modifier = Modifier.animateItem(),
+        )
       }
     }
   }
@@ -118,10 +84,55 @@ internal fun HabitsEditScreen(data: HabitsData) {
       onDelete = {
         data.defs.delete(h.id)
         editing = null
-      }
+      },
     )
   }
 }
+
+/** A habit with its norm and goal; arrows change its place in the list. */
+@Composable
+private fun HabitEditRow(
+  h: Item<HabitDef>,
+  canMoveUp: Boolean,
+  canMoveDown: Boolean,
+  onEdit: () -> Unit,
+  onMove: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onEdit,
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Ic(habitIcon(h.id, h.value), size = 28.dp, tint = MaterialTheme.colorScheme.primary)
+      Spacer(Modifier.size(12.dp))
+      Column(Modifier.weight(1f)) {
+        Text(
+          h.value.label + if (h.value.archived) HabitsText.archivedSuffix() else "",
+          style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+          habitTargets(h.value),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      IconButton(enabled = canMoveUp, onClick = { onMove(-1) }) {
+        Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = HabitsText.moveUp())
+      }
+      IconButton(enabled = canMoveDown, onClick = { onMove(1) }) {
+        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = HabitsText.moveDown())
+      }
+    }
+  }
+}
+
+private fun habitTargets(habit: HabitDef): String = listOfNotNull(
+  HabitsText.norm(formatAmount(habit.unit, habit.defaultDuration))(),
+  habit.monthlyGoal?.let { HabitsText.monthGoal(formatAmount(habit.unit, it))() },
+).joinToString(" · ")
 
 private fun swapOrder(data: HabitsData, sorted: List<Item<HabitDef>>, i: Int, j: Int) {
   sorted.forEachIndexed { k, h ->
@@ -130,7 +141,8 @@ private fun swapOrder(data: HabitsData, sorted: List<Item<HabitDef>>, i: Int, j:
       j -> i
       else -> k
     }
-    if (h.value.order != order) data.defs.save(h.id, h.value.copy(order = order))
+    if (h.value.order != order)
+      data.defs.save(h.id, h.value.copy(order = order))
   }
 }
 
@@ -140,7 +152,7 @@ internal fun HabitDialog(
   initialIcon: String,
   onDismiss: () -> Unit,
   onSave: (HabitDef) -> Unit,
-  onDelete: (() -> Unit)?
+  onDelete: (() -> Unit)?,
 ) {
   var label by remember { mutableStateOf(initial.label) }
   var iconKey by remember { mutableStateOf(initialIcon) }
@@ -157,8 +169,8 @@ internal fun HabitDialog(
         unit = unit,
         defaultDuration = (norm.toIntOrNull() ?: 1).coerceAtLeast(1),
         monthlyGoal = goal.toIntOrNull(),
-        archived = archived
-      )
+        archived = archived,
+      ),
     )
   }
   DialogKeys(onConfirm = confirm, confirmEnabled = label.isNotBlank(), onDismiss = onDismiss)
@@ -171,7 +183,7 @@ internal fun HabitDialog(
           label,
           { label = it },
           label = { Text(HabitsText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         IconPicker(iconKey) { iconKey = it }
         ChoiceChips(UNITS, unit, ::unitTitle, { unit = it })
@@ -180,14 +192,14 @@ internal fun HabitDialog(
           { norm = it.filter(Char::isDigit) },
           label = { Text(HabitsText.dailyNorm(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         BerillTextField(
           goal,
           { goal = it.filter(Char::isDigit) },
           label = { Text(HabitsText.monthGoalOptional(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         if (onDelete != null) {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,14 +217,14 @@ internal fun HabitDialog(
     confirmButton = {
       TextButton(enabled = label.isNotBlank(), onClick = confirm) { Text(HabitsText.save()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(HabitsText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(HabitsText.cancel()) } },
   )
   if (askDelete && onDelete != null)
     ConfirmDialog(
       HabitsText.deleteHabitQuestion(),
       HabitsText.deleteHabitText(),
       onConfirm = onDelete,
-      onDismiss = { askDelete = false }
+      onDismiss = { askDelete = false },
     )
 }
 
@@ -221,11 +233,11 @@ private fun IconPicker(selected: String, onSelect: (String) -> Unit) {
   Text(
     HabitsText.icon(),
     style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp)
+    verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     BerillIcons.catalog.forEach { (key, vector) ->
       val isSelected = key == selected
@@ -236,7 +248,7 @@ private fun IconPicker(selected: String, onSelect: (String) -> Unit) {
           MaterialTheme.colorScheme.primary
         else
           MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.size(40.dp)
+        modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
           Ic(
@@ -244,7 +256,7 @@ private fun IconPicker(selected: String, onSelect: (String) -> Unit) {
             tint = if (isSelected)
               MaterialTheme.colorScheme.onPrimary
             else
-              MaterialTheme.colorScheme.onSurfaceVariant
+              MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }

@@ -14,10 +14,15 @@ import androidx.compose.ui.unit.dp
 
 /** A nested list grows to its content, then scrolls without pushing adjacent controls away. */
 @Composable
-fun BoundedList(modifier: Modifier = Modifier, maxHeight: Dp = 280.dp, spacing: Dp = 10.dp, content: @Composable ColumnScope.() -> Unit) {
+fun BoundedList(
+  modifier: Modifier = Modifier,
+  maxHeight: Dp = 280.dp,
+  spacing: Dp = 10.dp,
+  content: @Composable ColumnScope.() -> Unit,
+) {
   Column(
     modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(spacing),
-    content = content
+    content = content,
   )
 }

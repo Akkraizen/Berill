@@ -17,13 +17,13 @@ fun AutoScrollLazyColumn(
   state: LazyListState = rememberLazyListState(),
   contentPadding: PaddingValues = PaddingValues(0.dp),
   verticalArrangement: Arrangement.Vertical = Arrangement.Top,
-  content: LazyListScope.() -> Unit
+  content: LazyListScope.() -> Unit,
 ) {
   LazyColumn(
     modifier = modifier.mouseAutoScroll(state),
     state = state,
     contentPadding = contentPadding,
     verticalArrangement = verticalArrangement,
-    content = content
+    content = content,
   )
 }

@@ -41,12 +41,15 @@ val Destination.tab: Tab?
   get() =
     when (this) {
       Destination.Home -> Tab.Home
+
       Destination.Notes,
-      is Destination.Note -> Tab.Notes
+      is Destination.Note,
+      -> Tab.Notes
 
       Destination.Settings,
       is Destination.SettingsSection,
-      is Destination.PluginSettings -> Tab.Settings
+      is Destination.PluginSettings,
+      -> Tab.Settings
 
       is Destination.Plugin -> null
     }
@@ -66,7 +69,8 @@ class AppNavigator(private val newNoteId: () -> String) {
 
   fun back(): Boolean {
     val s = _stack.value
-    if (s.size <= 1) return false
+    if (s.size <= 1)
+      return false
     _stack.value = s.dropLast(1)
     return true
   }
@@ -84,7 +88,10 @@ class AppNavigator(private val newNoteId: () -> String) {
 
   fun showPlugin(pluginId: String, route: String? = null, page: String? = null) {
     val root = Destination.Plugin(pluginId, page = page)
-    _stack.value = if (route == null) listOf(Destination.Home, root) else listOf(Destination.Home, root, Destination.Plugin(pluginId, route, page))
+    _stack.value =
+      if (route ==
+        null
+      ) listOf(Destination.Home, root) else listOf(Destination.Home, root, Destination.Plugin(pluginId, route, page))
   }
 
   fun showNote(id: String?) {

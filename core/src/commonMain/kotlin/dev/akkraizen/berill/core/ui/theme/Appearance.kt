@@ -28,7 +28,7 @@ enum class ThemeMode(private val tr: Tr) {
 data class Appearance(
   val mode: ThemeMode = ThemeMode.System,
   val accent: String = ACCENT_DEFAULT,
-  val language: String = LANGUAGE_SYSTEM
+  val language: String = LANGUAGE_SYSTEM,
 ) {
 
   val appLanguage: AppLanguage
@@ -52,19 +52,19 @@ val ACCENT_PRESETS: List<Pair<Tr, String>> = listOf(
   CoreText.accentRed to "#D32F2F",
   CoreText.accentOrange to "#EF6C00",
   CoreText.accentAmber to "#F9A825",
-  CoreText.accentGraphite to "#546E7A"
+  CoreText.accentGraphite to "#546E7A",
 )
 
-fun accentSwatch(accent: String): Color? =
-  when (accent) {
-    Appearance.ACCENT_DEFAULT -> Color(0xFF2E6B30)
-    Appearance.ACCENT_DYNAMIC -> null
-    else -> parseHexColor(accent)
-  }
+fun accentSwatch(accent: String): Color? = when (accent) {
+  Appearance.ACCENT_DEFAULT -> Color(0xFF2E6B30)
+  Appearance.ACCENT_DYNAMIC -> null
+  else -> parseHexColor(accent)
+}
 
 fun parseHexColor(text: String): Color? {
   val hex = text.trim().removePrefix("#")
-  if (hex.length != 6 || hex.any { it.lowercaseChar() !in "0123456789abcdef" }) return null
+  if (hex.length != 6 || hex.any { it.lowercaseChar() !in "0123456789abcdef" })
+    return null
   return Color(0xFF000000 or hex.toLong(16))
 }
 
@@ -78,12 +78,13 @@ fun Appearance.encode(): String = listOf(mode.name, accent, language).joinToStri
 
 fun decodeAppearance(text: String?): Appearance? {
   val parts = text?.lines()?.map { it.trim() } ?: return null
-  if (parts.size < 3) return null
+  if (parts.size < 3)
+    return null
   val mode = ThemeMode.entries.firstOrNull { it.name == parts[0] } ?: return null
   return Appearance(
     mode,
     parts[1].ifEmpty { Appearance.ACCENT_DEFAULT },
-    parts[2].ifEmpty { Appearance.LANGUAGE_SYSTEM }
+    parts[2].ifEmpty { Appearance.LANGUAGE_SYSTEM },
   )
 }
 
@@ -97,7 +98,8 @@ class AppearanceStore(private val store: LocalStore, scope: CoroutineScope) {
 
   fun setAccent(accent: String) = store.put(Collections.SETTINGS, RECORD, mapOf("accent" to JsonPrimitive(accent)))
 
-  fun setLanguage(language: String) = store.put(Collections.SETTINGS, RECORD, mapOf("language" to JsonPrimitive(language)))
+  fun setLanguage(language: String) =
+    store.put(Collections.SETTINGS, RECORD, mapOf("language" to JsonPrimitive(language)))
 
   private fun parse(record: SyncRecord?): Appearance {
     val fields = record?.fields.orEmpty()

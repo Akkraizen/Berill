@@ -10,7 +10,8 @@ internal fun desktopDataDirectory(home: File, name: String = DesktopProfile.STAB
     check(isDirectory || mkdirs()) { "Cannot create application data directory" }
   }
   // Only the installed profile inherits data from an older installation; a development profile starts clean.
-  if (name != DesktopProfile.STABLE_DIRECTORY) return target
+  if (name != DesktopProfile.STABLE_DIRECTORY)
+    return target
   val previousName = previousInstallationName()
   val previous = File(home, ".$previousName")
   val database = File(target, "berill.db")

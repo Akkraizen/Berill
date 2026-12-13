@@ -31,7 +31,8 @@ internal fun TrayPointerEvents(onContextMenu: (IntOffset) -> Unit) {
 
     fun attach() {
       val icon = systemTray.trayIcons.singleOrNull { it.toolTip == "Berill" }
-      if (icon === attached) return
+      if (icon === attached)
+        return
       attached?.removeMouseListener(mouseListener)
       attached = icon
       icon?.addMouseListener(mouseListener)

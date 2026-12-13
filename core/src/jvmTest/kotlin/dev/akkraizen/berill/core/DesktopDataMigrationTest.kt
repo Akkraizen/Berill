@@ -27,7 +27,10 @@ class DesktopDataMigrationTest {
           sql.execute("CREATE TABLE migration_test (value TEXT)")
           sql.execute("INSERT INTO migration_test VALUES ('saved')")
         }
-        val oldSecret = File(previous, "secrets/key").apply { parentFile.mkdirs(); writeText("saved-key") }
+        val oldSecret = File(previous, "secrets/key").apply {
+          parentFile.mkdirs()
+          writeText("saved-key")
+        }
         val target = desktopDataDirectory(home)
         assertEquals(".berill", target.name)
         assertTrue(oldDatabase.isFile)
@@ -36,7 +39,8 @@ class DesktopDataMigrationTest {
         DriverManager.getConnection("jdbc:sqlite:${File(target, "berill.db").absolutePath}").use { migrated ->
           migrated.createStatement().use { sql ->
             sql.executeQuery("SELECT value FROM migration_test").use { result ->
-              assertTrue(result.next()); assertEquals("saved", result.getString(1))
+              assertTrue(result.next())
+              assertEquals("saved", result.getString(1))
             }
             sql.executeUpdate("UPDATE migration_test SET value = 'updated'")
           }
@@ -47,12 +51,15 @@ class DesktopDataMigrationTest {
         DriverManager.getConnection("jdbc:sqlite:${File(target, "berill.db").absolutePath}").use { migrated ->
           migrated.createStatement().use { sql ->
             sql.executeQuery("SELECT value FROM migration_test").use { result ->
-              assertTrue(result.next()); assertEquals("updated", result.getString(1))
+              assertTrue(result.next())
+              assertEquals("updated", result.getString(1))
             }
           }
         }
       }
-    } finally { home.deleteRecursively() }
+    } finally {
+      home.deleteRecursively()
+    }
   }
 
   @Test
@@ -60,14 +67,19 @@ class DesktopDataMigrationTest {
     val home = Files.createTempDirectory("berill-dev-").toFile()
     try {
       val previousName = previousInstallationName()
-      File(home, ".$previousName/secrets/key").apply { parentFile.mkdirs(); writeText("saved-key") }
+      File(home, ".$previousName/secrets/key").apply {
+        parentFile.mkdirs()
+        writeText("saved-key")
+      }
       val target = desktopDataDirectory(home, DesktopProfile.DEVELOPMENT_DIRECTORY)
       assertEquals(".berill-dev", target.name)
       assertEquals(emptyList(), target.listFiles().orEmpty().toList())
       assertTrue(DesktopProfile.isDevelopmentRun(null))
       assertTrue(DesktopProfile.isDevelopmentRun(""))
       assertFalse(DesktopProfile.isDevelopmentRun("C:\\Program Files\\Berill\\Berill.exe"))
-    } finally { home.deleteRecursively() }
+    } finally {
+      home.deleteRecursively()
+    }
   }
 
   @Test
@@ -77,12 +89,15 @@ class DesktopDataMigrationTest {
       val target = desktopDataDirectory(home)
       assertTrue(target.isDirectory)
       assertEquals(emptyList(), target.listFiles().orEmpty().toList())
-    } finally { home.deleteRecursively() }
+    } finally {
+      home.deleteRecursively()
+    }
   }
 
   @Test
   fun windowsVaultReadsPreviousEncryptionAndWritesUsingCurrentEncryption() {
-    if (!System.getProperty("os.name").startsWith("Windows")) return
+    if (!System.getProperty("os.name").startsWith("Windows"))
+      return
     val dir = Files.createTempDirectory("berill-vault-").toFile()
     try {
       val plaintext = "existing-secret".encodeToByteArray()
@@ -92,8 +107,12 @@ class DesktopDataMigrationTest {
       assertEquals("existing-secret", vault.read("key"))
       vault.write("key", "new-secret")
       assertEquals("new-secret", vault.read("key"))
-      assertContentEquals("new-secret".encodeToByteArray(),
-        Dpapi.unprotect(Base64.getDecoder().decode(File(dir, "key").readText())))
-    } finally { dir.deleteRecursively() }
+      assertContentEquals(
+        "new-secret".encodeToByteArray(),
+        Dpapi.unprotect(Base64.getDecoder().decode(File(dir, "key").readText())),
+      )
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 }

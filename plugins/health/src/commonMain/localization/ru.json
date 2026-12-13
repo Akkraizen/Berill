@@ -125,6 +125,18 @@
     "health.strengthModerate": "заметная связь",
     "health.strengthStrong": "сильная связь",
     "health.logSteps": "Записать шаги",
-    "health.stepsHint": "Ручная запись заменяет шаги из Health Connect за этот день"
+    "health.stepsHint": "Ручная запись заменяет шаги из Health Connect за этот день",
+    "health.medsActiveTitle": "Принимаю сейчас",
+    "health.medsInactiveTitle": "На паузе и завершённые",
+    "health.statActive": "Активных",
+    "health.statSupplements": "из них добавок: {n}",
+    "health.statAdherence": "Соблюдение за 7 дней",
+    "health.statAdherenceSub": "принято {taken} из {total}",
+    "health.courseDay": "День {day} из {total}",
+    "health.courseUntil": "до {date}",
+    "health.courseFrom": "с {date}",
+    "health.courseFinished": "курс завершён",
+    "health.lastWeek": "Последние 7 дней",
+    "health.yesterday": "Вчера"
   }
 }

@@ -52,7 +52,8 @@ internal class HabitsMcp(private val ctx: PluginContext) : McpSource {
   private fun streak(habitId: String, def: HabitDef, until: LocalDate): Int {
     val days = data.days
     var day = until
-    if (days.get(day.toString()).valueOf(habitId) < def.defaultDuration) day = day.minus(1, DateTimeUnit.DAY)
+    if (days.get(day.toString()).valueOf(habitId) < def.defaultDuration)
+      day = day.minus(1, DateTimeUnit.DAY)
     var count = 0
     while (count < 3660 && days.get(day.toString()).valueOf(habitId) >= def.defaultDuration) {
       count++

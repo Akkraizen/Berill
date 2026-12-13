@@ -1,9 +1,9 @@
 package dev.akkraizen.berill.plugins.recipes.data
 
 import dev.akkraizen.berill.api.Item
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.serialization.json.Json
 
 class RecipePhotosTest {
   private fun photo(id: String, created: Long = 0, position: Long? = null) =

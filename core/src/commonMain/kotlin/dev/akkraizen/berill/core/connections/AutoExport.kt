@@ -18,7 +18,12 @@ import kotlin.time.Instant
 
 /** Per-device settings: the folder reference only makes sense on the device that chose it. */
 @Serializable
-data class AutoExportSettings(val enabled: Boolean = false, val folder: String? = null, val intervalDays: Int = 1, val keep: Int = 7)
+data class AutoExportSettings(
+  val enabled: Boolean = false,
+  val folder: String? = null,
+  val intervalDays: Int = 1,
+  val keep: Int = 7,
+)
 
 /** Result of the last automatic export, shown in Settings → Data. */
 @Serializable
@@ -34,8 +39,10 @@ class AutoExport(
   private val files: FileAccess,
   private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
-  val preferences = LocalPreferences(store, "auto_export.settings", AutoExportSettings.serializer(), AutoExportSettings())
-  private val statusPreferences = LocalPreferences(store, "auto_export.status", AutoExportStatus.serializer().nullable, null)
+  val preferences =
+    LocalPreferences(store, "auto_export.settings", AutoExportSettings.serializer(), AutoExportSettings())
+  private val statusPreferences =
+    LocalPreferences(store, "auto_export.status", AutoExportStatus.serializer().nullable, null)
   val status = statusPreferences.state
   private val running = MutableStateFlow(false)
   val busy = running.asStateFlow()
@@ -43,7 +50,8 @@ class AutoExport(
 
   fun isDue(): Boolean {
     val settings = preferences.state.value
-    if (!settings.enabled || settings.folder == null) return false
+    if (!settings.enabled || settings.folder == null)
+      return false
     val last = status.value?.takeIf { it.failure == null }?.at ?: 0L
     return now() - last >= settings.intervalDays.coerceAtLeast(1) * DAY - GRACE
   }
@@ -58,7 +66,8 @@ class AutoExport(
     try {
       val name = fileName(now())
       val bytes = archive.export()
-      if (!files.writeToFolder(folder, name, bytes)) throw FeatureException(FailureReason.ACCESS_DENIED)
+      if (!files.writeToFolder(folder, name, bytes))
+        throw FeatureException(FailureReason.ACCESS_DENIED)
       prune(folder, settings.keep.coerceAtLeast(1))
       statusPreferences.set(AutoExportStatus(now(), name))
       AppLog.info(TAG, "saved $name (${bytes.size} bytes)")
@@ -76,12 +85,17 @@ class AutoExport(
 
   private suspend fun prune(folder: String, keep: Int) {
     val old = files.listFolder(folder).filter { NAME.matches(it) }.sortedDescending().drop(keep)
-    for (name in old) runCatching { files.deleteFromFolder(folder, name) }.onFailure { AppLog.warn(TAG, "could not remove $name", it) }
+    for (name in old) {
+      runCatching {
+        files.deleteFromFolder(folder, name)
+      }.onFailure { AppLog.warn(TAG, "could not remove $name", it) }
+    }
   }
 
   companion object {
     private const val TAG = "auto-export"
     private const val DAY = 24L * 60 * 60 * 1000
+
     /** Starts a daily export a little early so a fixed daily routine does not drift by an hour. */
     private const val GRACE = 90L * 60 * 1000
     private val NAME = Regex("berill-auto-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.zip")

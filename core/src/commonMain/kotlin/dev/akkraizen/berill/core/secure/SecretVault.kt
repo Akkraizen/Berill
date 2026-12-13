@@ -18,7 +18,10 @@ class MemoryVault : SecretVault {
   override fun read(name: String): String? = values[name]
 
   override fun write(name: String, value: String?) {
-    if (value.isNullOrEmpty()) values.remove(name) else values[name] = value
+    if (value.isNullOrEmpty())
+      values.remove(name)
+    else
+      values[name] = value
   }
 }
 

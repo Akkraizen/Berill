@@ -9,8 +9,7 @@ interface FileAccess {
   val supportsImageDrop: Boolean get() = false
 
   @Composable
-  fun imageDropTarget(enabled: Boolean = true, onDrop: (List<PickedFile>) -> Unit): Modifier =
-    Modifier
+  fun imageDropTarget(enabled: Boolean = true, onDrop: (List<PickedFile>) -> Unit): Modifier = Modifier
 
   suspend fun storeAttachment(bytes: ByteArray): String? = null
   suspend fun loadAttachment(hash: String): ByteArray? = null
@@ -21,14 +20,10 @@ interface FileAccess {
 
   suspend fun pickImages(maxSide: Int = 1600): List<PickedFile> = listOfNotNull(pickImage(maxSide))
 
-  suspend fun pickFiles(
-    extensions: List<String>,
-    maxBytes: Int = 20 * 1024 * 1024
-  ): List<PickedFile> =
+  suspend fun pickFiles(extensions: List<String>, maxBytes: Int = 20 * 1024 * 1024): List<PickedFile> =
     listOfNotNull(pickFile(extensions, maxBytes))
 
-  suspend fun pickFile(extensions: List<String>, maxBytes: Int = 20 * 1024 * 1024): PickedFile? =
-    null
+  suspend fun pickFile(extensions: List<String>, maxBytes: Int = 20 * 1024 * 1024): PickedFile? = null
 
   /**
    * Asks for a folder that later writes may use without asking again (automatic export). Returns a

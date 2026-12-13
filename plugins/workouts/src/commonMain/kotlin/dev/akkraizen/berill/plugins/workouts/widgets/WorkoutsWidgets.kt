@@ -51,7 +51,11 @@ private fun exerciseLine(exercise: LoggedExercise): String {
   val first = exercise.sets.firstOrNull()
   val volume = when {
     first?.durationSeconds != null ->
-      if (exercise.durationPerSet) "${exercise.sets.size} × ${formatDuration(first.durationSeconds)}" else formatDuration(first.durationSeconds)
+      if (exercise.durationPerSet) {
+        
+      } else {
+        formatDuration(first.durationSeconds)
+      }
     else -> WorkoutsText.setsReps(exercise.sets.size, first?.reps?.toString() ?: "—")()
   }
   val weight = first?.weight?.let { WorkoutsText.kgValue(formatKg(it))() }
@@ -62,9 +66,11 @@ internal fun nextWorkout(ctx: PluginContext): NextWorkout? {
   val prefs = workoutPrefs(ctx)
   val history = logs(ctx).all()
   val activeCycle = cycles(ctx).all().filter { it.value.weekNow() != null }.maxByOrNull { it.value.createdAt }
-  if (activeCycle != null) fromCycle(activeCycle, history, prefs.maxes, prefs.rounding)?.let { return it }
+  if (activeCycle != null)
+    fromCycle(activeCycle, history, prefs.maxes, prefs.rounding)?.let { return it }
   val all = programs(ctx).all()
-  if (all.isEmpty()) return null
+  if (all.isEmpty())
+    return null
   val lastProgramLog = history
     .filter { it.value.source?.startsWith("program:") == true }
     .maxByOrNull { it.value.createdAt }
@@ -72,7 +78,8 @@ internal fun nextWorkout(ctx: PluginContext): NextWorkout? {
   val program = parts?.getOrNull(1)?.let { id -> all.firstOrNull { it.id == id } }
     ?: all.maxByOrNull { it.value.createdAt }
     ?: return null
-  if (program.value.days.isEmpty()) return null
+  if (program.value.days.isEmpty())
+    return null
   val dayIndex = if (parts?.getOrNull(1) == program.id) ((parts.getOrNull(2)?.toIntOrNull() ?: -1) + 1) % program.value.days.size else 0
   return fromProgram(program, dayIndex, prefs.maxes, prefs.rounding)
 }
@@ -94,7 +101,8 @@ private fun fromCycle(cycle: Item<Cycle>, history: List<Item<WorkoutLog>>, maxes
   val c = cycle.value
   val week = c.weekNow() ?: return null
   val days = c.daysForWeek(week)
-  if (days.isEmpty()) return null
+  if (days.isEmpty())
+    return null
   val prefix = "cycle:${cycle.id}:$week:"
   val done = history.mapNotNull { it.value.source?.takeIf { s -> s.startsWith(prefix) }?.removePrefix(prefix)?.toIntOrNull() }.toSet()
   val dayIndex = days.indices.firstOrNull { it !in done } ?: return null

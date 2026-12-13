@@ -83,11 +83,13 @@ internal fun NameDialog(title: String, onDismiss: () -> Unit, onCreate: (String)
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {
-      BerillTextField(name, { name = it }, label = { Text(WorkoutsText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
+      BerillTextField(name, {
+        name = it
+      }, label = { Text(WorkoutsText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
     },
     confirmButton = {
       TextButton(enabled = name.isNotBlank(), onClick = confirm) { Text(WorkoutsText.create()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(WorkoutsText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(WorkoutsText.cancel()) } },
   )
 }

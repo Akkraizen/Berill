@@ -1,5 +1,6 @@
 package com.example.berill.counters
 
+import berill.generated.localization.CountersCatalogData
 import dev.akkraizen.berill.sdk.ButtonStyle
 import dev.akkraizen.berill.sdk.ExternalPlugin
 import dev.akkraizen.berill.sdk.Stat
@@ -12,7 +13,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import berill.generated.localization.CountersCatalogData
 
 @Serializable
 data class Counter(val title: String = "", val value: Int = 0, val step: Int = 1)
@@ -78,7 +78,8 @@ class CountersPlugin : ExternalPlugin() {
     header(c.title, "timer")
     card {
       textField(c.title, tr("countersPlugin.details.2"), key = "title-$id") { v ->
-        if (v.isNotBlank()) change(id) { it.copy(title = v.trim()) }
+        if (v.isNotBlank())
+          change(id) { it.copy(title = v.trim()) }
       }
       text(tr("countersPlugin.details.3"), TextStyle.Label, Tone.Muted)
       chips(listOf(1, 5, 10, 50).map { "$it" to "$it" }, c.step.toString()) { s ->
@@ -111,7 +112,7 @@ class CountersPlugin : ExternalPlugin() {
         add(Stat(tr("countersPlugin.homeCard"), all.size.toString(), icon = "timer"))
         if (showTotal)
           add(Stat(tr("countersPlugin.homeCard.2"), all.sumOf { it.value }.toString(), tone = Tone.Good))
-      }
+      },
     )
   }
 
@@ -124,7 +125,8 @@ class CountersPlugin : ExternalPlugin() {
 
   private fun add() {
     val title = draft.trim()
-    if (title.isEmpty()) return
+    if (title.isEmpty())
+      return
     counters.save(host.data.newId(), Counter(title))
     draft = ""
   }

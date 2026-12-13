@@ -20,7 +20,8 @@ object FlexibleStringList : KSerializer<List<String>> {
   override fun serialize(encoder: Encoder, value: List<String>) = delegate.serialize(encoder, value)
 
   override fun deserialize(decoder: Decoder): List<String> {
-    if (decoder !is JsonDecoder) return delegate.deserialize(decoder)
+    if (decoder !is JsonDecoder)
+      return delegate.deserialize(decoder)
     return when (val element = decoder.decodeJsonElement()) {
       is JsonArray ->
         element.mapNotNull {

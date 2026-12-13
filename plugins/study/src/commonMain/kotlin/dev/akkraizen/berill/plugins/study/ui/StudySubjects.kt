@@ -48,6 +48,7 @@ import dev.akkraizen.berill.plugins.study.StudyPlugin
 import dev.akkraizen.berill.plugins.study.data.SUBMITTED
 import dev.akkraizen.berill.plugins.study.data.StudyTask
 import dev.akkraizen.berill.plugins.study.data.Subject
+import dev.akkraizen.berill.plugins.study.data.SubjectControl
 import dev.akkraizen.berill.plugins.study.data.activeSorted
 import dev.akkraizen.berill.plugins.study.data.nextStatus
 import dev.akkraizen.berill.plugins.study.data.subjects
@@ -61,7 +62,7 @@ internal fun SubjectsCard(
   filter: String?,
   onToggleFilter: (String) -> Unit,
   onOpen: (Item<Subject>) -> Unit,
-  onAdd: () -> Unit
+  onAdd: () -> Unit,
 ) {
   val zet = subjects.sumOf { it.value.zet ?: 0 }
   val exams = subjects.count { it.value.isExam }
@@ -75,69 +76,73 @@ internal fun SubjectsCard(
         Spacer(Modifier.width(6.dp))
         Text(StudyText.subject())
       }
-    }
+    },
   ) {
     Text(
       StudyText.subjectsSummary(subjects.size, zet, exams, credits)(),
       style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (subjects.isEmpty()) EmptyHint(StudyText.noSubjects())
+    if (subjects.isEmpty())
+      EmptyHint(StudyText.noSubjects())
     subjects.forEach { item ->
-      val s = item.value
-      val own = tasks.filter { it.value.subject == s.title }
-      val open = own.count { it.value.normalizedStatus != SUBMITTED }
-      val closed = own.size - open
-      val selected = filter == s.title
-      Surface(
-        onClick = { onToggleFilter(s.title) },
-        shape = MaterialTheme.shapes.large,
-        color = if (selected)
-          MaterialTheme.colorScheme.secondaryContainer
-        else
-          MaterialTheme.colorScheme.surfaceContainer,
-        border = if (s.elective) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
-        modifier = Modifier.fillMaxWidth()
-      ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              s.title,
-              style = MaterialTheme.typography.titleSmall,
-              modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = { onOpen(item) }) { Text(StudyText.open()) }
-          }
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-          ) {
-            s.zet?.let { Badge(StudyText.zetBadge(it)()) }
-            if (s.isExam)
-              Badge(StudyText.exam())
-            else if (s.isCredit)
-              Badge(StudyText.credit())
-            if (s.elective) Badge(StudyText.elective())
-            listOf(
-              StudyText.lecturesShort() to s.lectures,
-              StudyText.practiceShort() to s.practice,
-              StudyText.labsShort() to s.labs,
-              StudyText.selfStudyShort() to s.selfStudy
-            )
-              .filter { (_, h) -> (h ?: 0) > 0 }
-              .forEach { (label, h) -> Badge("$label $h", muted = true) }
-          }
-          Text(
-            if (own.isEmpty())
-              StudyText.noTasksLower()
-            else
-              StudyText.openClosed(open, closed)(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
-        }
-      }
+      val own = tasks.filter { it.value.subject == item.value.title }
+      SubjectRow(item.value, own, filter == item.value.title, { onToggleFilter(item.value.title) }, { onOpen(item) })
     }
+  }
+}
+
+/** A subject with its badges and how many of its tasks are still open; a tap filters tasks by it. */
+@Composable
+private fun SubjectRow(
+  subject: Subject,
+  tasks: List<Item<StudyTask>>,
+  selected: Boolean,
+  onToggleFilter: () -> Unit,
+  onOpen: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  val open = tasks.count { it.value.normalizedStatus != SUBMITTED }
+  Surface(
+    onClick = onToggleFilter,
+    shape = MaterialTheme.shapes.large,
+    color = if (selected) colors.secondaryContainer else colors.surfaceContainer,
+    border = if (subject.elective) BorderStroke(1.dp, colors.outline) else null,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(subject.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = onOpen) { Text(StudyText.open()) }
+      }
+      SubjectBadges(subject)
+      Text(
+        if (tasks.isEmpty()) StudyText.noTasksLower() else StudyText.openClosed(open, tasks.size - open)(),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+private fun SubjectBadges(subject: Subject) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    subject.zet?.let { Badge(StudyText.zetBadge(it)()) }
+    if (subject.isExam)
+      Badge(StudyText.exam())
+    else if (subject.isCredit)
+      Badge(StudyText.credit())
+    if (subject.elective)
+      Badge(StudyText.elective())
+    listOf(
+      StudyText.lecturesShort() to subject.lectures,
+      StudyText.practiceShort() to subject.practice,
+      StudyText.labsShort() to subject.labs,
+      StudyText.selfStudyShort() to subject.selfStudy,
+    )
+      .filter { (_, hours) -> (hours ?: 0) > 0 }
+      .forEach { (label, hours) -> Badge("$label $hours", muted = true) }
   }
 }
 
@@ -154,13 +159,13 @@ internal fun NewSubjectDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
         name,
         { name = it },
         label = { Text(StudyText.subjectName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        singleLine = true
+        singleLine = true,
       )
     },
     confirmButton = {
       TextButton(enabled = name.isNotBlank(), onClick = confirm) { Text(StudyText.create()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(StudyText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(StudyText.cancel()) } },
   )
 }
 
@@ -169,7 +174,7 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { subjects(ctx) }
   val allTasks by remember(ctx) { tasks(ctx).observe() }.collectAsState(emptyList())
   val subject by
-  remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
   val s = subject
     ?: run {
       EmptyHint(StudyText.subjectDeleted())
@@ -184,6 +189,25 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
   val own = activeSorted(allTasks.filter { it.value.subject == s.title }) +
     allTasks.filter { it.value.subject == s.title && it.value.normalizedStatus == SUBMITTED }
 
+  /** Renames the subject and moves its tasks along with it. */
+  fun rename(name: String) {
+    val oldName = collection.get(id)?.title
+    val newName = name.trim()
+    if (oldName == null || oldName == newName)
+      return
+    update { it.copy(title = newName) }
+    val taskCollection = tasks(ctx)
+    taskCollection.all()
+      .filter { it.value.subject == oldName }
+      .forEach { task -> taskCollection.save(task.id, task.value.copy(subject = newName)) }
+  }
+
+  fun cycleStatus(taskId: String) {
+    val taskCollection = tasks(ctx)
+    val task = taskCollection.get(taskId) ?: return
+    taskCollection.save(taskId, task.copy(status = nextStatus(task.normalizedStatus)))
+  }
+
   PluginList {
     item {
       DetailHeader(s.title.ifBlank { StudyText.untitled() }, Icons.Outlined.Class) {
@@ -197,18 +221,13 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
       TwoPane(
         left = {
           SectionCard(StudyText.tasks()) {
-            if (own.isEmpty()) EmptyHint(StudyText.noTasks())
+            if (own.isEmpty())
+              EmptyHint(StudyText.noTasks())
             own.forEach { item ->
               TaskRow(
                 item,
-                onCycle = {
-                  tasks(ctx).let { c ->
-                    c.get(item.id)?.let { t ->
-                      c.save(item.id, t.copy(status = nextStatus(t.normalizedStatus)))
-                    }
-                  }
-                },
-                onOpen = { ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) }
+                onCycle = { cycleStatus(item.id) },
+                onOpen = { ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) },
               )
             }
           }
@@ -216,93 +235,51 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
             BodyEditor(
               s.body ?: "",
               { v -> update { it.copy(body = v.ifBlank { null }) } },
-              StudyText.subjectNotesPlaceholder()
+              StudyText.subjectNotesPlaceholder(),
             )
           }
         },
-        right = {
-          SectionCard(StudyText.properties()) {
-            CommitTextField(
-              s.title,
-              { v ->
-                val oldName = collection.get(id)?.title
-                val newName = v.trim()
-                if (oldName != null && oldName != newName) {
-                  update { it.copy(title = newName) }
-
-                  val taskCollection = tasks(ctx)
-                  taskCollection
-                    .all()
-                    .filter { it.value.subject == oldName }
-                    .forEach { t ->
-                      taskCollection.save(t.id, t.value.copy(subject = newName))
-                    }
-                }
-              },
-              StudyText.name()
-            )
-            ChoiceChips(
-              listOf(dev.akkraizen.berill.plugins.study.data.SubjectControl.EXAM.wire, dev.akkraizen.berill.plugins.study.data.SubjectControl.CREDIT.wire),
-              if (s.isExam) dev.akkraizen.berill.plugins.study.data.SubjectControl.EXAM.wire else dev.akkraizen.berill.plugins.study.data.SubjectControl.CREDIT.wire,
-              { StudyText.controlLabel(it) },
-              { c -> update { it.copy(control = c) } }
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(StudyText.electiveSubject(), modifier = Modifier.weight(1f))
-              Switch(
-                checked = s.elective,
-                onCheckedChange = { v -> update { it.copy(elective = v) } })
-            }
-            CommitTextField(
-              s.teacher ?: "",
-              { v -> update { it.copy(teacher = v.trim().ifEmpty { null }) } },
-              StudyText.teacher()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              IntField(
-                s.zet,
-                { v -> update { it.copy(zet = v) } },
-                StudyText.zet(),
-                Modifier.weight(1f)
-              )
-              CommitTextField(
-                s.semester ?: "",
-                { v -> update { it.copy(semester = v.trim().ifEmpty { null }) } },
-                StudyText.semester(),
-                Modifier.weight(1f)
-              )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              IntField(
-                s.lectures,
-                { v -> update { it.copy(lectures = v) } },
-                StudyText.lecturesHours(),
-                Modifier.weight(1f)
-              )
-              IntField(
-                s.practice,
-                { v -> update { it.copy(practice = v) } },
-                StudyText.practiceHours(),
-                Modifier.weight(1f)
-              )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              IntField(
-                s.labs,
-                { v -> update { it.copy(labs = v) } },
-                StudyText.labsHours(),
-                Modifier.weight(1f)
-              )
-              IntField(
-                s.selfStudy,
-                { v -> update { it.copy(selfStudy = v) } },
-                StudyText.selfStudyHours(),
-                Modifier.weight(1f)
-              )
-            }
-          }
-        }
+        right = { SubjectProperties(s, ::rename, ::update) },
       )
+    }
+  }
+}
+
+@Composable
+private fun SubjectProperties(s: Subject, rename: (String) -> Unit, update: ((Subject) -> Subject) -> Unit) {
+  SectionCard(StudyText.properties()) {
+    CommitTextField(s.title, rename, StudyText.name())
+    ChoiceChips(
+      listOf(SubjectControl.EXAM.wire, SubjectControl.CREDIT.wire),
+      if (s.isExam) SubjectControl.EXAM.wire else SubjectControl.CREDIT.wire,
+      { StudyText.controlLabel(it) },
+      { c -> update { it.copy(control = c) } },
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(StudyText.electiveSubject(), modifier = Modifier.weight(1f))
+      Switch(checked = s.elective, onCheckedChange = { v -> update { it.copy(elective = v) } })
+    }
+    CommitTextField(
+      s.teacher ?: "",
+      { v -> update { it.copy(teacher = v.trim().ifEmpty { null }) } },
+      StudyText.teacher(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      IntField(s.zet, { v -> update { it.copy(zet = v) } }, StudyText.zet(), Modifier.weight(1f))
+      CommitTextField(
+        s.semester ?: "",
+        { v -> update { it.copy(semester = v.trim().ifEmpty { null }) } },
+        StudyText.semester(),
+        Modifier.weight(1f),
+      )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      IntField(s.lectures, { v -> update { it.copy(lectures = v) } }, StudyText.lecturesHours(), Modifier.weight(1f))
+      IntField(s.practice, { v -> update { it.copy(practice = v) } }, StudyText.practiceHours(), Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      IntField(s.labs, { v -> update { it.copy(labs = v) } }, StudyText.labsHours(), Modifier.weight(1f))
+      IntField(s.selfStudy, { v -> update { it.copy(selfStudy = v) } }, StudyText.selfStudyHours(), Modifier.weight(1f))
     }
   }
 }

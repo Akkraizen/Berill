@@ -8,28 +8,34 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.runtime.Composable
-import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.Capability
+import dev.akkraizen.berill.api.CollectionDaySource
+import dev.akkraizen.berill.api.CollectionSearchSource
 import dev.akkraizen.berill.api.HomeCard
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPage
 import dev.akkraizen.berill.api.PluginPermissions
 import dev.akkraizen.berill.api.QuickAction
+import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.plugins.workouts.data.EXERCISE_DB_HOST
+import dev.akkraizen.berill.plugins.workouts.data.WorkoutsToday
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.i18n.CatalogText
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
+import dev.akkraizen.berill.plugins.workouts.mcp.WorkoutsMcp
 import dev.akkraizen.berill.plugins.workouts.ui.CalculatorPage
 import dev.akkraizen.berill.plugins.workouts.ui.CatalogPage
 import dev.akkraizen.berill.plugins.workouts.ui.CyclePage
 import dev.akkraizen.berill.plugins.workouts.ui.JournalPage
 import dev.akkraizen.berill.plugins.workouts.ui.ProgramPage
+import dev.akkraizen.berill.plugins.workouts.ui.QuickWorkoutDialog
 import dev.akkraizen.berill.plugins.workouts.ui.WorkoutsHomeCard
 import dev.akkraizen.berill.plugins.workouts.ui.WorkoutsSettings
 import dev.akkraizen.berill.plugins.workouts.widgets.workoutsWidgets
 
 object WorkoutsPlugin : BerillPlugin {
-  override fun provides(ctx: dev.akkraizen.berill.api.PluginContext): List<dev.akkraizen.berill.api.Capability> = baseProvides(ctx) + dev.akkraizen.berill.plugins.workouts.mcp.WorkoutsMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + WorkoutsMcp(ctx)
 
   const val PROGRAMS = "workout_programs"
   const val CYCLES = "workout_cycles"
@@ -75,26 +81,32 @@ object WorkoutsPlugin : BerillPlugin {
     PluginPage(PAGE_JOURNAL, WorkoutsText.pageJournal, Icons.Outlined.EventNote) { ctx ->
       JournalPage(ctx)
     },
-    PluginPage(PAGE_CALCULATOR, WorkoutsText.pageCalculator, Icons.Outlined.Calculate) { ctx
-      ->
+    PluginPage(PAGE_CALCULATOR, WorkoutsText.pageCalculator, Icons.Outlined.Calculate) { ctx ->
       CalculatorPage(ctx)
     },
     PluginPage(PAGE_CATALOG, CatalogText.page, Icons.Outlined.MenuBook) { ctx ->
       CatalogPage(ctx)
-    }
+    },
   )
 
   override fun homeCards(ctx: PluginContext) =
     listOf(HomeCard("week", WorkoutsText.homeCard, order = 25) { WorkoutsHomeCard(ctx) })
 
-  override fun quickActions(ctx: PluginContext) =
-    listOf(
-      QuickAction("workout", WorkoutsText.quickWorkout, Icons.Outlined.FitnessCenter) {
-        startWorkout(ctx, WorkoutsText.workoutTitle(), null, emptyList())
-      }.withPopup { close, error -> dev.akkraizen.berill.plugins.workouts.ui.QuickWorkoutDialog(ctx, close, error) }
-    )
+  override fun quickActions(ctx: PluginContext) = listOf(
+    QuickAction("workout", WorkoutsText.quickWorkout, Icons.Outlined.FitnessCenter) {
+      startWorkout(ctx, WorkoutsText.workoutTitle(), null, emptyList())
+    }.withPopup { close, error -> QuickWorkoutDialog(ctx, close, error) },
+  )
 
-  private fun baseProvides(ctx: PluginContext): List<dev.akkraizen.berill.api.Capability> = listOf(dev.akkraizen.berill.api.CollectionDaySource(ctx, LOGS, { title }, { "log:$it" }, page = PAGE_JOURNAL), dev.akkraizen.berill.plugins.workouts.data.WorkoutsToday(ctx), dev.akkraizen.berill.api.CollectionSearchSource(ctx, PROGRAMS, { title }, { "program:$it" }))
+  private fun baseProvides(ctx: PluginContext): List<Capability> = listOf(
+    CollectionDaySource(ctx, LOGS, {
+      title
+    }, {
+      "log:$it"
+    }, page = PAGE_JOURNAL),
+    WorkoutsToday(ctx),
+    CollectionSearchSource(ctx, PROGRAMS, { title }, { "program:$it" }),
+  )
 
   override fun widgets(ctx: PluginContext) = workoutsWidgets(ctx)
 }

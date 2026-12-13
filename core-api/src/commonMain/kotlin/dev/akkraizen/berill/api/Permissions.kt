@@ -24,15 +24,17 @@ data class WebUrl(val scheme: String, val host: String)
 fun parseWebUrl(url: String): WebUrl? {
   val u = url.trim()
   val scheme = u.substringBefore("://", "").lowercase()
-  if (scheme != "http" && scheme != "https") return null
+  if (scheme != "http" && scheme != "https")
+    return null
   val authority = u.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
-  if (authority.isEmpty() || '@' in authority || authority.any { it.isWhitespace() }) return null
+  if (authority.isEmpty() || '@' in authority || authority.any { it.isWhitespace() })
+    return null
   val host = (
     if (authority.startsWith("["))
       authority.substringBefore(']') + "]"
     else
       authority.substringBefore(':')
-  )
+    )
     .lowercase()
   return if (host.isEmpty()) null else WebUrl(scheme, host)
 }

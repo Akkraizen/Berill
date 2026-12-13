@@ -19,7 +19,7 @@ internal data class HotkeyCombo(val label: String, val modifiers: Int, val key: 
       HotkeyCombo("Ctrl+Alt+B", MOD_CONTROL or MOD_ALT, VK_B),
       HotkeyCombo("Ctrl+Alt+Shift+B", MOD_CONTROL or MOD_ALT or MOD_SHIFT, VK_B),
       HotkeyCombo("Ctrl+Alt+Space", MOD_CONTROL or MOD_ALT, VK_SPACE),
-      HotkeyCombo("Ctrl+Alt+Shift+Space", MOD_CONTROL or MOD_ALT or MOD_SHIFT, VK_SPACE)
+      HotkeyCombo("Ctrl+Alt+Shift+Space", MOD_CONTROL or MOD_ALT or MOD_SHIFT, VK_SPACE),
     )
 
     fun byLabel(label: String?): HotkeyCombo = OPTIONS.firstOrNull { it.label == label } ?: OPTIONS.first()
@@ -37,7 +37,8 @@ internal class GlobalHotkey(private val onPressed: () -> Unit) {
 
   @Synchronized
   fun start(combo: HotkeyCombo): Boolean {
-    if (active == combo) return true
+    if (active == combo)
+      return true
     stop()
     var registered = false
     var error = 0
@@ -47,7 +48,8 @@ internal class GlobalHotkey(private val onPressed: () -> Unit) {
         threadId = Kernel32.INSTANCE.GetCurrentThreadId()
         User32.INSTANCE.also {
           registered = it.RegisterHotKey(null, ID, combo.modifiers or MOD_NOREPEAT, combo.key)
-          if (!registered) error = Native.getLastError()
+          if (!registered)
+            error = Native.getLastError()
         }
       } catch (e: Throwable) {
         AppLog.error(TAG, "global hotkey: native call failed", e)
@@ -55,7 +57,8 @@ internal class GlobalHotkey(private val onPressed: () -> Unit) {
       } finally {
         ready.countDown()
       }
-      if (user32 == null || !registered) return@thread
+      if (user32 == null || !registered)
+        return@thread
       val msg = Memory(64)
       try {
         while (user32.GetMessageW(msg, null, WM_HOTKEY, WM_HOTKEY) > 0) {
@@ -65,7 +68,8 @@ internal class GlobalHotkey(private val onPressed: () -> Unit) {
         user32.UnregisterHotKey(null, ID)
       }
     }
-    if (!ready.await(2, TimeUnit.SECONDS)) AppLog.warn(TAG, "global hotkey: registration timed out")
+    if (!ready.await(2, TimeUnit.SECONDS))
+      AppLog.warn(TAG, "global hotkey: registration timed out")
     if (registered) {
       worker = t
       active = combo
@@ -81,7 +85,8 @@ internal class GlobalHotkey(private val onPressed: () -> Unit) {
     val w = worker ?: return
     runCatching { User32.INSTANCE.PostThreadMessageW(threadId, WM_QUIT, null, null) }
     w.join(1_000)
-    if (w.isAlive) AppLog.warn(TAG, "global hotkey thread did not stop")
+    if (w.isAlive)
+      AppLog.warn(TAG, "global hotkey thread did not stop")
     worker = null
     active = null
   }

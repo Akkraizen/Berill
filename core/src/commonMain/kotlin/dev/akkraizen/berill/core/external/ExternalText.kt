@@ -14,8 +14,7 @@ internal object ExternalText {
 
   fun crashed(reason: String) = Tr("external.crashed", "reason" to reason)
 
-  fun tooManyCrashes(reason: String) =
-    Tr("external.tooManyCrashes", "reason" to reason)
+  fun tooManyCrashes(reason: String) = Tr("external.tooManyCrashes", "reason" to reason)
 
   val retry = Tr("external.retry")
   val loading = Tr("external.loading")
@@ -30,22 +29,28 @@ internal object ExternalText {
   val close = Tr("external.close")
   val remove = Tr("external.remove")
 
-  fun version(v: String, author: String) = Tr("external.version", "v" to v, "p1" to if (author.isNotBlank()) " · $author" else "")
+  fun version(v: String, author: String) = Tr(
+    "external.version",
+    "v" to v,
+    "p1" to if (author.isNotBlank()) " · $author" else "",
+  )
 
   val permissions = Tr("external.permissions")
   val noNetwork = Tr("external.noNetwork")
 
   fun network(hosts: String) = Tr("external.network", "hosts" to hosts)
 
-  fun collections(n: Int) =
-    Tr("external.collections.3", "p0" to I18n.plural("external.collections", n), "p1" to I18n.plural("external.collections.2", n))
+  fun collections(n: Int) = Tr(
+    "external.collections.3",
+    "p0" to I18n.plural("external.collections", n),
+    "p1" to I18n.plural("external.collections.2", n),
+  )
 
   fun pages(n: Int) = Tr("external.pages", "n" to n)
 
   val badPackage = Tr("external.badPackage")
 
-  fun installed(name: String) =
-    Tr("external.installed", "name" to name)
+  fun installed(name: String) = Tr("external.installed", "name" to name)
 
   val restartNeeded = Tr("external.restartNeeded")
 

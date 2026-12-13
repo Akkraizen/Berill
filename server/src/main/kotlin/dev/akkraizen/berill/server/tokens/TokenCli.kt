@@ -32,7 +32,7 @@ fun runTokenCli(args: List<String>): Int {
         |In the app: Settings → Sync → `Access token`.
         |Revoke: token revoke ${info.id}
         """
-          .trimMargin()
+          .trimMargin(),
       )
       0
     }
@@ -51,8 +51,8 @@ fun runTokenCli(args: List<String>): Int {
               t.name,
               date(t.createdAt),
               t.lastUsedAt?.let(::date) ?: "—",
-              if (t.revokedAt != null) "revoked ${date(t.revokedAt)}" else "active"
-            )
+              if (t.revokedAt != null) "revoked ${date(t.revokedAt)}" else "active",
+            ),
           )
         }
       }
@@ -109,6 +109,6 @@ private fun printUsage() {
         |  token list [<user>]                    list tokens
         |  token revoke <id>                      revoke a token
         """
-      .trimMargin()
+      .trimMargin(),
   )
 }

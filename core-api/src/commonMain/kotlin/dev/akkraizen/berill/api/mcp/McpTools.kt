@@ -1,8 +1,9 @@
-@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package dev.akkraizen.berill.api.mcp
 
 import dev.akkraizen.berill.api.*
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.json.*
@@ -21,7 +22,8 @@ fun mcpRecord(
   put("id", id)
   put("fields", fields)
   put("etag", mcpEtag(expected))
-  if (full) put("expected", expected)
+  if (full)
+    put("expected", expected)
 }
 
 /**
@@ -216,18 +218,21 @@ class TypedMcpCollection<T>(
 }
 
 private fun validateKeys(value: JsonElement, descriptor: SerialDescriptor) {
-  if (value is JsonNull) return
+  if (value is JsonNull)
+    return
   when (descriptor.kind) {
     StructureKind.CLASS,
     StructureKind.OBJECT ->
-      if (value is JsonObject)
+      if (value is JsonObject) {
         value.forEach { (key, item) ->
           val index = descriptor.getElementIndex(key)
           require(index != CompositeDecoderUnknown) { "Unknown field: $key" }
           validateKeys(item, descriptor.getElementDescriptor(index))
         }
+      }
     StructureKind.LIST ->
-      if (value is JsonArray) value.forEach { validateKeys(it, descriptor.getElementDescriptor(0)) }
+      if (value is JsonArray)
+        value.forEach { validateKeys(it, descriptor.getElementDescriptor(0)) }
     else -> Unit
   }
 }

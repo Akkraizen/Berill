@@ -41,19 +41,19 @@ internal fun MosaicLogo(size: Dp) {
     colors.secondaryContainer,
     colors.primaryContainer,
     colors.secondary,
-    colors.tertiary
+    colors.tertiary,
   )
   val breathing = rememberInfiniteTransition(label = "mosaic")
   val wave by
-  breathing.animateFloat(
-    initialValue = 0f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(
-      tween(2600, easing = FastOutSlowInEasing),
-      RepeatMode.Reverse
-    ),
-    label = "mosaic-wave"
-  )
+    breathing.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(
+        tween(2600, easing = FastOutSlowInEasing),
+        RepeatMode.Reverse,
+      ),
+      label = "mosaic-wave",
+    )
   val gap = size / 18
   val tile = (size - gap * 2) / 3
   Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -78,7 +78,7 @@ internal fun MosaicLogo(size: Dp) {
                 translationY = (wave - 0.5f) * 6.dp.toPx() * direction
               }
               .clip(if (i == 4) CircleShape else RoundedCornerShape(tile / 4))
-              .background(palette[i])
+              .background(palette[i]),
           )
         }
       }

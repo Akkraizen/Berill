@@ -7,31 +7,39 @@ import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
-import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.Capability
+import dev.akkraizen.berill.api.CollectionDaySource
+import dev.akkraizen.berill.api.DailyReminderSource
 import dev.akkraizen.berill.api.HomeCard
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPage
 import dev.akkraizen.berill.api.PluginPermissions
 import dev.akkraizen.berill.api.QuickAction
+import dev.akkraizen.berill.api.label
+import dev.akkraizen.berill.api.ui.formatMinutes
 import dev.akkraizen.berill.api.ui.today
+import dev.akkraizen.berill.plugins.nutrition.data.NutritionHealth
 import dev.akkraizen.berill.plugins.nutrition.data.mealByHour
+import dev.akkraizen.berill.plugins.nutrition.data.nutritionPrefs
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
+import dev.akkraizen.berill.plugins.nutrition.mcp.NutritionMcp
 import dev.akkraizen.berill.plugins.nutrition.ui.BarChart
 import dev.akkraizen.berill.plugins.nutrition.ui.DiaryPage
 import dev.akkraizen.berill.plugins.nutrition.ui.NormContent
 import dev.akkraizen.berill.plugins.nutrition.ui.NormPage
 import dev.akkraizen.berill.plugins.nutrition.ui.NutritionHomeCard
+import dev.akkraizen.berill.plugins.nutrition.ui.QuickFoodDialog
 import dev.akkraizen.berill.plugins.nutrition.ui.StatsPage
 import dev.akkraizen.berill.plugins.nutrition.ui.WeightPage
 import dev.akkraizen.berill.plugins.nutrition.ui.openAdd
 import dev.akkraizen.berill.plugins.nutrition.widgets.nutritionWidgets
-import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 object NutritionPlugin : BerillPlugin {
-  override fun provides(ctx: dev.akkraizen.berill.api.PluginContext): List<dev.akkraizen.berill.api.Capability> = baseProvides(ctx) + dev.akkraizen.berill.plugins.nutrition.mcp.NutritionMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + NutritionMcp(ctx)
 
   const val HEALTH = "health_days"
   const val FOODS = "food_entries"
@@ -61,8 +69,8 @@ object NutritionPlugin : BerillPlugin {
     network = listOf(
       "world.openfoodfacts.org",
       "images.openfoodfacts.org",
-      "static.openfoodfacts.org"
-    )
+      "static.openfoodfacts.org",
+    ),
   )
   override val hasSettings = true
 
@@ -81,21 +89,45 @@ object NutritionPlugin : BerillPlugin {
     },
     PluginPage(PAGE_NORM, NutritionText.pageNorm, Icons.Outlined.Tune) { ctx ->
       NormPage(ctx)
-    }
+    },
   )
 
   override fun homeCards(ctx: PluginContext) =
     listOf(HomeCard("today", NutritionText.homeCard, order = 26) { NutritionHomeCard(ctx) })
 
-  override fun quickActions(ctx: PluginContext) =
-    listOf(
-      QuickAction("food", NutritionText.quickFood, Icons.Outlined.Restaurant) {
-        val hour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
-        openAdd(ctx, today().toString(), mealByHour(hour))
-      }.withPopup { close, error -> dev.akkraizen.berill.plugins.nutrition.ui.QuickFoodDialog(ctx, close, error) }
-    )
+  override fun quickActions(ctx: PluginContext) = listOf(
+    QuickAction("food", NutritionText.quickFood, Icons.Outlined.Restaurant) {
+      val hour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
+      openAdd(ctx, today().toString(), mealByHour(hour))
+    }.withPopup { close, error -> QuickFoodDialog(ctx, close, error) },
+  )
 
-  private fun baseProvides(ctx: PluginContext): List<dev.akkraizen.berill.api.Capability> = listOf(dev.akkraizen.berill.plugins.nutrition.data.NutritionHealth(ctx), dev.akkraizen.berill.api.CollectionDaySource(ctx, HEALTH, { "Health Connect" }, describe = { "${it.fields["steps"] ?: 0} · " + dev.akkraizen.berill.api.ui.formatMinutes(it.fields["sleepMinutes"]?.toString()?.toIntOrNull() ?: 0) }), dev.akkraizen.berill.api.DailyReminderSource(ctx, { title }, listOf(12, 15, 18), { (ctx.data.raw(WATER).get(dev.akkraizen.berill.api.ui.today().toString())?.fields?.get("ml")?.toString()?.toIntOrNull() ?: 0) < dev.akkraizen.berill.plugins.nutrition.data.nutritionPrefs(ctx).norm.waterMl }), dev.akkraizen.berill.api.CollectionDaySource(ctx, WEIGHTS, { title }, describe = { "${it.fields["kg"]} kg" }), dev.akkraizen.berill.api.CollectionDaySource(ctx, FOODS, { title }, describe = { it.label() + " · " + (it.fields["grams"]?.toString() ?: "") + " g" }), dev.akkraizen.berill.api.CollectionDaySource(ctx, WATER, { title }, describe = { "${it.fields["ml"]} ml" }))
+  private fun baseProvides(ctx: PluginContext): List<Capability> = listOf(
+    NutritionHealth(ctx),
+    CollectionDaySource(ctx, HEALTH, {
+      "Health Connect"
+    }, describe = {
+      "${it.fields["steps"] ?: 0} · " +
+        formatMinutes(it.fields["sleepMinutes"]?.toString()?.toIntOrNull() ?: 0)
+    }),
+    DailyReminderSource(ctx, { title }, listOf(12, 15, 18), {
+      (
+        ctx.data.raw(WATER).get(today().toString())?.fields?.get("ml")?.toString()?.toIntOrNull()
+          ?: 0
+        ) <
+        nutritionPrefs(ctx).norm.waterMl
+    }),
+    CollectionDaySource(ctx, WEIGHTS, {
+      title
+    }, describe = { "${it.fields["kg"]} kg" }),
+    CollectionDaySource(ctx, FOODS, { title }, describe = {
+      it.label() +
+        " · " +
+        (it.fields["grams"]?.toString() ?: "") +
+        " g"
+    }),
+    CollectionDaySource(ctx, WATER, { title }, describe = { "${it.fields["ml"]} ml" }),
+  )
 
   override fun widgets(ctx: PluginContext) = nutritionWidgets(ctx)
 }

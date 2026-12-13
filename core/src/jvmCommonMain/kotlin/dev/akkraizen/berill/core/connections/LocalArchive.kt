@@ -1,12 +1,13 @@
 package dev.akkraizen.berill.core.connections
 
+import dev.akkraizen.berill.core.attachments.attachmentHash
 import dev.akkraizen.berill.protocol.SyncRecord
+import kotlinx.serialization.json.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlinx.serialization.json.*
 
 private const val LIMIT = 256 * 1024 * 1024
 
@@ -18,15 +19,19 @@ actual fun encodeLocalArchive(records: List<SyncRecord>, attachments: Map<String
       val bytes = content.encodeToByteArray()
       expandedSize += bytes.size
       require(expandedSize <= LIMIT) { "Archive too large" }
-      zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+      zip.putNextEntry(ZipEntry(name))
+      zip.write(bytes)
+      zip.closeEntry()
     }
     entry("manifest.json", "{\"format\":\"berill-local\",\"version\":1}")
     entry("records.json", Json.encodeToString(records))
     attachments.forEach { (hash, bytes) ->
-      require(dev.akkraizen.berill.core.attachments.attachmentHash(bytes) == hash)
+      require(attachmentHash(bytes) == hash)
       expandedSize += bytes.size
       require(expandedSize <= LIMIT) { "Archive too large" }
-      zip.putNextEntry(ZipEntry("attachments/$hash")); zip.write(bytes); zip.closeEntry()
+      zip.putNextEntry(ZipEntry("attachments/$hash"))
+      zip.write(bytes)
+      zip.closeEntry()
     }
     records.filter { it.collection == "notes" && !it.deleted }.forEach { note ->
       val safe = note.id.encodeToByteArray().joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -48,16 +53,24 @@ actual fun decodeLocalArchive(bytes: ByteArray): List<SyncRecord> {
     while (true) {
       val entry = zip.nextEntry ?: break
       require(names.add(entry.name) && names.size <= 100000) { "Duplicate entry or too many files" }
-      require(!entry.name.startsWith('/') && !entry.name.contains('\\') && entry.name.split('/').none { it == ".." }) { "Invalid archive path" }
+      require(
+        !entry.name.startsWith('/') && !entry.name.contains('\\') && entry.name.split('/').none {
+          it == ".."
+        },
+      ) { "Invalid archive path" }
       val out = ByteArrayOutputStream()
       val buffer = ByteArray(8192)
       while (true) {
-        val n = zip.read(buffer); if (n < 0) break
+        val n = zip.read(buffer)
+        if (n < 0)
+          break
         total += n
         require(total <= LIMIT) { "Archive too large" }
-        if (entry.name == "records.json" || entry.name == "manifest.json") out.write(buffer, 0, n)
+        if (entry.name == "records.json" || entry.name == "manifest.json")
+          out.write(buffer, 0, n)
       }
-      if (entry.name == "records.json") records = out.toString("UTF-8")
+      if (entry.name == "records.json")
+        records = out.toString("UTF-8")
       if (entry.name == "manifest.json") {
         val manifest = Json.parseToJsonElement(out.toString("UTF-8")).jsonObject
         require(manifest["format"]?.jsonPrimitive?.content == "berill-local")
@@ -77,11 +90,12 @@ actual fun decodeArchiveAttachments(bytes: ByteArray): Map<String, ByteArray> {
   ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
     while (true) {
       val entry = zip.nextEntry ?: break
-      if (!entry.name.startsWith("attachments/")) continue
+      if (!entry.name.startsWith("attachments/"))
+        continue
       val hash = entry.name.removePrefix("attachments/")
       require(hash.matches(Regex("[0-9a-f]{64}")))
       val data = zip.readBytes()
-      require(dev.akkraizen.berill.core.attachments.attachmentHash(data) == hash)
+      require(attachmentHash(data) == hash)
       blobs[hash] = data
     }
   }

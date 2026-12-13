@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,11 +41,11 @@ import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dialogs.DeleteButton
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
-import dev.akkraizen.berill.api.ui.fields.BodyEditor
 import dev.akkraizen.berill.api.ui.fields.CommitTextField
 import dev.akkraizen.berill.api.ui.fields.IntField
 import dev.akkraizen.berill.api.ui.fields.SearchField
 import dev.akkraizen.berill.api.ui.fields.normalizeCommaList
+import dev.akkraizen.berill.api.ui.fields.rememberCommitState
 import dev.akkraizen.berill.api.ui.formatMinutes
 import dev.akkraizen.berill.api.ui.interaction.BerillChip
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
@@ -52,15 +53,16 @@ import dev.akkraizen.berill.api.ui.interaction.DialogKeys
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.CardGrid
 import dev.akkraizen.berill.api.ui.layout.DetailHeader
+import dev.akkraizen.berill.api.ui.layout.FieldWithActions
 import dev.akkraizen.berill.api.ui.layout.ListLayout
 import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
 import dev.akkraizen.berill.api.ui.layout.ListLayoutSetting
 import dev.akkraizen.berill.api.ui.layout.ListLayoutSwitcher
-import dev.akkraizen.berill.api.ui.layout.RowList
-import dev.akkraizen.berill.api.ui.layout.rememberListLayout
-import dev.akkraizen.berill.api.ui.layout.FieldWithActions
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.RowList
 import dev.akkraizen.berill.api.ui.layout.TwoPane
+import dev.akkraizen.berill.api.ui.layout.rememberListLayout
+import dev.akkraizen.berill.api.ui.markdown.MarkdownEditor
 import dev.akkraizen.berill.api.ui.media.Cover
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
 import dev.akkraizen.berill.api.ui.selection.DropdownField
@@ -102,7 +104,7 @@ internal fun RecipesGallery(ctx: PluginContext) {
     .filter { category == ALL || it.value.category == category }
     .sortedWith(
       compareByDescending<Item<Recipe>> { it.value.favorite }
-        .thenBy { it.value.title.lowercase() }
+        .thenBy { it.value.title.lowercase() },
     )
 
   PluginList {
@@ -118,7 +120,7 @@ internal fun RecipesGallery(ctx: PluginContext) {
             label = { Text(RecipesText.favorites(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = {
               Ic(if (favoritesOnly) BerillIcons.Star else BerillIcons.StarOutline, size = 18.dp)
-            }
+            },
           )
           FilledTonalButton(onClick = { adding = true }) {
             Ic(BerillIcons.Add, size = 18.dp)
@@ -126,7 +128,7 @@ internal fun RecipesGallery(ctx: PluginContext) {
             Text(RecipesText.recipe())
           }
           ListLayoutSwitcher(ctx, RECIPES_LAYOUT)
-        }
+        },
       )
     }
     item {
@@ -135,31 +137,36 @@ internal fun RecipesGallery(ctx: PluginContext) {
         category,
         { if (it == ALL) RecipesText.all() else RecipesText.categoryLabel(it) },
         { category = it },
-        icon = { if (it == ALL) Icons.Outlined.Restaurant else categoryIcon(it) }
+        icon = { if (it == ALL) Icons.Outlined.Restaurant else categoryIcon(it) },
       )
     }
-    if (shown.isEmpty()) item { EmptyHint(RecipesText.nothingFound()) }
-    val toggleFavorite: (String) -> Unit = { id -> collection.get(id)?.let { collection.save(id, it.copy(favorite = !it.favorite)) } }
-    if (shown.isNotEmpty()) item {
-      if (layout == ListLayout.ROWS)
-        RowList(shown) { item ->
-          RecipeRow(
-            item.value,
-            photo = images[item.id]?.firstOrNull()?.value?.data,
-            onOpen = { ctx.nav.open(RecipesPlugin.RECIPE_ROUTE + item.id) },
-            onFavorite = { toggleFavorite(item.id) }
-          )
-        }
-      else
-        CardGrid(shown, minCardWidth = 200.dp) { item, modifier ->
-          RecipeCard(
-            item.value,
-            photo = images[item.id]?.firstOrNull()?.value?.data,
-            onOpen = { ctx.nav.open(RecipesPlugin.RECIPE_ROUTE + item.id) },
-            onFavorite = { toggleFavorite(item.id) },
-            modifier = modifier
-          )
-        }
+    if (shown.isEmpty())
+      item { EmptyHint(RecipesText.nothingFound()) }
+    val toggleFavorite: (
+      String,
+    ) -> Unit = { id -> collection.get(id)?.let { collection.save(id, it.copy(favorite = !it.favorite)) } }
+    if (shown.isNotEmpty()) {
+      item {
+        if (layout == ListLayout.ROWS)
+          RowList(shown) { item ->
+            RecipeRow(
+              item.value,
+              photo = images[item.id]?.firstOrNull()?.value?.data,
+              onOpen = { ctx.nav.open(RecipesPlugin.RECIPE_ROUTE + item.id) },
+              onFavorite = { toggleFavorite(item.id) },
+            )
+          }
+        else
+          CardGrid(shown, minCardWidth = 200.dp) { item, modifier ->
+            RecipeCard(
+              item.value,
+              photo = images[item.id]?.firstOrNull()?.value?.data,
+              onOpen = { ctx.nav.open(RecipesPlugin.RECIPE_ROUTE + item.id) },
+              onFavorite = { toggleFavorite(item.id) },
+              modifier = modifier,
+            )
+          }
+      }
     }
   }
 
@@ -171,7 +178,7 @@ internal fun RecipesGallery(ctx: PluginContext) {
         collection.save(id, recipe)
         adding = false
         ctx.nav.open(RecipesPlugin.RECIPE_ROUTE + id)
-      }
+      },
     )
 }
 
@@ -180,7 +187,12 @@ private fun RecipeMeta(r: Recipe) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Ic(categoryIcon(r.category), size = 14.dp, tint = muted)
-    Text(r.category?.let(RecipesText::categoryLabel) ?: RecipesText.noCategory(), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
+    Text(
+      r.category?.let(RecipesText::categoryLabel) ?: RecipesText.noCategory(),
+      style = MaterialTheme.typography.bodySmall,
+      color = muted,
+      maxLines = 1,
+    )
     r.time?.let {
       Spacer(Modifier.width(6.dp))
       Ic(Icons.Outlined.Timer, size = 14.dp, tint = muted)
@@ -192,31 +204,35 @@ private fun RecipeMeta(r: Recipe) {
 @Composable
 private fun RecipeRow(r: Recipe, photo: String?, onOpen: () -> Unit, onFavorite: () -> Unit) {
   val photoBytes = rememberImageBytes(photo)
-  Row(Modifier.fillMaxWidth().interactive(onClick = onOpen), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+  Row(
+    Modifier.fillMaxWidth().interactive(onClick = onOpen),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
     Cover(r.cover, categoryIcon(r.category), Modifier.size(56.dp), MaterialTheme.shapes.medium, bytes = photoBytes)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       RecipeMeta(r)
       if (r.tags.isNotEmpty())
-        Text(r.tags.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+          r.tags.joinToString(" · "),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
     }
     FavoriteButton(r.favorite, onFavorite, Modifier)
   }
 }
 
 @Composable
-private fun RecipeCard(
-  r: Recipe,
-  photo: String?,
-  onOpen: () -> Unit,
-  onFavorite: () -> Unit,
-  modifier: Modifier
-) {
+private fun RecipeCard(r: Recipe, photo: String?, onOpen: () -> Unit, onFavorite: () -> Unit, modifier: Modifier) {
   val photoBytes = rememberImageBytes(photo)
   Surface(
     shape = MaterialTheme.shapes.extraLarge,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = modifier.interactive(MaterialTheme.shapes.extraLarge, onClick = onOpen)
+    modifier = modifier.interactive(MaterialTheme.shapes.extraLarge, onClick = onOpen),
   ) {
     Column {
       Box {
@@ -225,7 +241,7 @@ private fun RecipeCard(
           categoryIcon(r.category),
           Modifier.fillMaxWidth().aspectRatio(4f / 3f),
           MaterialTheme.shapes.extraLarge,
-          bytes = photoBytes
+          bytes = photoBytes,
         )
         FavoriteButton(r.favorite, onFavorite, Modifier.align(Alignment.TopEnd))
       }
@@ -238,7 +254,7 @@ private fun RecipeCard(
             r.category?.let(RecipesText::categoryLabel) ?: RecipesText.noCategory(),
             style = MaterialTheme.typography.bodySmall,
             color = muted,
-            maxLines = 1
+            maxLines = 1,
           )
           r.time?.let {
             Spacer(Modifier.width(6.dp))
@@ -264,21 +280,23 @@ private fun AddRecipeDialog(onDismiss: () -> Unit, onAdd: (Recipe) -> Unit) {
     title = { Text(RecipesText.newRecipe()) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BerillTextField(title, { title = it }, label = { Text(RecipesText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
+        BerillTextField(title, {
+          title = it
+        }, label = { Text(RecipesText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
         DropdownField(
           RecipesText.category(),
           CATEGORY_ICONS.keys.map { it.wire },
           category,
           { RecipesText.categoryLabel(it) },
           { category = it },
-          icon = ::categoryIcon
+          icon = ::categoryIcon,
         )
       }
     },
     confirmButton = {
       TextButton(enabled = title.isNotBlank(), onClick = confirm) { Text(RecipesText.create()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(RecipesText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(RecipesText.cancel()) } },
   )
 }
 
@@ -313,11 +331,7 @@ internal fun RecipeScreen(ctx: PluginContext, id: String) {
       TwoPane(
         left = {
           SectionCard(RecipesText.recipe()) {
-            BodyEditor(
-              r.body ?: "",
-              { v -> update { it.copy(body = v.ifBlank { null }) } },
-              RecipesText.bodyPlaceholder()
-            )
+            RecipeBody(r.body, RecipesText.bodyPlaceholder()) { v -> update { it.copy(body = v.ifBlank { null }) } }
           }
         },
         right = {
@@ -331,7 +345,7 @@ internal fun RecipeScreen(ctx: PluginContext, id: String) {
               { RecipesText.categoryLabel(it) },
               { c -> update { it.copy(category = c) } },
               Modifier.fillMaxWidth(),
-              icon = ::categoryIcon
+              icon = ::categoryIcon,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               IntField(r.time, { v -> update { it.copy(time = v) } }, RecipesText.timeMin(), Modifier.weight(1f))
@@ -339,7 +353,7 @@ internal fun RecipeScreen(ctx: PluginContext, id: String) {
                 r.servings ?: "",
                 { v -> update { it.copy(servings = v.trim().ifEmpty { null }) } },
                 RecipesText.servings(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
             }
             CommitTextField(
@@ -350,19 +364,31 @@ internal fun RecipeScreen(ctx: PluginContext, id: String) {
                 }
               },
               RecipesText.tagsCommaSeparated(),
-              normalize = ::normalizeCommaList
+              normalize = ::normalizeCommaList,
             )
             CommitTextField(
               r.cover ?: "",
               { v -> update { it.copy(cover = v.trim().ifEmpty { null }) } },
-              RecipesText.photoLink()
+              RecipesText.photoLink(),
             )
           }
-        }
+        },
       )
     }
     item { Box(Modifier.size(1.dp)) }
   }
+}
+
+/** The recipe text as live-preview Markdown, saved after a pause in typing. */
+@Composable
+private fun RecipeBody(body: String?, placeholder: String, onCommit: (String) -> Unit) {
+  val state = rememberCommitState(body.orEmpty(), normalize = { if (it.isBlank()) "" else it }, onCommit = onCommit)
+  MarkdownEditor(
+    state.text,
+    { state.text = it },
+    Modifier.fillMaxWidth().heightIn(min = 160.dp),
+    placeholder = placeholder,
+  )
 }
 
 @Composable
@@ -371,7 +397,7 @@ private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit, modifier: Mod
     Icon(
       if (favorite) BerillIcons.Star else BerillIcons.StarOutline,
       contentDescription = if (favorite) RecipesText.removeFromFavorites() else RecipesText.addToFavorites(),
-      tint = MaterialTheme.colorScheme.tertiary
+      tint = MaterialTheme.colorScheme.tertiary,
     )
   }
 }

@@ -8,11 +8,11 @@ import dev.akkraizen.berill.api.ui.charts.aggregateDateValues
 import dev.akkraizen.berill.api.ui.charts.chartBounds
 import dev.akkraizen.berill.api.ui.charts.monthlyActivity
 import dev.akkraizen.berill.api.ui.charts.recentDates
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class ChartDataTest {
   @Test
@@ -23,7 +23,7 @@ class ChartDataTest {
           "charts.days",
           language.code,
           arguments = mapOf("count" to count),
-          count = count
+          count = count,
         )
         assertTrue(label.contains(count.toString()))
       }
@@ -64,7 +64,7 @@ class ChartDataTest {
   fun dateRangeIncludesLeapDayAndHasNoOffByOne() {
     assertEquals(
       listOf(LocalDate(2024, 2, 28), LocalDate(2024, 2, 29), LocalDate(2024, 3, 1)),
-      recentDates(3, LocalDate(2024, 3, 1))
+      recentDates(3, LocalDate(2024, 3, 1)),
     )
     assertFailsWith<IllegalArgumentException> { recentDates(0) }
     assertFailsWith<IllegalArgumentException> { monthlyActivity(emptyList(), count = 0) }

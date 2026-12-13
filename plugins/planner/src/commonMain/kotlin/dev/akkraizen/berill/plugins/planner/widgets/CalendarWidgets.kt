@@ -34,29 +34,26 @@ import dev.akkraizen.berill.plugins.planner.ui.DAY_ROUTE
 import dev.akkraizen.berill.plugins.planner.ui.NEW_ROUTE
 import kotlinx.datetime.LocalDate
 
-internal fun eventTimeLabel(event: CalendarEvent): String =
-  when {
-    event.isBirthday -> CalendarText.birthday()
-    event.allDay -> CalendarText.allDay()
-    else -> listOfNotNull(parseTime(event.start)?.hhmm(), parseTime(event.end)?.hhmm()).joinToString("–")
-  }
+internal fun eventTimeLabel(event: CalendarEvent): String = when {
+  event.isBirthday -> CalendarText.birthday()
+  event.allDay -> CalendarText.allDay()
+  else -> listOfNotNull(parseTime(event.start)?.hhmm(), parseTime(event.end)?.hhmm()).joinToString("–")
+}
 
-internal fun eventRow(item: Item<CalendarEvent>, day: LocalDate): WidgetRow =
-  WidgetRow(
-    title = item.value.title.ifBlank { CalendarText.pageCalendar() },
-    subtitle = item.value.location.ifBlank { null },
-    trailing = eventTimeLabel(item.value),
-    action = WidgetAction.Open(route = DAY_ROUTE + day, page = PlannerPlugin.PAGE_CALENDAR),
-    tone = if (item.value.isBirthday) WidgetTone.Accent else WidgetTone.Normal,
-    icon = WidgetIcon.Calendar
-  )
+internal fun eventRow(item: Item<CalendarEvent>, day: LocalDate): WidgetRow = WidgetRow(
+  title = item.value.title.ifBlank { CalendarText.pageCalendar() },
+  subtitle = item.value.location.ifBlank { null },
+  trailing = eventTimeLabel(item.value),
+  action = WidgetAction.Open(route = DAY_ROUTE + day, page = PlannerPlugin.PAGE_CALENDAR),
+  tone = if (item.value.isBirthday) WidgetTone.Accent else WidgetTone.Normal,
+  icon = WidgetIcon.Calendar,
+)
 
-internal fun dayTitle(day: LocalDate, now: LocalDate): String =
-  when (day) {
-    now -> PlannerText.today()
-    now.plusDays(1) -> PlannerText.widgetTomorrow()
-    else -> "${DAYS_SHORT[day.weekdayIndex]}, ${day.dayMonth()}"
-  }
+internal fun dayTitle(day: LocalDate, now: LocalDate): String = when (day) {
+  now -> PlannerText.today()
+  now.plusDays(1) -> PlannerText.widgetTomorrow()
+  else -> "${DAYS_SHORT[day.weekdayIndex]}, ${day.dayMonth()}"
+}
 
 private fun addAction(day: LocalDate) = WidgetAction.Open(route = NEW_ROUTE + day, page = PlannerPlugin.PAGE_CALENDAR)
 
@@ -68,7 +65,9 @@ internal class MonthCalendarWidget(private val calendar: CalendarData) : WidgetP
 
   private fun month(request: WidgetRequest, now: LocalDate): YearMonth {
     val stored = request.state[MONTH]?.split('-')?.mapNotNull { it.toIntOrNull() }
-    return if (stored != null && stored.size == 2 && stored[1] in 1..12) YearMonth(stored[0], stored[1]) else YearMonth.of(now)
+    return if (stored != null && stored.size == 2 &&
+      stored[1] in 1..12
+    ) YearMonth(stored[0], stored[1]) else YearMonth.of(now)
   }
 
   private fun selected(request: WidgetRequest, month: YearMonth, now: LocalDate): LocalDate =
@@ -88,7 +87,7 @@ internal class MonthCalendarWidget(private val calendar: CalendarData) : WidgetP
       open = WidgetAction.Open(page = PlannerPlugin.PAGE_CALENDAR),
       buttons = listOf(
         WidgetButton(PlannerText.widgetPrevious(), WidgetAction.Run(SHIFT, mapOf(BY to "-1")), WidgetIcon.Previous),
-        WidgetButton(PlannerText.widgetNext(), WidgetAction.Run(SHIFT, mapOf(BY to "1")), WidgetIcon.Next)
+        WidgetButton(PlannerText.widgetNext(), WidgetAction.Run(SHIFT, mapOf(BY to "1")), WidgetIcon.Next),
       ),
       blocks = listOfNotNull(
         WidgetBlock.Month(
@@ -100,19 +99,29 @@ internal class MonthCalendarWidget(private val calendar: CalendarData) : WidgetP
               today = day == now,
               selected = day == selected,
               events = eventsOn(events, day).size,
-              action = WidgetAction.Run(SELECT, mapOf(DAY to day.toString()))
+              action = WidgetAction.Run(SELECT, mapOf(DAY to day.toString())),
             )
-          }
+          },
         ),
-        if (dayEvents.isEmpty()) WidgetBlock.Text(PlannerText.widgetNoEvents(), WidgetTone.Muted) else WidgetBlock.Rows(dayEvents.map { eventRow(it, selected) }),
+        if (dayEvents.isEmpty()) WidgetBlock.Text(PlannerText.widgetNoEvents(), WidgetTone.Muted) else WidgetBlock.Rows(
+          dayEvents.map {
+            eventRow(it, selected)
+          },
+        ),
         WidgetBlock.Buttons(
           listOfNotNull(
-            if (month != YearMonth.of(now) || selected != now) WidgetButton(PlannerText.today(), WidgetAction.Run(TODAY), WidgetIcon.Calendar) else null,
-            WidgetButton(PlannerText.widgetOpenDay(), WidgetAction.Open(route = DAY_ROUTE + selected, page = PlannerPlugin.PAGE_CALENDAR), WidgetIcon.Open),
-            WidgetButton(PlannerText.widgetNewEvent(), addAction(selected), WidgetIcon.Add, primary = true)
-          )
-        )
-      )
+            if (month != YearMonth.of(now) ||
+              selected != now
+            ) WidgetButton(PlannerText.today(), WidgetAction.Run(TODAY), WidgetIcon.Calendar) else null,
+            WidgetButton(
+              PlannerText.widgetOpenDay(),
+              WidgetAction.Open(route = DAY_ROUTE + selected, page = PlannerPlugin.PAGE_CALENDAR),
+              WidgetIcon.Open,
+            ),
+            WidgetButton(PlannerText.widgetNewEvent(), addAction(selected), WidgetIcon.Add, primary = true),
+          ),
+        ),
+      ),
     )
   }
 
@@ -124,12 +133,15 @@ internal class MonthCalendarWidget(private val calendar: CalendarData) : WidgetP
         val day = if (now in next) now else next.first
         WidgetEffect.Refresh(state = mapOf(MONTH to "${next.year}-${next.month}", DAY to day.toString()))
       }
+
       SELECT -> {
         val day = action.args[DAY].toDateOrNull() ?: return WidgetEffect.Refresh()
         val month = YearMonth.of(day)
         WidgetEffect.Refresh(state = mapOf(MONTH to "${month.year}-${month.month}", DAY to day.toString()))
       }
+
       TODAY -> WidgetEffect.Refresh(state = emptyMap())
+
       else -> WidgetEffect.Refresh()
     }
   }
@@ -155,8 +167,17 @@ internal class AgendaWidget(private val calendar: CalendarData) : WidgetProvider
     val events = calendar.events.all().filter { !it.value.deleted }
     val blocks = (0 until DAYS).map { now.plusDays(it) }.flatMap { day ->
       val list = eventsOn(events, day)
-      if (list.isEmpty()) emptyList()
-      else listOf(WidgetBlock.Text(dayTitle(day, now), WidgetTone.Accent), WidgetBlock.Rows(list.map { eventRow(it, day) }))
+      if (list.isEmpty())
+        emptyList()
+      else
+        listOf(
+          WidgetBlock.Text(dayTitle(day, now), WidgetTone.Accent),
+          WidgetBlock.Rows(
+            list.map {
+              eventRow(it, day)
+            },
+          ),
+        )
     }
     return WidgetContent(
       title = title(),
@@ -165,7 +186,7 @@ internal class AgendaWidget(private val calendar: CalendarData) : WidgetProvider
       open = WidgetAction.Open(page = PlannerPlugin.PAGE_CALENDAR),
       buttons = listOf(WidgetButton(PlannerText.widgetNewEvent(), addAction(now), WidgetIcon.Add)),
       blocks = blocks,
-      empty = PlannerText.widgetNoUpcoming()
+      empty = PlannerText.widgetNoUpcoming(),
     )
   }
 

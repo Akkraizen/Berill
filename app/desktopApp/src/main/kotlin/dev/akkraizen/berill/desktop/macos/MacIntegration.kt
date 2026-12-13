@@ -12,13 +12,14 @@ internal class MacIntegration(dir: File, onHotkey: () -> Unit) : DesktopIntegrat
   }
   private val autostart = MacAutostart(
     File(System.getProperty("user.home")),
-    System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile }
+    System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile },
   )
   private val hotkeys = MacHotkey(onHotkey)
 
   override fun start() {
     runCatching { autostart.refresh() }
-    if (isHotkeyEnabled()) hotkeys.start(MacHotkeyCombo.byLabel(hotkey()))
+    if (isHotkeyEnabled())
+      hotkeys.start(MacHotkeyCombo.byLabel(hotkey()))
   }
 
   override val autostartAvailable: Boolean = autostart.available
@@ -26,7 +27,8 @@ internal class MacIntegration(dir: File, onHotkey: () -> Unit) : DesktopIntegrat
   override fun isAutostartEnabled(): Boolean = autostart.isEnabled()
 
   override fun setAutostart(enabled: Boolean): Boolean {
-    if (!autostartAvailable) return false
+    if (!autostartAvailable)
+      return false
     return autostart.set(enabled).also { AppLog.info(TAG, "autostart ${if (enabled) "on" else "off"}: $it") }
   }
 

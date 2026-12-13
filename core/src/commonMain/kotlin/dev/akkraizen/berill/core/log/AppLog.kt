@@ -1,9 +1,9 @@
 package dev.akkraizen.berill.core.log
 
-import kotlin.concurrent.Volatile
-import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 interface LogSink {
   fun write(line: String)
@@ -46,7 +46,8 @@ object AppLog {
     val time = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).toString().take(23).padEnd(23)
     val text = buildString {
       append(time).append(' ').append(level).append(' ').append(tag).append(": ").append(message)
-      if (error != null) append('\n').append(error.stackTraceToString().lines().take(40).joinToString("\n") { "    $it" })
+      if (error != null)
+        append('\n').append(error.stackTraceToString().lines().take(40).joinToString("\n") { "    $it" })
     }
     runCatching { sink.write(text) }
   }

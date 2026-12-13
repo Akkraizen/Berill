@@ -10,8 +10,10 @@ import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-val BOARD_LAYOUT = ListLayoutKey("boardLayout", listOf(ListLayout.BOARD, ListLayout.CARDS, ListLayout.ROWS), ListLayout.BOARD)
-val TASKS_LAYOUT = ListLayoutKey("tasksLayout", listOf(ListLayout.ROWS, ListLayout.CARDS, ListLayout.BOARD), ListLayout.ROWS)
+val BOARD_LAYOUT =
+  ListLayoutKey("boardLayout", listOf(ListLayout.BOARD, ListLayout.CARDS, ListLayout.ROWS), ListLayout.BOARD)
+val TASKS_LAYOUT =
+  ListLayoutKey("tasksLayout", listOf(ListLayout.ROWS, ListLayout.CARDS, ListLayout.BOARD), ListLayout.ROWS)
 
 enum class MilestoneStyle { TIMELINE, ROADMAP, CARDS }
 
@@ -24,4 +26,5 @@ internal fun rememberMilestoneStyle(ctx: PluginContext): MilestoneStyle {
   return MilestoneStyle.entries.firstOrNull { it.name == name } ?: MilestoneStyle.TIMELINE
 }
 
-internal fun setMilestoneStyle(ctx: PluginContext, style: MilestoneStyle) = ctx.settings.set(MILESTONE_STYLE, JsonPrimitive(style.name))
+internal fun setMilestoneStyle(ctx: PluginContext, style: MilestoneStyle) =
+  ctx.settings.set(MILESTONE_STYLE, JsonPrimitive(style.name))

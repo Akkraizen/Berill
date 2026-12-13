@@ -14,7 +14,7 @@ data class Recipe(
   val cover: String? = null,
   val favorite: Boolean = false,
   @Serializable(with = FlexibleStringList::class) val tags: List<String> = emptyList(),
-  val body: String? = null
+  val body: String? = null,
 )
 
 internal fun recipes(ctx: PluginContext) = ctx.data.collection(RecipesPlugin.RECIPES, Recipe.serializer())

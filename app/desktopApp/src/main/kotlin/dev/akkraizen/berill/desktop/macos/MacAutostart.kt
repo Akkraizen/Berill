@@ -26,7 +26,8 @@ internal fun launchAgentPlist(executable: String): String {
     |  <string>Interactive</string>
     |</dict>
     |</plist>
-    |""".trimMargin()
+    |
+  """.trimMargin()
 }
 
 internal class MacAutostart(home: File, private val executable: String?) {
@@ -49,7 +50,8 @@ internal class MacAutostart(home: File, private val executable: String?) {
 
   fun refresh() {
     val target = executable ?: return
-    if (file.isFile && file.readText() != launchAgentPlist(target)) set(true)
+    if (file.isFile && file.readText() != launchAgentPlist(target))
+      set(true)
   }
 
   private companion object {

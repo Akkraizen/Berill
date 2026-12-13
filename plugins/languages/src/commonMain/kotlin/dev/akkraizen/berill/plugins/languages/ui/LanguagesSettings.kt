@@ -1,6 +1,5 @@
 package dev.akkraizen.berill.plugins.languages.ui
 
-import dev.akkraizen.berill.api.ui.layout.ListLayoutSetting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,7 @@ import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
+import dev.akkraizen.berill.api.ui.layout.ListLayoutSetting
 import dev.akkraizen.berill.plugins.languages.data.Language
 import dev.akkraizen.berill.plugins.languages.data.deleteLanguageData
 import dev.akkraizen.berill.plugins.languages.data.lessons
@@ -74,16 +74,17 @@ internal fun LanguagesSettings(ctx: PluginContext) {
         Spacer(Modifier.width(8.dp))
         Text(LanguagesText.language())
       }
-    }
+    },
   ) {
-    if (languages.isEmpty()) EmptyHint(LanguagesText.listEmpty())
+    if (languages.isEmpty())
+      EmptyHint(LanguagesText.listEmpty())
     languages.forEachIndexed { index, l ->
       val wordCount = allWords.count { it.value.language == l.code }
       val lessonCount = allLessons.count { it.value.language == l.code }
       Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         LanguageBadge(l)
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -91,7 +92,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
           Text(
             LanguagesText.languageSummary(l.code, l.lessonWord, wordCount, lessonCount)(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
 
@@ -100,7 +101,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
         }
         IconButton(
           onClick = { saveLanguages(ctx, languages.swap(index, index + 1)) },
-          enabled = index < languages.lastIndex
+          enabled = index < languages.lastIndex,
         ) {
           Ic(Icons.Outlined.KeyboardArrowDown)
         }
@@ -113,7 +114,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
     Text(
       LanguagesText.codeHint(),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
 
@@ -138,7 +139,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
       onSave = {
         saveLanguages(ctx, languages + it)
         adding = false
-      }
+      },
     )
   restoring?.let { code ->
     LanguageDialog(
@@ -149,7 +150,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
       onSave = {
         saveLanguages(ctx, languages + it)
         restoring = null
-      }
+      },
     )
   }
   editing?.let { l ->
@@ -160,7 +161,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
       onSave = { updated ->
         saveLanguages(ctx, languages.map { if (it.code == l.code) updated else it })
         editing = null
-      }
+      },
     )
   }
   removing?.let { l ->
@@ -173,7 +174,7 @@ internal fun LanguagesSettings(ctx: PluginContext) {
         deleteLanguageData(ctx, l.code)
         saveLanguages(ctx, languages.filter { it.code != l.code })
       },
-      onDismiss = { removing = null }
+      onDismiss = { removing = null },
     )
   }
   purging?.let { code ->
@@ -181,19 +182,18 @@ internal fun LanguagesSettings(ctx: PluginContext) {
       title = LanguagesText.purgeTitle(code)(),
       text = LanguagesText.purgeText(),
       onConfirm = { deleteLanguageData(ctx, code) },
-      onDismiss = { purging = null }
+      onDismiss = { purging = null },
     )
   }
 }
 
-private fun <T> List<T>.swap(a: Int, b: Int): List<T> =
-  if (a !in indices || b !in indices)
-    this
-  else
-    toMutableList().also {
-      it[a] = this[b]
-      it[b] = this[a]
-    }
+private fun <T> List<T>.swap(a: Int, b: Int): List<T> = if (a !in indices || b !in indices)
+  this
+else
+  toMutableList().also {
+    it[a] = this[b]
+    it[b] = this[a]
+  }
 
 @Composable
 internal fun RemoveLanguageDialog(
@@ -201,7 +201,7 @@ internal fun RemoveLanguageDialog(
   records: Int,
   onKeepData: () -> Unit,
   onDeleteData: () -> Unit,
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
 ) {
   val confirm: () -> Unit = {
     onKeepData()
@@ -216,7 +216,7 @@ internal fun RemoveLanguageDialog(
         if (records == 0)
           LanguagesText.removeNoRecords()
         else
-          LanguagesText.removeWithRecords(records, language.code)()
+          LanguagesText.removeWithRecords(records, language.code)(),
       )
     },
     confirmButton = {
@@ -226,14 +226,14 @@ internal fun RemoveLanguageDialog(
             onClick = {
               onDeleteData()
               onDismiss()
-            }
+            },
           ) {
             Text(LanguagesText.deleteWithRecords(), color = MaterialTheme.colorScheme.error)
           }
         TextButton(onClick = confirm) { Text(LanguagesText.remove()) }
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } },
   )
 }
 
@@ -243,7 +243,7 @@ internal fun LanguageDialog(
   takenCodes: Set<String>,
   isNew: Boolean = initial == null,
   onDismiss: () -> Unit,
-  onSave: (Language) -> Unit
+  onSave: (Language) -> Unit,
 ) {
   var code by remember { mutableStateOf(initial?.code ?: "") }
   var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -267,8 +267,10 @@ internal fun LanguageDialog(
         flag = flag.trim().ifEmpty { key.uppercase() },
         name = name.trim(),
         nativeName = nativeName.trim().ifEmpty { name.trim() },
-        lessonWord = lessonWord.trim().ifEmpty { dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.defaultLesson")() }
-      )
+        lessonWord = lessonWord.trim().ifEmpty {
+          dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.defaultLesson")()
+        },
+      ),
     )
   }
 
@@ -280,7 +282,7 @@ internal fun LanguageDialog(
         if (isNew)
           LanguagesText.newLanguage()
         else
-          LanguagesText.languageTitle(initial?.nativeName ?: "")()
+          LanguagesText.languageTitle(initial?.nativeName ?: "")(),
       )
     },
     text = {
@@ -295,26 +297,40 @@ internal fun LanguageDialog(
           supportingText = if (code.isNotEmpty() && codeError != null) {
             { Text(codeError) }
           } else
-            null
+            null,
         )
-        BerillTextField(name, { name = it }, label = { Text(LanguagesText.selfNameLabel(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
+        BerillTextField(name, {
+          name = it
+        }, label = {
+          Text(LanguagesText.selfNameLabel(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }, singleLine = true)
         BerillTextField(
           nativeName,
           { nativeName = it },
           label = { Text(LanguagesText.nativeNameLabel(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         BerillTextField(
           flag,
           { flag = it.take(4) },
-          label = { Text(LanguagesText.flagLabel(normalized.uppercase().ifEmpty { "FR" })(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          label = {
+            Text(
+              LanguagesText.flagLabel(
+                normalized.uppercase().ifEmpty {
+                  "FR"
+                },
+              )(),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
+          singleLine = true,
         )
         BerillTextField(
           lessonWord,
           { lessonWord = it },
           label = { Text(LanguagesText.lessonWordLabel(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
       }
     },
@@ -323,6 +339,6 @@ internal fun LanguageDialog(
         Text(if (isNew) LanguagesText.add() else LanguagesText.save())
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(LanguagesText.cancel()) } },
   )
 }

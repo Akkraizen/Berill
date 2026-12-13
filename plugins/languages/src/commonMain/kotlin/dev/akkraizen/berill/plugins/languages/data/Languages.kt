@@ -16,11 +16,17 @@ data class Language(
   val flag: String = code.uppercase(),
   val name: String = code,
   val nativeName: String = name,
-  val lessonWord: String = dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.defaultLesson")()
+  val lessonWord: String = dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.defaultLesson")(),
 )
 
 val BUILT_IN_LANGUAGES get() = listOf(
-  Language("en", "EN", "English", dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.englishName")(), "Lesson")
+  Language(
+    "en",
+    "EN",
+    "English",
+    dev.akkraizen.berill.plugins.languages.i18n.pluginI18n.tr("languages.englishName")(),
+    "Lesson",
+  ),
 )
 
 internal const val LANGUAGES_KEY = "languages"
@@ -33,7 +39,8 @@ private val languagesJson = Json {
 private val languagesSerializer = ListSerializer(Language.serializer())
 
 internal fun decodeLanguages(value: JsonElement?): List<Language> {
-  if (value == null) return BUILT_IN_LANGUAGES
+  if (value == null)
+    return BUILT_IN_LANGUAGES
   val list =
     runCatching { languagesJson.decodeFromJsonElement(languagesSerializer, value) }.getOrNull()
       ?: return BUILT_IN_LANGUAGES
@@ -53,13 +60,12 @@ internal fun saveLanguages(ctx: PluginContext, languages: List<Language>) =
 @Composable
 internal fun rememberLanguages(ctx: PluginContext): List<Language> {
   val value by
-  remember(ctx) { ctx.settings.observe(LANGUAGES_KEY) }
-    .collectAsState(ctx.settings.get(LANGUAGES_KEY))
+    remember(ctx) { ctx.settings.observe(LANGUAGES_KEY) }
+      .collectAsState(ctx.settings.get(LANGUAGES_KEY))
   return remember(value) { decodeLanguages(value) }
 }
 
-internal fun List<Language>.byCode(code: String): Language =
-  firstOrNull { it.code == code } ?: Language(code)
+internal fun List<Language>.byCode(code: String): Language = firstOrNull { it.code == code } ?: Language(code)
 
 internal fun normalizeLanguageCode(text: String): String =
   text.trim().lowercase().filter { it in 'a'..'z' || it.isDigit() || it == '-' }.take(12)

@@ -39,10 +39,10 @@ internal class GoogleBooks(private val ctx: PluginContext) {
         title = fullTitle(info) ?: return@mapNotNull null,
         subtitle = info.strings("authors").joinToString(", ").ifEmpty { null },
         meta =
-          listOfNotNull(info.str("publishedDate")?.take(4), info.int("pageCount")?.let { BooksText.pagesShort(it)() })
-            .joinToString(" · ")
-            .ifEmpty { null },
-        cover = cover(info)
+        listOfNotNull(info.str("publishedDate")?.take(4), info.int("pageCount")?.let { BooksText.pagesShort(it)() })
+          .joinToString(" · ")
+          .ifEmpty { null },
+        cover = cover(info),
       )
     }
   }
@@ -58,7 +58,7 @@ internal class GoogleBooks(private val ctx: PluginContext) {
       genre = info.strings("categories").firstOrNull()?.substringBefore(" / ")?.trim(),
       pages = info.int("pageCount")?.takeIf { it > 0 },
       cover = cover(info),
-      body = description?.let { BooksText.bodyTemplate(it) }
+      body = description?.let { BooksText.bodyTemplate(it) },
     )
   }
 
@@ -75,11 +75,10 @@ internal class GoogleBooks(private val ctx: PluginContext) {
   }
 
   companion object {
-    fun errorText(e: Throwable): String =
-      if (e is HttpException && e.status == 429) {
-        BooksText.rateLimited()
-      } else {
-        "Google Books: ${networkErrorText(e)}"
-      }
+    fun errorText(e: Throwable): String = if (e is HttpException && e.status == 429) {
+      BooksText.rateLimited()
+    } else {
+      "Google Books: ${networkErrorText(e)}"
+    }
   }
 }

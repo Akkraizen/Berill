@@ -1,13 +1,13 @@
 package dev.akkraizen.berill.core.secure
 
-import dev.akkraizen.berill.core.log.AppLog
-import dev.akkraizen.berill.core.previousVaultEntropy
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import com.sun.jna.WString
 import com.sun.jna.win32.StdCallLibrary
+import dev.akkraizen.berill.core.log.AppLog
+import dev.akkraizen.berill.core.previousVaultEntropy
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
@@ -38,7 +38,8 @@ class DesktopVault(private val dir: File) : SecretVault {
         .onFailure { AppLog.warn(TAG, "keychain read failed, using the file store", it) }
     }
     val f = file(name)
-    if (!f.isFile) return null
+    if (!f.isFile)
+      return null
     val bytes = runCatching { Base64.getDecoder().decode(f.readText().trim()) }.getOrNull() ?: return null
     val plain = if (windows) Dpapi.unprotect(bytes) else bytes
     return plain?.decodeToString()
@@ -90,7 +91,7 @@ internal object Dpapi {
       reserved: Pointer?,
       prompt: Pointer?,
       flags: Int,
-      dataOut: Blob
+      dataOut: Blob,
     ): Boolean
 
     fun CryptUnprotectData(
@@ -100,7 +101,7 @@ internal object Dpapi {
       reserved: Pointer?,
       prompt: Pointer?,
       flags: Int,
-      dataOut: Blob
+      dataOut: Blob,
     ): Boolean
   }
 
@@ -133,12 +134,11 @@ internal object Dpapi {
         null,
         null,
         CRYPTPROTECT_UI_FORBIDDEN,
-        output
+        output,
       )
     }(data)
 
-  fun unprotect(data: ByteArray): ByteArray? =
-    unprotect(data, entropyBytes) ?: unprotect(data, previousVaultEntropy())
+  fun unprotect(data: ByteArray): ByteArray? = unprotect(data, entropyBytes) ?: unprotect(data, previousVaultEntropy())
 
   private fun unprotect(data: ByteArray, entropyValue: ByteArray): ByteArray? =
     call(entropyValue) { input, entropy, output ->
@@ -149,22 +149,22 @@ internal object Dpapi {
         null,
         null,
         CRYPTPROTECT_UI_FORBIDDEN,
-        output
+        output,
       )
     }(data)
 
-  private fun call(entropyValue: ByteArray, op: (Blob, Blob, Blob) -> Boolean): (ByteArray) -> ByteArray? =
-    { data ->
-      runCatching {
-        val input = blob(data)
-        val entropy = blob(entropyValue)
-        val output = Blob()
-        if (!op(input, entropy, output)) return@runCatching null
-        output.read()
-        val result = output.pbData?.getByteArray(0, output.cbData)
-        kernel32.LocalFree(output.pbData)
-        result
-      }
-        .getOrNull()
+  private fun call(entropyValue: ByteArray, op: (Blob, Blob, Blob) -> Boolean): (ByteArray) -> ByteArray? = { data ->
+    runCatching {
+      val input = blob(data)
+      val entropy = blob(entropyValue)
+      val output = Blob()
+      if (!op(input, entropy, output))
+        return@runCatching null
+      output.read()
+      val result = output.pbData?.getByteArray(0, output.cbData)
+      kernel32.LocalFree(output.pbData)
+      result
     }
+      .getOrNull()
+  }
 }

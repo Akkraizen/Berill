@@ -37,7 +37,8 @@ internal class SingleInstance private constructor(
           socket.use {
             it.soTimeout = 2_000
             val line = it.getInputStream().bufferedReader().readLine()
-            if (line == "$COMMAND_SHOW $secret") _activations.value++
+            if (line == "$COMMAND_SHOW $secret")
+              _activations.value++
           }
         }
       }
@@ -55,7 +56,8 @@ internal class SingleInstance private constructor(
       val lock = runCatching { channel.tryLock() }.getOrNull()
       if (lock == null) {
         channel.close()
-        if (notify) signalRunning(dir)
+        if (notify)
+          signalRunning(dir)
         return null
       }
       return SingleInstance(channel, lock).also { instance ->

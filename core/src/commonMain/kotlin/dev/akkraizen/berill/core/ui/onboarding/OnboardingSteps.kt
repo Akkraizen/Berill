@@ -45,32 +45,32 @@ internal fun WelcomeStep(core: BerillCore) {
   Column(
     Modifier.fillMaxWidth().padding(top = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(20.dp)
+    verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
     MosaicLogo(156.dp)
     AppearAnimated {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
           OnboardingText.welcomeTitle(),
           style = MaterialTheme.typography.headlineMedium,
-          textAlign = TextAlign.Center
+          textAlign = TextAlign.Center,
         )
         Text(
           OnboardingText.welcomeText(),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
-          modifier = Modifier.widthIn(max = 520.dp)
+          modifier = Modifier.widthIn(max = 520.dp),
         )
       }
     }
     Text(
       OnboardingText.language(),
       style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     LanguageChips(core, appearance, OnboardingText.system())
   }
@@ -88,7 +88,7 @@ internal fun ThemeStep(core: BerillCore) {
         accent = accent,
         selected = appearance.mode == mode,
         onClick = { core.appearance.setMode(mode) },
-        modifier = Modifier.weight(1f)
+        modifier = Modifier.weight(1f),
       )
     }
   }
@@ -111,7 +111,7 @@ internal fun AccentStep(core: BerillCore) {
         .fillMaxWidth()
         .aspectRatio(16f / 10f)
         .clip(MaterialTheme.shapes.large)
-        .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.large)
+        .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.large),
     )
   }
   AccentSwatches(appearance.accent, core.appearance::setAccent)
@@ -124,13 +124,13 @@ internal fun SectionsStep(core: BerillCore) {
   StepHeader(OnboardingText.sectionsTitle(), OnboardingText.sectionsText())
   Row(
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp)
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Text(
       OnboardingText.enabledCount(enabled.size),
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.weight(1f)
+      modifier = Modifier.weight(1f),
     )
     TextButton(onClick = { all.forEach { core.plugins.install(it.id) } }) {
       Text(OnboardingText.all())
@@ -139,22 +139,32 @@ internal fun SectionsStep(core: BerillCore) {
       Text(OnboardingText.none())
     }
   }
+  PluginTileGrid(all) { plugin ->
+    val on = enabled.any { it.id == plugin.id }
+    AppearAnimated {
+      PluginTile(plugin, on) {
+        if (on)
+          core.plugins.setEnabled(plugin.id, false)
+        else
+          core.plugins.install(plugin.id)
+      }
+    }
+  }
+}
+
+private val PLUGIN_TILE_MIN_WIDTH = 240.dp
+private const val MAX_PLUGIN_COLUMNS = 3
+
+/** Tiles in as many equal columns as fit; the last row is padded so tiles keep their width. */
+@Composable
+private fun <T> PluginTileGrid(items: List<T>, tile: @Composable (T) -> Unit) {
   BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val cols = (maxWidth / 240.dp).toInt().coerceIn(1, 3)
+    val columns = (maxWidth / PLUGIN_TILE_MIN_WIDTH).toInt().coerceIn(1, MAX_PLUGIN_COLUMNS)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      all.chunked(cols).forEach { row ->
+      items.chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          row.forEach { p ->
-            val on = enabled.any { it.id == p.id }
-            Box(Modifier.weight(1f)) {
-              AppearAnimated {
-                PluginTile(p, on) {
-                  if (on) core.plugins.setEnabled(p.id, false) else core.plugins.install(p.id)
-                }
-              }
-            }
-          }
-          repeat(cols - row.size) { Box(Modifier.weight(1f)) }
+          row.forEach { item -> Box(Modifier.weight(1f)) { tile(item) } }
+          repeat(columns - row.size) { Box(Modifier.weight(1f)) }
         }
       }
     }
@@ -167,31 +177,31 @@ internal fun DoneStep(core: BerillCore) {
   Column(
     Modifier.fillMaxWidth().padding(top = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(20.dp)
+    verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
     MosaicLogo(112.dp)
     AppearAnimated {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
           OnboardingText.doneTitle(),
           style = MaterialTheme.typography.headlineMedium,
-          textAlign = TextAlign.Center
+          textAlign = TextAlign.Center,
         )
         Text(
           OnboardingText.doneText(),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
-          modifier = Modifier.widthIn(max = 520.dp)
+          modifier = Modifier.widthIn(max = 520.dp),
         )
       }
     }
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       enabled.forEachIndexed { i, p ->
         val shown = remember { Animatable(0f) }
@@ -207,18 +217,18 @@ internal fun DoneStep(core: BerillCore) {
             scaleX = v
             scaleY = v
             alpha = v.coerceIn(0f, 1f)
-          }
+          },
         ) {
           Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Ic(p.icon, size = 18.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
               p.title,
               style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSecondaryContainer
+              color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
           }
         }

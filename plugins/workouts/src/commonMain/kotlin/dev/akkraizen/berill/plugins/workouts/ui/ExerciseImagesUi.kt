@@ -43,7 +43,6 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
 import dev.akkraizen.berill.api.ui.interaction.interactive
-import dev.akkraizen.berill.api.ui.layout.AutoScrollLazyColumn as LazyColumn
 import dev.akkraizen.berill.api.ui.media.Cover
 import dev.akkraizen.berill.plugins.workouts.data.CatalogExercise
 import dev.akkraizen.berill.plugins.workouts.data.DbExercise
@@ -56,6 +55,7 @@ import dev.akkraizen.berill.plugins.workouts.data.search
 import dev.akkraizen.berill.plugins.workouts.data.setExerciseImage
 import dev.akkraizen.berill.plugins.workouts.i18n.CatalogText
 import kotlinx.coroutines.delay
+import dev.akkraizen.berill.api.ui.layout.AutoScrollLazyColumn as LazyColumn
 
 internal class ExerciseImages(val state: ExerciseDbState, private val overrides: Map<String, String>) {
   private val cache = HashMap<String, DbExercise?>()
@@ -84,7 +84,7 @@ internal fun ExerciseThumb(image: DbExercise?, size: Dp = 40.dp) {
     image?.urls?.firstOrNull(),
     Icons.Outlined.FitnessCenter,
     Modifier.size(size),
-    shape = MaterialTheme.shapes.small
+    shape = MaterialTheme.shapes.small,
   )
 }
 
@@ -103,7 +103,7 @@ internal fun ExerciseAnimation(image: DbExercise, modifier: Modifier = Modifier,
       urls[i.coerceIn(0, urls.lastIndex)],
       Icons.Outlined.FitnessCenter,
       Modifier.fillMaxWidth().height(240.dp),
-      contentScale = ContentScale.Fit
+      contentScale = ContentScale.Fit,
     )
   }
 }
@@ -122,11 +122,12 @@ internal fun ExerciseImageCard(ctx: PluginContext, ex: CatalogExercise, images: 
         IconButton(onClick = { playing = !playing }) {
           Ic(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow)
         }
-    }
+    },
   ) {
     when (val s = images.state) {
       ExerciseDbState.Idle,
-      ExerciseDbState.Loading ->
+      ExerciseDbState.Loading,
+      ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
           Text(CatalogText.imagesLoading(), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -145,7 +146,7 @@ internal fun ExerciseImageCard(ctx: PluginContext, ex: CatalogExercise, images: 
           Text(
             image.name,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         } else {
           EmptyHint(CatalogText.noImage())
@@ -175,7 +176,7 @@ internal fun ExerciseImageCard(ctx: PluginContext, ex: CatalogExercise, images: 
         Text(
           CatalogText.imagesCredit(),
           style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (picking) {
           ImagePickerDialog(
@@ -185,7 +186,7 @@ internal fun ExerciseImageCard(ctx: PluginContext, ex: CatalogExercise, images: 
             onPick = { picked ->
               setExerciseImage(ctx, ex.id, picked.id)
               picking = false
-            }
+            },
           )
         }
       }
@@ -198,7 +199,7 @@ private fun ImagePickerDialog(
   db: ExerciseDbState.Ready,
   initialQuery: String,
   onDismiss: () -> Unit,
-  onPick: (DbExercise) -> Unit
+  onPick: (DbExercise) -> Unit,
 ) {
   var query by remember { mutableStateOf(initialQuery) }
   val found = remember(query) { db.search(query) }
@@ -215,35 +216,33 @@ private fun ImagePickerDialog(
           leadingIcon = { Ic(Icons.Outlined.Search) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
-          onSubmit = { found.singleOrNull()?.let(onPick) }
+          onSubmit = { found.singleOrNull()?.let(onPick) },
         )
-        if (found.isEmpty()) EmptyHint(CatalogText.nothing())
+        if (found.isEmpty())
+          EmptyHint(CatalogText.nothing())
         LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          items(found, key = { it.id }) { e ->
-            Row(
-              Modifier.fillMaxWidth().interactive(MaterialTheme.shapes.small, bleed = 4.dp) {
-                onPick(e)
-              },
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-              ExerciseThumb(e, 48.dp)
-              Column(Modifier.weight(1f)) {
-                Text(e.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                e.equipment?.let {
-                  Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
-                }
-              }
-            }
-          }
+          items(found, key = { it.id }) { exercise -> ExercisePickRow(exercise) { onPick(exercise) } }
         }
       }
     },
     confirmButton = {},
-    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } },
   )
+}
+
+@Composable
+private fun ExercisePickRow(exercise: DbExercise, onClick: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().interactive(MaterialTheme.shapes.small, bleed = 4.dp, onClick = onClick),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    ExerciseThumb(exercise, 48.dp)
+    Column(Modifier.weight(1f)) {
+      Text(exercise.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      exercise.equipment?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+  }
 }

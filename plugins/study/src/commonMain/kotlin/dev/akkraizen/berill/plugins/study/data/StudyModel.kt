@@ -19,7 +19,10 @@ val DOING = TaskStatus.DOING
 val SUBMITTED = TaskStatus.SUBMITTED
 val TASK_STATUSES = listOf(TODO, DOING, SUBMITTED)
 
-fun nextStatus(status: TaskStatus) = TASK_STATUSES[(TASK_STATUSES.indexOf(status).coerceAtLeast(0) + 1) % TASK_STATUSES.size]
+fun nextStatus(status: TaskStatus) = TASK_STATUSES[
+  (TASK_STATUSES.indexOf(status).coerceAtLeast(0) + 1) %
+    TASK_STATUSES.size,
+]
 
 internal const val TASK_TYPES_KEY = "taskTypes"
 
@@ -48,7 +51,7 @@ data class Subject(
   @SerialName("contact_session") val contactSession: Int? = null,
   @SerialName("hours_total") val hoursTotal: Int? = null,
   val elective: Boolean = false,
-  val body: String? = null
+  val body: String? = null,
 ) {
   val isExam: Boolean
     get() = SubjectControl.EXAM.matches(control)
@@ -66,7 +69,7 @@ data class StudyTask(
   val deadline: String? = null,
   val status: TaskStatus = TODO,
   val grade: String? = null,
-  val body: String? = null
+  val body: String? = null,
 ) {
   val normalizedStatus: TaskStatus
     get() = if (status in TASK_STATUSES) status else TODO
@@ -86,7 +89,6 @@ internal fun subjects(ctx: PluginContext) = ctx.data.collection(StudyPlugin.SUBJ
 
 internal fun tasks(ctx: PluginContext) = ctx.data.collection(StudyPlugin.TASKS, StudyTask.serializer())
 
-fun activeSorted(list: List<Item<StudyTask>>): List<Item<StudyTask>> =
-  list
-    .filter { it.value.normalizedStatus != SUBMITTED }
-    .sortedBy { deadlineInfo(it.value.deadline.toDateOrNull()).days }
+fun activeSorted(list: List<Item<StudyTask>>): List<Item<StudyTask>> = list
+  .filter { it.value.normalizedStatus != SUBMITTED }
+  .sortedBy { deadlineInfo(it.value.deadline.toDateOrNull()).days }

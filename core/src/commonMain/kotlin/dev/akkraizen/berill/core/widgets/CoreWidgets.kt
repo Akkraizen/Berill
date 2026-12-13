@@ -1,8 +1,9 @@
 package dev.akkraizen.berill.core.widgets
 
 import dev.akkraizen.berill.api.i18n.Tr
-import dev.akkraizen.berill.api.ui.ddMMyyyy
 import dev.akkraizen.berill.api.ui.dayMonth
+import dev.akkraizen.berill.api.ui.ddMMyyyy
+import dev.akkraizen.berill.api.ui.markdown.markdownPlainText
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.widgets.WidgetAction
 import dev.akkraizen.berill.api.widgets.WidgetBlock
@@ -18,14 +19,18 @@ import dev.akkraizen.berill.api.widgets.WidgetRequest
 import dev.akkraizen.berill.api.widgets.WidgetRow
 import dev.akkraizen.berill.api.widgets.WidgetSize
 import dev.akkraizen.berill.api.widgets.WidgetTone
-import dev.akkraizen.berill.api.ui.markdown.markdownPlainText
+import dev.akkraizen.berill.core.notes.DailyNotes
 import dev.akkraizen.berill.core.notes.Note
 import dev.akkraizen.berill.core.notes.NotesRepository
 import dev.akkraizen.berill.core.notes.displayTitle
 import dev.akkraizen.berill.core.notes.preview
 import kotlinx.datetime.LocalDate
 
-internal fun coreWidgets(notes: NotesRepository, summaries: suspend (String) -> List<WidgetRow>, daily: dev.akkraizen.berill.core.notes.DailyNotes? = null): List<WidgetProvider> =
+internal fun coreWidgets(
+  notes: NotesRepository,
+  summaries: suspend (String) -> List<WidgetRow>,
+  daily: DailyNotes? = null,
+): List<WidgetProvider> =
   listOf(TodayWidget(summaries), QuickNoteWidget(notes), PinnedNoteWidget(notes), JournalWidget(notes, daily))
 
 private fun recentNotes(notes: NotesRepository) = notes.all()
@@ -44,7 +49,7 @@ private class TodayWidget(private val summaries: suspend (String) -> List<Widget
       icon = WidgetIcon.Calendar,
       open = WidgetAction.OpenHome,
       blocks = if (rows.isEmpty()) emptyList() else listOf(WidgetBlock.Rows(rows)),
-      empty = WidgetText.todayEmpty()
+      empty = WidgetText.todayEmpty(),
     )
   }
 }
@@ -62,11 +67,22 @@ private class QuickNoteWidget(private val notes: NotesRepository) : WidgetProvid
       icon = WidgetIcon.Note,
       open = WidgetAction.OpenNote(null),
       blocks = listOf(
-        WidgetBlock.Buttons(listOf(WidgetButton(WidgetText.newNote(), WidgetAction.OpenNote(null), WidgetIcon.Add, primary = true))),
+        WidgetBlock.Buttons(
+          listOf(WidgetButton(WidgetText.newNote(), WidgetAction.OpenNote(null), WidgetIcon.Add, primary = true)),
+        ),
         WidgetBlock.Rows(
-          recent.map { WidgetRow(it.value.displayTitle(), it.value.preview().ifBlank { null }, action = WidgetAction.OpenNote(it.id), icon = WidgetIcon.Note) }
-        )
-      ).filterNot { it is WidgetBlock.Rows && it.items.isEmpty() }
+          recent.map {
+            WidgetRow(
+              it.value.displayTitle(),
+              it.value.preview().ifBlank {
+                null
+              },
+              action = WidgetAction.OpenNote(it.id),
+              icon = WidgetIcon.Note,
+            )
+          },
+        ),
+      ).filterNot { it is WidgetBlock.Rows && it.items.isEmpty() },
     )
   }
 
@@ -79,10 +95,9 @@ internal data class NoteCheck(val line: Int, val text: String, val done: Boolean
 
 private val CHECK = Regex("""^\s*[-*+] \[([ xX])\] (.*)$""")
 
-internal fun noteChecks(body: String): List<NoteCheck> =
-  body.lines().mapIndexedNotNull { i, line ->
-    CHECK.matchEntire(line)?.let { NoteCheck(i, it.groupValues[2], it.groupValues[1] != " ") }
-  }
+internal fun noteChecks(body: String): List<NoteCheck> = body.lines().mapIndexedNotNull { i, line ->
+  CHECK.matchEntire(line)?.let { NoteCheck(i, it.groupValues[2], it.groupValues[1] != " ") }
+}
 
 internal fun toggleNoteCheck(body: String, line: Int, text: String): String {
   val lines = body.lines().toMutableList()
@@ -107,7 +122,9 @@ private class PinnedNoteWidget(private val notes: NotesRepository) : WidgetProvi
       WidgetChoice(
         item.id,
         item.value.displayTitle(),
-        if (checks.isEmpty()) item.value.preview().take(80).ifBlank { null } else WidgetText.checklistProgress(checks.count { it.done }, checks.size)
+        if (checks.isEmpty()) item.value.preview().take(80).ifBlank {
+          null
+        } else WidgetText.checklistProgress(checks.count { it.done }, checks.size),
       )
     }
   }
@@ -123,10 +140,10 @@ private class PinnedNoteWidget(private val notes: NotesRepository) : WidgetProvi
             WidgetCheck(
               check.text,
               check.done,
-              WidgetAction.Run(TOGGLE, mapOf(LINE to check.line.toString(), TEXT to check.text))
+              WidgetAction.Run(TOGGLE, mapOf(LINE to check.line.toString(), TEXT to check.text)),
             )
-          }
-        )
+          },
+        ),
       )
     else
       listOfNotNull(markdownPlainText(note.body).trim().take(PREVIEW).ifBlank { null }?.let { WidgetBlock.Text(it) })
@@ -136,13 +153,14 @@ private class PinnedNoteWidget(private val notes: NotesRepository) : WidgetProvi
       icon = WidgetIcon.Note,
       open = WidgetAction.OpenNote(noteId),
       blocks = blocks,
-      empty = WidgetText.pinnedEmpty()
+      empty = WidgetText.pinnedEmpty(),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
     val noteId = request.choice ?: return WidgetEffect.Refresh()
-    if (action.id != TOGGLE) return WidgetEffect.Refresh()
+    if (action.id != TOGGLE)
+      return WidgetEffect.Refresh()
     val note = notes.get(noteId) ?: return WidgetEffect.Refresh()
     val line = action.args[LINE]?.toIntOrNull() ?: return WidgetEffect.Refresh()
     val text = action.args[TEXT] ?: return WidgetEffect.Refresh()
@@ -185,7 +203,7 @@ internal fun withJournalMood(body: String, mood: Int, label: String): String {
     line + "\n\n" + body
 }
 
-private class JournalWidget(private val notes: NotesRepository, private val daily: dev.akkraizen.berill.core.notes.DailyNotes?) : WidgetProvider {
+private class JournalWidget(private val notes: NotesRepository, private val daily: DailyNotes?) : WidgetProvider {
   override val id = "journal"
   override val title: Tr = WidgetText.journalTitle
   override val description: Tr = WidgetText.journalDescription
@@ -207,25 +225,34 @@ private class JournalWidget(private val notes: NotesRepository, private val dail
         WidgetBlock.Buttons(
           MOOD_EMOJI.mapIndexed { i, emoji ->
             WidgetButton(emoji, WidgetAction.Run(MOOD, mapOf(VALUE to i.toString())), selected = mood == i)
-          }
+          },
         ),
         WidgetBlock.Text(
           line ?: mood?.let { labels.getOrNull(it) } ?: WidgetText.journalPrompt(),
-          if (line == null) WidgetTone.Muted else WidgetTone.Normal
+          if (line == null) WidgetTone.Muted else WidgetTone.Normal,
         ),
-        WidgetBlock.Buttons(listOf(WidgetButton(WidgetText.journalWrite(), WidgetAction.OpenNote(noteId), WidgetIcon.Note)))
-      )
+        WidgetBlock.Buttons(
+          listOf(WidgetButton(WidgetText.journalWrite(), WidgetAction.OpenNote(noteId), WidgetIcon.Note)),
+        ),
+      ),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
     val value = action.args[VALUE]?.toIntOrNull()?.takeIf { it in 0 until MOOD_COUNT } ?: return WidgetEffect.Refresh()
-    if (daily != null) { daily.setMood(today(), value); return WidgetEffect.Refresh() }
+    if (daily != null) {
+      daily.setMood(today(), value)
+      return WidgetEffect.Refresh()
+    }
     val date = today()
     val noteId = journalNoteId(date)
     val note = notes.get(noteId) ?: Note(title = WidgetText.journalNoteTitle(date.ddMMyyyy()))
     val label = WidgetText.moods.getOrNull(value).orEmpty()
-    notes.save(noteId, note.title, withJournalMood(note.body, value, label).trimEnd() + if (journalLine(note.body) == null) "\n\n" else "")
+    notes.save(
+      noteId,
+      note.title,
+      withJournalMood(note.body, value, label).trimEnd() + if (journalLine(note.body) == null) "\n\n" else "",
+    )
     return WidgetEffect.Refresh()
   }
 

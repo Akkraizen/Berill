@@ -2,12 +2,16 @@ package dev.akkraizen.berill.plugins.planner.data
 
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
+import dev.akkraizen.berill.api.TodayItem
+import dev.akkraizen.berill.api.TodayKind
+import dev.akkraizen.berill.api.TodaySource
 import dev.akkraizen.berill.api.ui.mondayOfWeek
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.plusDays
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.planner.PlannerPlugin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -33,7 +37,7 @@ data class CalendarEvent(
   val repeat: Repeat? = null,
   val exceptions: List<String> = emptyList(),
   val kind: String? = null,
-  val birthYear: Int? = null
+  val birthYear: Int? = null,
 ) {
   val allDay: Boolean
     get() = start == null
@@ -51,7 +55,8 @@ data class CalendarEvent(
     get() {
       val first = firstDay ?: return null
       val last = endDate.toDateOrNull() ?: first
-      if (!allDay && last > first && parseTime(end) == LocalTime(0, 0)) return last.plusDays(-1)
+      if (!allDay && last > first && parseTime(end) == LocalTime(0, 0))
+        return last.plusDays(-1)
       return if (last < first) first else last
     }
 
@@ -62,7 +67,8 @@ data class CalendarEvent(
     val span = first.daysUntil(last)
     for (back in 0..span) {
       val candidate = day.plusDays(-back)
-      if (rule.matches(first, candidate) && candidate.toString() !in exceptions) return candidate
+      if (rule.matches(first, candidate) && candidate.toString() !in exceptions)
+        return candidate
     }
     return null
   }
@@ -72,7 +78,8 @@ data class CalendarEvent(
   fun occurrenceOn(day: LocalDate): CalendarEvent? {
     val start = occurrenceStart(day) ?: return null
     val first = firstDay ?: return null
-    if (start == first) return this
+    if (start == first)
+      return this
     val shift = first.daysUntil(start)
     return copy(date = start.toString(), endDate = endDate.toDateOrNull()?.plusDays(shift)?.toString())
   }
@@ -93,10 +100,12 @@ data class CalendarEvent(
 
 fun parseTime(text: String?): LocalTime? {
   val parts = text?.trim()?.split(':') ?: return null
-  if (parts.size != 2) return null
+  if (parts.size != 2)
+    return null
   val h = parts[0].toIntOrNull() ?: return null
   val m = parts[1].toIntOrNull() ?: return null
-  if (h !in 0..23 || m !in 0..59) return null
+  if (h !in 0..23 || m !in 0..59)
+    return null
   return LocalTime(h, m)
 }
 
@@ -127,7 +136,7 @@ data class DaySegment(
   val startMinute: Int,
   val endMinute: Int,
   val column: Int = 0,
-  val columns: Int = 1
+  val columns: Int = 1,
 )
 
 fun daySegments(events: List<Item<CalendarEvent>>, day: LocalDate, minLength: Int = 15): List<DaySegment> {
@@ -147,19 +156,24 @@ fun daySegments(events: List<Item<CalendarEvent>>, day: LocalDate, minLength: In
   var cluster = ArrayList<DaySegment>()
   var clusterEnd = -1
   fun flush() {
-    if (cluster.isEmpty()) return
+    if (cluster.isEmpty())
+      return
     val ends = ArrayList<Int>()
     val placed = cluster.map { seg ->
       val free = ends.indexOfFirst { it <= seg.startMinute }
       val col = if (free >= 0) free else ends.size
-      if (col == ends.size) ends.add(seg.endMinute) else ends[col] = seg.endMinute
+      if (col == ends.size)
+        ends.add(seg.endMinute)
+      else
+        ends[col] = seg.endMinute
       seg.copy(column = col)
     }
     placed.forEach { result.add(it.copy(columns = ends.size)) }
     cluster = ArrayList()
   }
   raw.forEach { seg ->
-    if (seg.startMinute >= clusterEnd) flush()
+    if (seg.startMinute >= clusterEnd)
+      flush()
     cluster.add(seg)
     clusterEnd = maxOf(clusterEnd, seg.endMinute)
   }
@@ -167,16 +181,17 @@ fun daySegments(events: List<Item<CalendarEvent>>, day: LocalDate, minLength: In
   return result
 }
 
-fun eventsOn(events: List<Item<CalendarEvent>>, day: LocalDate): List<Item<CalendarEvent>> =
-  events
-    .filter { !it.value.deleted }
-    .mapNotNull { item -> item.value.occurrenceOn(day)?.let { Item(item.id, it) } }
-    .sortedWith(compareBy({ !it.value.isBirthday }, { !it.value.allDay }, { it.value.startAt() }, { it.value.title }))
+fun eventsOn(events: List<Item<CalendarEvent>>, day: LocalDate): List<Item<CalendarEvent>> = events
+  .filter { !it.value.deleted }
+  .mapNotNull { item -> item.value.occurrenceOn(day)?.let { Item(item.id, it) } }
+  .sortedWith(compareBy({ !it.value.isBirthday }, { !it.value.allDay }, { it.value.startAt() }, { it.value.title }))
 
 internal class CalendarData(val ctx: PluginContext) {
   val events = ctx.data.collection(PlannerPlugin.EVENTS, CalendarEvent.serializer())
 
-  fun observeVisible(): Flow<List<Item<CalendarEvent>>> = events.observe().map { all -> all.filter { !it.value.deleted } }
+  fun observeVisible(): Flow<List<Item<CalendarEvent>>> = events.observe().map { all ->
+    all.filter { !it.value.deleted }
+  }
 
   fun save(id: String?, event: CalendarEvent): String {
     val key = id ?: ctx.data.newId()
@@ -199,31 +214,31 @@ internal class CalendarData(val ctx: PluginContext) {
   }
 }
 
-internal class PlannerToday(private val ctx: PluginContext) : dev.akkraizen.berill.api.TodaySource {
-  override fun today(date: LocalDate): Flow<List<dev.akkraizen.berill.api.TodayItem>> {
+internal class PlannerToday(private val ctx: PluginContext) : TodaySource {
+  override fun today(date: LocalDate): Flow<List<TodayItem>> {
     val tasks = ctx.data.collection(PlannerPlugin.TASKS, PlannerTask.serializer())
-    return kotlinx.coroutines.flow.combine(tasks.observe(), CalendarData(ctx).observeVisible()) { planned, events ->
+    return combine(tasks.observe(), CalendarData(ctx).observeVisible()) { planned, events ->
       val day = date.toString()
       val eventItems = eventsOn(events, date).map { item ->
-        dev.akkraizen.berill.api.TodayItem(
+        TodayItem(
           id = "${ctx.pluginId}/${PlannerPlugin.EVENTS}/${item.id}",
           title = item.value.title,
-          kind = dev.akkraizen.berill.api.TodayKind.EVENT,
+          kind = TodayKind.EVENT,
           pluginId = ctx.pluginId,
           detail = item.value.location.takeIf { it.isNotBlank() },
-          time = if (item.value.allDay) null else item.value.start
+          time = if (item.value.allDay) null else item.value.start,
         ) { ctx.nav.openPlugin(ctx.pluginId, page = PlannerPlugin.PAGE_CALENDAR) }
       }
       val taskItems = planned.filter { it.value.date == day }.sortedWith(taskOrder).map { item ->
         val parsed = parse(item.value.text)
-        dev.akkraizen.berill.api.TodayItem(
+        TodayItem(
           id = "${ctx.pluginId}/${PlannerPlugin.TASKS}/${item.id}",
           title = parsed.title,
-          kind = dev.akkraizen.berill.api.TodayKind.TASK,
+          kind = TodayKind.TASK,
           pluginId = ctx.pluginId,
           time = parsed.time,
           done = item.value.done,
-          toggle = { tasks.get(item.id)?.let { tasks.save(item.id, it.copy(done = !it.done)) } }
+          toggle = { tasks.get(item.id)?.let { tasks.save(item.id, it.copy(done = !it.done)) } },
         ) { ctx.nav.openPlugin(ctx.pluginId, page = PlannerPlugin.PAGE_PLAN) }
       }
       eventItems + taskItems

@@ -1,9 +1,10 @@
 package dev.akkraizen.berill.mcp
 
 import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
 import java.io.StringReader
 import java.io.StringWriter
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.*
 
@@ -14,7 +15,10 @@ class BridgeReliabilityTest {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext("/mcp") { exchange ->
       try {
-        if (exchange.requestMethod == "DELETE" || exchange.requestMethod == "GET") { exchange.sendResponseHeaders(405, -1); return@createContext }
+        if (exchange.requestMethod == "DELETE" || exchange.requestMethod == "GET") {
+          exchange.sendResponseHeaders(405, -1)
+          return@createContext
+        }
         val body = exchange.requestBody.bufferedReader().readText()
         protocolHeaders += exchange.requestHeaders.getFirst("MCP-Protocol-Version")
         when {
@@ -50,14 +54,21 @@ class BridgeReliabilityTest {
 
   @Test fun slowCallsDoNotBlockOtherRequests() {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    server.executor = java.util.concurrent.Executors.newCachedThreadPool()
+    server.executor = Executors.newCachedThreadPool()
     server.createContext("/mcp") { exchange ->
       try {
-        if (exchange.requestMethod != "POST") { exchange.sendResponseHeaders(405, -1); return@createContext }
+        if (exchange.requestMethod != "POST") {
+          exchange.sendResponseHeaders(405, -1)
+          return@createContext
+        }
         val body = exchange.requestBody.bufferedReader().readText()
-        if (body.contains("notifications/initialized")) { exchange.sendResponseHeaders(202, -1); return@createContext }
+        if (body.contains("notifications/initialized")) {
+          exchange.sendResponseHeaders(202, -1)
+          return@createContext
+        }
         val id = Regex("\"id\":(\\d+)").find(body)!!.groupValues[1]
-        if (body.contains("tools/call")) Thread.sleep(1500)
+        if (body.contains("tools/call"))
+          Thread.sleep(1500)
         val result = if (body.contains("initialize")) """{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"generic","version":"1"}}""" else "{}"
         val response = """{"jsonrpc":"2.0","id":$id,"result":$result}""".toByteArray()
         exchange.responseHeaders.add("Mcp-Session-Id", "s")

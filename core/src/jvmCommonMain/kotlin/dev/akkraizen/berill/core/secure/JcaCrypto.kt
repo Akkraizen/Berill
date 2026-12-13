@@ -29,15 +29,15 @@ private object JcaCrypto : CryptoPrimitives {
     return nonce + cipher.doFinal(plaintext)
   }
 
-  override fun decrypt(key: ByteArray, data: ByteArray, aad: ByteArray): ByteArray? =
-    runCatching {
-      if (data.size < 12 + 16) return null
-      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-      cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, data, 0, 12))
-      cipher.updateAAD(aad)
-      cipher.doFinal(data, 12, data.size - 12)
-    }
-      .getOrNull()
+  override fun decrypt(key: ByteArray, data: ByteArray, aad: ByteArray): ByteArray? = runCatching {
+    if (data.size < 12 + 16)
+      return null
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, data, 0, 12))
+    cipher.updateAAD(aad)
+    cipher.doFinal(data, 12, data.size - 12)
+  }
+    .getOrNull()
 }
 
 internal actual fun platformCrypto(): CryptoPrimitives = JcaCrypto

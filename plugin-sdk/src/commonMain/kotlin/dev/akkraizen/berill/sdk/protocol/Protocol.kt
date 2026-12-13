@@ -19,7 +19,7 @@ val ProtocolJson: Json = Json {
 enum class TargetKind {
   Page,
   HomeCard,
-  Settings
+  Settings,
 }
 
 @Serializable
@@ -34,7 +34,7 @@ sealed interface ToRunner {
     val entry: String,
     val language: String,
     val code: String? = null,
-    val protocol: Int = PROTOCOL_VERSION
+    val protocol: Int = PROTOCOL_VERSION,
   ) : ToRunner
 
   @Serializable
@@ -55,7 +55,7 @@ sealed interface ToRunner {
     val callId: Long,
     val result: JsonElement? = null,
     val error: String? = null,
-    val code: String? = null
+    val code: String? = null,
   ) : ToRunner
 
   @Serializable

@@ -33,7 +33,7 @@ data class Project(
   val deadline: String? = null,
   val archived: Boolean = false,
   @Serializable(with = FlexibleStringList::class) val notes: List<String> = emptyList(),
-  val tasksMigrated: Boolean = false
+  val tasksMigrated: Boolean = false,
 ) {
   val normalizedStatus: ProjectStatus
     get() = if (status in STATUSES) status else IDEA
@@ -66,7 +66,7 @@ data class ProjectTask(
   val details: String? = null,
   val order: Long = 0,
   val created: String? = null,
-  val completed: String? = null
+  val completed: String? = null,
 ) {
   val done: Boolean get() = status == TaskStatus.DONE
 
@@ -84,9 +84,10 @@ data class Milestone(
   val due: String? = null,
   val done: Boolean = false,
   val order: Long = 0,
-  val completed: String? = null
+  val completed: String? = null,
 ) {
-  fun withDone(value: Boolean): Milestone = copy(done = value, completed = if (value) completed ?: today().toString() else null)
+  fun withDone(value: Boolean): Milestone =
+    copy(done = value, completed = if (value) completed ?: today().toString() else null)
 }
 
 data class Progress(val done: Int, val total: Int) {
@@ -96,7 +97,9 @@ data class Progress(val done: Int, val total: Int) {
 fun List<ProjectTask>.progress(): Progress = Progress(count { it.done }, size)
 
 val TASK_ORDER: Comparator<Item<ProjectTask>> =
-  compareBy<Item<ProjectTask>>({ it.value.done }, { -it.value.priority.ordinal }, { it.value.due ?: "9999" }, { it.value.order })
+  compareBy<Item<ProjectTask>>({
+    it.value.done
+  }, { -it.value.priority.ordinal }, { it.value.due ?: "9999" }, { it.value.order })
 
 val MILESTONE_ORDER: Comparator<Item<Milestone>> = compareBy({ it.value.due ?: "9999" }, { it.value.order })
 
@@ -107,10 +110,9 @@ data class CheckItem(val line: Int, val text: String, val done: Boolean)
 
 private val CHECK = Regex("""^\s*[-*] \[([ xX])\] (.*)$""")
 
-fun checklist(body: String?): List<CheckItem> =
-  body.orEmpty().lines().mapIndexedNotNull { i, line ->
-    CHECK.matchEntire(line)?.let { m -> CheckItem(i, m.groupValues[2], m.groupValues[1] != " ") }
-  }
+fun checklist(body: String?): List<CheckItem> = body.orEmpty().lines().mapIndexedNotNull { i, line ->
+  CHECK.matchEntire(line)?.let { m -> CheckItem(i, m.groupValues[2], m.groupValues[1] != " ") }
+}
 
 private fun isTaskHeading(line: String): Boolean =
   pluginI18n.tr("projects.taskHeading").translations.values.any { line.trim().equals(it.trim(), ignoreCase = true) }
@@ -120,7 +122,8 @@ fun withoutChecklist(body: String?): String? {
   val heading = lines.indexOfFirst(::isTaskHeading)
   if (heading >= 0) {
     val next = (heading + 1 until lines.size).firstOrNull { lines[it].startsWith("## ") } ?: lines.size
-    if ((heading + 1 until next).all { lines[it].isBlank() }) for (i in next - 1 downTo heading) lines.removeAt(i)
+    if ((heading + 1 until next).all { lines[it].isBlank() })
+      for (i in next - 1 downTo heading) lines.removeAt(i)
   }
   return lines.joinToString("\n").replace(Regex("\n{4,}"), "\n\n\n").trim('\n').ifBlank { null }
 }
@@ -130,12 +133,22 @@ fun migrationTaskId(projectId: String, index: Int) = "$projectId.check$index"
 internal fun migrateChecklist(ctx: PluginContext, projectId: String) {
   val collection = projects(ctx)
   val project = collection.get(projectId) ?: return
-  if (project.tasksMigrated) return
+  if (project.tasksMigrated)
+    return
   val tasks = projectTasks(ctx)
   checklist(project.body).forEachIndexed { index, item ->
     val id = migrationTaskId(projectId, index)
     if (tasks.get(id) == null && item.text.isNotBlank())
-      tasks.save(id, ProjectTask(projectId, item.text.trim(), if (item.done) TaskStatus.DONE else TaskStatus.TODO, order = index.toLong(), created = project.created))
+      tasks.save(
+        id,
+        ProjectTask(
+          projectId,
+          item.text.trim(),
+          if (item.done) TaskStatus.DONE else TaskStatus.TODO,
+          order = index.toLong(),
+          created = project.created,
+        ),
+      )
   }
   val fresh = collection.get(projectId) ?: return
   collection.save(projectId, fresh.copy(body = withoutChecklist(fresh.body), tasksMigrated = true))

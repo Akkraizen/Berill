@@ -13,9 +13,11 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import dev.akkraizen.berill.api.BerillPlugin
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.db.BerillDatabase
+import dev.akkraizen.berill.core.nav.Tab
 import dev.akkraizen.berill.core.ui.shell.BerillShell
 import dev.akkraizen.berill.plugins.books.BooksPlugin
 import dev.akkraizen.berill.plugins.books.data.Book
@@ -27,10 +29,6 @@ import dev.akkraizen.berill.plugins.health.data.WellbeingDay
 import dev.akkraizen.berill.plugins.projects.ProjectsPlugin
 import dev.akkraizen.berill.plugins.projects.data.Project
 import dev.akkraizen.berill.plugins.projects.data.ProjectTask
-import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,32 +37,57 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class DailyFeaturesRenderTest {
-  private suspend fun settle(scene: ImageComposeScene) = repeat(14) { delay(40); scene.render(System.nanoTime()).close() }
+  private suspend fun settle(scene: ImageComposeScene) = repeat(14) {
+    delay(40)
+    scene.render(System.nanoTime()).close()
+  }
 
   private fun save(scene: ImageComposeScene, file: String) {
     val image = scene.render(System.nanoTime())
     try {
       val data = image.encodeToData()!!
-      try { File(System.getProperty("berill.uiEvidenceDir"), file).apply { parentFile.mkdirs(); writeBytes(data.bytes) } } finally { data.close() }
-    } finally { image.close() }
+      try {
+        File(System.getProperty("berill.uiEvidenceDir"), file).apply {
+          parentFile.mkdirs()
+          writeBytes(data.bytes)
+        }
+      } finally {
+        data.close()
+      }
+    } finally {
+      image.close()
+    }
   }
 
   private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
   private fun all(scene: ImageComposeScene) = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
-  private fun texts(scene: ImageComposeScene) = all(scene).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+  private fun texts(scene: ImageComposeScene) =
+    all(scene).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
 
   private fun clickAt(scene: ImageComposeScene, predicate: (SemanticsNode) -> Boolean) {
     val at = all(scene).last(predicate).boundsInRoot.center
     scene.sendPointerEvent(PointerEventType.Move, at)
-    val target = all(scene).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }.filter { it.boundsInRoot.contains(at) }.minBy { it.boundsInRoot.width * it.boundsInRoot.height }
+    val target = all(scene).filter {
+      it.config.getOrNull(SemanticsActions.OnClick) != null
+    }.filter { it.boundsInRoot.contains(at) }.minBy {
+      it.boundsInRoot.width *
+        it.boundsInRoot.height
+    }
     target.config[SemanticsActions.OnClick].action!!.invoke()
   }
 
   private fun tap(scene: ImageComposeScene, text: String) {
-    val at = all(scene).last { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }.boundsInRoot.center
+    val at = all(scene).last { node ->
+      node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
+    }.boundsInRoot.center
     scene.sendPointerEvent(PointerEventType.Move, at)
     scene.sendPointerEvent(PointerEventType.Press, at)
     scene.sendPointerEvent(PointerEventType.Release, at)
@@ -73,18 +96,28 @@ class DailyFeaturesRenderTest {
   private fun click(scene: ImageComposeScene, text: String) =
     clickAt(scene) { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
 
-  private fun clickDescribed(scene: ImageComposeScene, description: String) =
-    clickAt(scene) { node -> node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == description } }
-
-  private fun withCore(plugins: List<dev.akkraizen.berill.api.BerillPlugin>, block: suspend (BerillCore) -> Unit) = runBlocking(Dispatchers.Main) {
-    val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-    BerillDatabase.Schema.create(driver)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val core = BerillCore(driver, plugins, scope)
-    core.finishOnboarding()
-    core.appearance.setLanguage("ru")
-    try { block(core) } finally { scope.cancel(); driver.close() }
+  private fun clickDescribed(scene: ImageComposeScene, description: String) = clickAt(scene) { node ->
+    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any {
+      it ==
+        description
+    }
   }
+
+  private fun withCore(plugins: List<BerillPlugin>, block: suspend (BerillCore) -> Unit) =
+    runBlocking(Dispatchers.Main) {
+      val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+      BerillDatabase.Schema.create(driver)
+      val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+      val core = BerillCore(driver, plugins, scope)
+      core.finishOnboarding()
+      core.appearance.setLanguage("ru")
+      try {
+        block(core)
+      } finally {
+        scope.cancel()
+        driver.close()
+      }
+    }
 
   private fun scene(core: BerillCore) = ImageComposeScene(1280, 900) {
     MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { BerillShell(core) } }
@@ -98,7 +131,7 @@ class DailyFeaturesRenderTest {
     core.notes.setPinned("b", true)
     core.notes.setColor("b", "blue")
     core.notes.setColor("a", "yellow")
-    core.nav.selectTab(dev.akkraizen.berill.core.nav.Tab.Notes)
+    core.nav.selectTab(Tab.Notes)
     val scene = scene(core)
     try {
       settle(scene)
@@ -117,21 +150,36 @@ class DailyFeaturesRenderTest {
       settle(scene)
       val created = core.notes.all().single { it.value.title.startsWith("Конспект лекции") }
       assertTrue("#конспект" in created.value.body, created.value.body)
-    } finally { scene.close() }
+    } finally {
+      scene.close()
+    }
   }
 
   @Test fun homeShowsTheTodayFeed(): Unit = withCore(listOf(HealthPlugin, ProjectsPlugin)) { core ->
-    core.data.collection(HealthPlugin.MEDICATIONS, Medication.serializer()).save("vit", Medication("Витамин D", times = listOf("09:00")))
+    core.data.collection(
+      HealthPlugin.MEDICATIONS,
+      Medication.serializer(),
+    ).save("vit", Medication("Витамин D", times = listOf("09:00")))
     core.data.collection(ProjectsPlugin.PROJECTS, Project.serializer()).save("p", Project("Berill"))
-    core.data.collection(ProjectsPlugin.TASKS, ProjectTask.serializer()).save("t", ProjectTask("p", "Выпустить 1.4.0", due = today().minus(1, DateTimeUnit.DAY).toString()))
+    core.data.collection(
+      ProjectsPlugin.TASKS,
+      ProjectTask.serializer(),
+    ).save("t", ProjectTask("p", "Выпустить 1.4.0", due = today().minus(1, DateTimeUnit.DAY).toString()))
     val scene = scene(core)
     try {
       settle(scene)
       val shown = texts(scene)
-      assertTrue(shown.any { it == "Сегодня" } && shown.any { it == "Витамин D" } && shown.any { it == "Выпустить 1.4.0" }, shown.toString())
+      assertTrue(
+        shown.any {
+          it == "Сегодня"
+        } && shown.any { it == "Витамин D" } && shown.any { it == "Выпустить 1.4.0" },
+        shown.toString(),
+      )
       assertTrue(shown.any { it == "просрочено" }, shown.toString())
       save(scene, "home-today.png")
-    } finally { scene.close() }
+    } finally {
+      scene.close()
+    }
   }
 
   @Test fun wellbeingStatisticsShowPatterns(): Unit = withCore(listOf(HealthPlugin)) { core ->
@@ -141,7 +189,16 @@ class DailyFeaturesRenderTest {
       val day = today().minus(offset, DateTimeUnit.DAY).toString()
       val rested = offset % 2 == 0
       moods.save(day, WellbeingDay(day, wellbeing = if (rested) 5 else 3, mood = 4, energy = if (rested) 5 else 2))
-      activity.save(day, ActivityDay(day, steps = if (offset % 3 == 0) 9000L else 4000L, sleepMinutes = if (rested) 500L else 380L))
+      activity.save(
+        day,
+        ActivityDay(
+          day,
+          steps = if (offset % 3 ==
+            0
+          ) 9000L else 4000L,
+          sleepMinutes = if (rested) 500L else 380L,
+        ),
+      )
     }
     core.nav.openPlugin(HealthPlugin.id, page = HealthPlugin.PAGE_WELLBEING)
     val scene = ImageComposeScene(1280, 1500) {
@@ -152,9 +209,16 @@ class DailyFeaturesRenderTest {
       click(scene, "Статистика")
       settle(scene)
       val shown = texts(scene)
-      assertTrue(shown.any { it == "Связи" } && shown.any { it.startsWith("В дни со сном от 8 ч энергия") }, shown.toString())
+      assertTrue(
+        shown.any {
+          it == "Связи"
+        } && shown.any { it.startsWith("В дни со сном от 8 ч энергия") },
+        shown.toString(),
+      )
       save(scene, "health-insights.png")
-    } finally { scene.close() }
+    } finally {
+      scene.close()
+    }
   }
 
   @Test fun booksCanBeSelectedAndMovedTogether(): Unit = withCore(listOf(BooksPlugin)) { core ->
@@ -162,7 +226,7 @@ class DailyFeaturesRenderTest {
     books.save("b1", Book("Мастер и Маргарита", "Булгаков"))
     books.save("b2", Book("Пикник на обочине", "Стругацкие"))
     books.save("b3", Book("Солярис", "Лем"))
-    core.plugins.context(BooksPlugin).settings.set("listLayout", kotlinx.serialization.json.JsonPrimitive("ROWS"))
+    core.plugins.context(BooksPlugin).settings.set("listLayout", JsonPrimitive("ROWS"))
     core.nav.openPlugin(BooksPlugin.id)
     val scene = scene(core)
     try {
@@ -181,7 +245,14 @@ class DailyFeaturesRenderTest {
       settle(scene)
       click(scene, "Прочитано")
       settle(scene)
-      assertEquals(listOf(BookStatus.DONE, BookStatus.NOT_STARTED, BookStatus.DONE), listOf("b1", "b2", "b3").map { books.get(it)!!.normalizedStatus })
-    } finally { scene.close() }
+      assertEquals(
+        listOf(BookStatus.DONE, BookStatus.NOT_STARTED, BookStatus.DONE),
+        listOf("b1", "b2", "b3").map {
+          books.get(it)!!.normalizedStatus
+        },
+      )
+    } finally {
+      scene.close()
+    }
   }
 }

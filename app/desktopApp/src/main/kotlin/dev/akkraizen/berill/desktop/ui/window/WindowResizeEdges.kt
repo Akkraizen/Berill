@@ -22,13 +22,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import java.awt.Cursor
 import java.awt.MouseInfo
 
-private enum class Edge(
-  val left: Boolean,
-  val top: Boolean,
-  val right: Boolean,
-  val bottom: Boolean,
-  val cursor: Int
-) {
+private enum class Edge(val left: Boolean, val top: Boolean, val right: Boolean, val bottom: Boolean, val cursor: Int) {
   Left(true, false, false, false, Cursor.W_RESIZE_CURSOR),
   Right(false, false, true, false, Cursor.E_RESIZE_CURSOR),
   Top(false, true, false, false, Cursor.N_RESIZE_CURSOR),
@@ -51,7 +45,7 @@ fun FrameWindowScope.WindowResizeEdges() {
       Modifier.align(Alignment.CenterStart)
         .width(EDGE)
         .fillMaxHeight()
-        .padding(vertical = CORNER)
+        .padding(vertical = CORNER),
     )
     EdgeHandle(Edge.Right, Modifier.align(Alignment.CenterEnd).width(EDGE).fillMaxHeight().padding(vertical = CORNER))
     EdgeHandle(
@@ -59,14 +53,14 @@ fun FrameWindowScope.WindowResizeEdges() {
       Modifier.align(Alignment.TopCenter)
         .height(EDGE)
         .fillMaxWidth()
-        .padding(horizontal = CORNER)
+        .padding(horizontal = CORNER),
     )
     EdgeHandle(
       Edge.Bottom,
       Modifier.align(Alignment.BottomCenter)
         .height(EDGE)
         .fillMaxWidth()
-        .padding(horizontal = CORNER)
+        .padding(horizontal = CORNER),
     )
     EdgeHandle(Edge.TopLeft, Modifier.align(Alignment.TopStart).size(CORNER))
     EdgeHandle(Edge.TopRight, Modifier.align(Alignment.TopEnd).size(CORNER))
@@ -97,16 +91,18 @@ private fun FrameWindowScope.EdgeHandle(edge: Edge, modifier: Modifier) {
             w = (bounds.width - dx).coerceAtLeast(min.width)
             x = bounds.x + bounds.width - w
           }
-          if (edge.right) w = (bounds.width + dx).coerceAtLeast(min.width)
+          if (edge.right)
+            w = (bounds.width + dx).coerceAtLeast(min.width)
           if (edge.top) {
             h = (bounds.height - dy).coerceAtLeast(min.height)
             y = bounds.y + bounds.height - h
           }
-          if (edge.bottom) h = (bounds.height + dy).coerceAtLeast(min.height)
+          if (edge.bottom)
+            h = (bounds.height + dy).coerceAtLeast(min.height)
           window.setBounds(x, y, w, h)
           event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
       }
-    }
+    },
   )
 }

@@ -35,56 +35,97 @@ class McpInputBuilder internal constructor() {
   private val properties = linkedMapOf<String, JsonObject>()
   private val required = mutableListOf<String>()
 
-  fun string(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject { put("type", "string"); put("description", description) })
+  fun string(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
+      put("type", "string")
+      put("description", description)
+    },
+  )
 
-  fun integer(name: String, description: String, required: Boolean = false, min: Int? = null, max: Int? = null) =
-    add(name, required, buildJsonObject {
+  fun integer(name: String, description: String, required: Boolean = false, min: Int? = null, max: Int? = null) = add(
+    name,
+    required,
+    buildJsonObject {
       put("type", "integer")
       put("description", description)
       min?.let { put("minimum", it) }
       max?.let { put("maximum", it) }
-    })
+    },
+  )
 
-  fun number(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject { put("type", "number"); put("description", description) })
+  fun number(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
+      put("type", "number")
+      put("description", description)
+    },
+  )
 
-  fun boolean(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject { put("type", "boolean"); put("description", description) })
+  fun boolean(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
+      put("type", "boolean")
+      put("description", description)
+    },
+  )
 
-  fun choice(name: String, description: String, values: List<String>, required: Boolean = false) =
-    add(name, required, buildJsonObject {
+  fun choice(name: String, description: String, values: List<String>, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
       put("type", "string")
       put("description", description)
       put("enum", JsonArray(values.map(::JsonPrimitive)))
-    })
+    },
+  )
 
-  fun integers(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject {
+  fun integers(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
       put("type", "array")
       put("description", description)
       put("items", buildJsonObject { put("type", "integer") })
-    })
+    },
+  )
 
-  fun strings(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject {
+  fun strings(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
       put("type", "array")
       put("description", description)
       put("items", buildJsonObject { put("type", "string") })
-    })
+    },
+  )
 
-  fun obj(name: String, description: String, required: Boolean = false) =
-    add(name, required, buildJsonObject { put("type", "object"); put("description", description) })
+  fun obj(name: String, description: String, required: Boolean = false) = add(
+    name,
+    required,
+    buildJsonObject {
+      put("type", "object")
+      put("description", description)
+    },
+  )
 
   private fun add(name: String, isRequired: Boolean, schema: JsonObject) {
     properties[name] = schema
-    if (isRequired) required += name
+    if (isRequired)
+      required += name
   }
 
   internal fun build() = McpInput(JsonObject(properties), required.toList())
 }
 
-private fun JsonObject.primitive(name: String): JsonPrimitive? = (this[name] as? JsonPrimitive)?.takeUnless { it.content == "null" && !it.isString }
+private fun JsonObject.primitive(name: String): JsonPrimitive? = (this[name] as? JsonPrimitive)?.takeUnless {
+  it.content ==
+    "null" &&
+    !it.isString
+}
 
 fun JsonObject.mcpOptionalString(name: String): String? =
   primitive(name)?.let { if (it.isString) it.content else throw McpException("`$name` must be text") }
@@ -95,7 +136,8 @@ fun JsonObject.mcpString(name: String): String =
 fun JsonObject.mcpOptionalInt(name: String, range: IntRange = Int.MIN_VALUE..Int.MAX_VALUE): Int? {
   val value = primitive(name) ?: return null
   val number = value.takeUnless { it.isString }?.intOrNull ?: throw McpException("`$name` must be an integer")
-  if (number !in range) throw McpException("`$name` must be between ${range.first} and ${range.last}")
+  if (number !in range)
+    throw McpException("`$name` must be between ${range.first} and ${range.last}")
   return number
 }
 
@@ -104,7 +146,8 @@ fun JsonObject.mcpInt(name: String, range: IntRange = Int.MIN_VALUE..Int.MAX_VAL
 
 fun JsonObject.mcpOptionalDouble(name: String): Double? {
   val value = primitive(name) ?: return null
-  return value.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() } ?: throw McpException("`$name` must be a number")
+  return value.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
+    ?: throw McpException("`$name` must be a number")
 }
 
 fun JsonObject.mcpOptionalBoolean(name: String): Boolean? {
@@ -115,11 +158,17 @@ fun JsonObject.mcpOptionalBoolean(name: String): Boolean? {
 fun JsonObject.mcpIntList(name: String): List<Int>? {
   val value = this[name] ?: return null
   val array = value as? JsonArray ?: throw McpException("`$name` must be an array of integers")
-  return array.map { (it as? JsonPrimitive)?.takeUnless { p -> p.isString }?.intOrNull ?: throw McpException("`$name` must contain integers") }
+  return array.map {
+    (it as? JsonPrimitive)?.takeUnless { p -> p.isString }?.intOrNull
+      ?: throw McpException("`$name` must contain integers")
+  }
 }
 
 fun JsonObject.mcpStringList(name: String): List<String>? {
   val value = this[name] ?: return null
   val array = value as? JsonArray ?: throw McpException("`$name` must be an array of strings")
-  return array.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: throw McpException("`$name` must contain strings") }
+  return array.map {
+    (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content
+      ?: throw McpException("`$name` must contain strings")
+  }
 }

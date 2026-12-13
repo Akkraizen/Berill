@@ -32,7 +32,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.HttpException
+import dev.akkraizen.berill.api.HttpFailureKind
 import dev.akkraizen.berill.api.NetworkNotAllowedException
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.*
 import dev.akkraizen.berill.api.ui.animation.AppearAnimated
 import dev.akkraizen.berill.api.ui.cards.SectionCard
@@ -45,17 +47,24 @@ import dev.akkraizen.berill.api.ui.media.Cover
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 
 fun networkErrorText(e: Throwable): String {
-  if (e is CancellationException) throw e
+  if (e is CancellationException)
+    throw e
   val key = when (e) {
     is NetworkNotAllowedException -> return UiText.networkNotAllowed(e.host)()
-    is dev.akkraizen.berill.api.HttpException -> when (e.kind) {
-      dev.akkraizen.berill.api.HttpFailureKind.NETWORK -> "ui.apiNetwork"
-      dev.akkraizen.berill.api.HttpFailureKind.TIMEOUT -> "ui.apiTimeout"
-      dev.akkraizen.berill.api.HttpFailureKind.INVALID_RESPONSE -> "ui.apiInvalidResponse"
-      dev.akkraizen.berill.api.HttpFailureKind.INVALID_REQUEST -> "ui.apiInvalidRequest"
-      dev.akkraizen.berill.api.HttpFailureKind.STATUS -> when (e.status) {
+
+    is HttpException -> when (e.kind) {
+      HttpFailureKind.NETWORK -> "ui.apiNetwork"
+
+      HttpFailureKind.TIMEOUT -> "ui.apiTimeout"
+
+      HttpFailureKind.INVALID_RESPONSE -> "ui.apiInvalidResponse"
+
+      HttpFailureKind.INVALID_REQUEST -> "ui.apiInvalidRequest"
+
+      HttpFailureKind.STATUS -> when (e.status) {
         0 -> "ui.apiFailed"
         401 -> "ui.apiAuth"
         403 -> "ui.apiForbidden"
@@ -66,10 +75,12 @@ fun networkErrorText(e: Throwable): String {
         else -> return UiText.serverResponded(e.status)()
       }
     }
-    is kotlinx.serialization.SerializationException -> "ui.apiInvalidResponse"
+
+    is SerializationException -> "ui.apiInvalidResponse"
+
     else -> "ui.apiFailed"
   }
-  return dev.akkraizen.berill.api.i18n.I18n.text(key)
+  return I18n.text(key)
 }
 
 @Composable
@@ -83,7 +94,7 @@ fun OnlineSearchPanel(
   onPick: suspend (SearchHit) -> String?,
   errorText: (Throwable) -> String = ::networkErrorText,
   extra: (@Composable () -> Unit)? = null,
-  draftKey: String? = null
+  draftKey: String? = null,
 ) {
   val scope = rememberCoroutineScope()
   var query by (if (draftKey != null) rememberDraft(draftKey) else remember { mutableStateOf("") })
@@ -94,13 +105,15 @@ fun OnlineSearchPanel(
 
   fun runSearch() {
     val q = query.trim()
-    if (q.isEmpty() || loading) return
+    if (q.isEmpty() || loading)
+      return
     loading = true
     message = null
     scope.launch {
       try {
         results = search(q)
-        if (results.isEmpty()) message = UiText.nothingFound()
+        if (results.isEmpty())
+          message = UiText.nothingFound()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -112,77 +125,102 @@ fun OnlineSearchPanel(
     }
   }
 
-  AppearAnimated {
-    SectionCard(
-      title,
-      icon,
-      trailing = {
-        IconButton(onClick = onClose) {
-          Icon(BerillIcons.Close, contentDescription = UiText.closeSearch())
-        }
+  fun pick(hit: SearchHit) {
+    if (picking != null)
+      return
+    picking = hit.ref
+    scope.launch {
+      try {
+        message = onPick(hit)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        message = errorText(e)
+      } finally {
+        picking = null
       }
-    ) {
-      FieldWithActions(
-        field = {
-          BerillTextField(
-            query,
-            { query = it },
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth(),
-            onSubmit = ::runSearch
-          )
-        },
-        actions = {
-          Button(onClick = ::runSearch, enabled = !loading && query.isNotBlank()) {
-            if (loading) {
-              CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-              Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-            Text(UiText.find(), modifier = Modifier.padding(start = 8.dp))
-          }
-        }
-      )
+    }
+  }
+
+  AppearAnimated {
+    SectionCard(title, icon, trailing = { CloseSearchButton(onClose) }) {
+      SearchField(query, { query = it }, placeholder, loading, ::runSearch)
       extra?.invoke()
       message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-      BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = (maxWidth / 300.dp).toInt().coerceIn(1, 3)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          results.chunked(cols).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              row.forEach { hit ->
-                key(hit.ref) {
-                  AppearAnimated(Modifier.weight(1f)) {
-                    SearchHitCard(
-                      hit = hit,
-                      fallbackIcon = fallbackIcon,
-                      busy = picking == hit.ref,
-                      modifier = Modifier.fillMaxWidth(),
-                      onClick = {
-                        if (picking == null) {
-                          picking = hit.ref
-                          scope.launch {
-                            try {
-                              message = onPick(hit)
-                            } catch (e: CancellationException) {
-                              throw e
-                            } catch (e: Exception) {
-                              message = errorText(e)
-                            } finally {
-                              picking = null
-                            }
-                          }
-                        }
-                      }
-                    )
-                  }
-                }
+      SearchResultsGrid(results, fallbackIcon, picking, ::pick)
+    }
+  }
+}
+
+private val RESULT_MIN_WIDTH = 300.dp
+private const val MAX_RESULT_COLUMNS = 3
+
+@Composable
+private fun CloseSearchButton(onClose: () -> Unit) {
+  IconButton(onClick = onClose) {
+    Icon(BerillIcons.Close, contentDescription = UiText.closeSearch())
+  }
+}
+
+@Composable
+private fun SearchField(
+  query: String,
+  onQueryChange: (String) -> Unit,
+  placeholder: String,
+  loading: Boolean,
+  onSearch: () -> Unit,
+) {
+  FieldWithActions(
+    field = {
+      BerillTextField(
+        query,
+        onQueryChange,
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier.fillMaxWidth(),
+        onSubmit = onSearch,
+      )
+    },
+    actions = {
+      Button(onClick = onSearch, enabled = !loading && query.isNotBlank()) {
+        if (loading)
+          CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        else
+          Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(UiText.find(), modifier = Modifier.padding(start = 8.dp))
+      }
+    },
+  )
+}
+
+/** Lays results out in up to three equal columns, depending on the available width. */
+@Composable
+private fun SearchResultsGrid(
+  results: List<SearchHit>,
+  fallbackIcon: ImageVector,
+  picking: String?,
+  onPick: (SearchHit) -> Unit,
+) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val columns = (maxWidth / RESULT_MIN_WIDTH).toInt().coerceIn(1, MAX_RESULT_COLUMNS)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      results.chunked(columns).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          row.forEach { hit ->
+            key(hit.ref) {
+              AppearAnimated(Modifier.weight(1f)) {
+                SearchHitCard(
+                  hit = hit,
+                  fallbackIcon = fallbackIcon,
+                  busy = picking == hit.ref,
+                  modifier = Modifier.fillMaxWidth(),
+                  onClick = { onPick(hit) },
+                )
               }
-              repeat(cols - row.size) { Box(Modifier.weight(1f)) }
             }
           }
+          repeat(columns - row.size) { Box(Modifier.weight(1f)) }
         }
       }
     }
@@ -195,28 +233,33 @@ private fun SearchHitCard(
   fallbackIcon: ImageVector,
   busy: Boolean,
   modifier: Modifier,
-  onClick: () -> Unit
+  onClick: () -> Unit,
 ) {
   Surface(
     shape = MaterialTheme.shapes.large,
     color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    modifier = modifier.interactive(MaterialTheme.shapes.large, onClick = onClick)
+    modifier = modifier.interactive(MaterialTheme.shapes.large, onClick = onClick),
   ) {
     Row(
       Modifier.padding(10.dp),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically
+      verticalAlignment = Alignment.CenterVertically,
     ) {
       Cover(hit.cover, fallbackIcon, Modifier.size(48.dp, 72.dp))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+          hit.title,
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
         hit.subtitle?.let {
           Text(
             it,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
           )
         }
         hit.meta?.let {
@@ -224,7 +267,7 @@ private fun SearchHitCard(
             it,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
           )
         }
       }

@@ -17,9 +17,24 @@ class SearchIndexTest {
     try {
       BerillDatabase.Schema.create(driver)
       val store = LocalStore(BerillDatabase(driver), HybridClock("fts") { 1L }, SearchIndex(driver))
-      store.put("notes", "body", mapOf("title" to text("Покупки"), "body" to text("Купить книгу «Мастер и Маргарита» — срочно")))
+      store.put(
+        "notes",
+        "body",
+        mapOf(
+          "title" to text("Покупки"),
+          "body" to text("Купить книгу «Мастер и Маргарита» — срочно"),
+        ),
+      )
       store.put("notes", "title", mapOf("title" to text("Книги на осень"), "body" to text("список")))
-      store.put("books", "b1", mapOf("title" to text("Мастер и Маргарита"), "tags" to JsonArray(listOf(text("классика"))), "cover" to text("книга-обложка")))
+      store.put(
+        "books",
+        "b1",
+        mapOf(
+          "title" to text("Мастер и Маргарита"),
+          "tags" to JsonArray(listOf(text("классика"))),
+          "cover" to text("книга-обложка"),
+        ),
+      )
       store.put("notes", "photo", mapOf("title" to text("Фото"), "data" to text("blob:" + "a".repeat(64))))
 
       assertEquals(listOf("title", "body"), store.search("КНИГ", setOf("notes"))!!.map { it.id })
@@ -42,6 +57,8 @@ class SearchIndexTest {
       val restarted = LocalStore(BerillDatabase(driver), HybridClock("fts2") { 2L }, SearchIndex(driver))
       assertEquals(listOf("b1"), restarted.search("маргарита")!!.map { it.id })
       assertNull(LocalStore(BerillDatabase(driver), HybridClock("plain") { 3L }).search("маргарита"))
-    } finally { driver.close() }
+    } finally {
+      driver.close()
+    }
   }
 }

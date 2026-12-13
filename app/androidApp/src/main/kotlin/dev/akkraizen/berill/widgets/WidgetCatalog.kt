@@ -25,7 +25,7 @@ internal object WidgetCatalog {
     WidgetSpec("finance.month", FinanceMonthWidgetReceiver::class.java),
     WidgetSpec("finance.quick", QuickExpenseWidgetReceiver::class.java),
     WidgetSpec("recipes.day", RecipeOfDayWidgetReceiver::class.java),
-    WidgetSpec(null, AnyWidgetReceiver::class.java)
+    WidgetSpec(null, AnyWidgetReceiver::class.java),
   )
 
   fun spec(receiverClassName: String): WidgetSpec? = specs.firstOrNull { it.receiver.name == receiverClassName }

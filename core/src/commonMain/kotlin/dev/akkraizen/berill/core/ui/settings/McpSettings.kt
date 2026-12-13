@@ -86,7 +86,11 @@ internal fun McpSettings(mcp: McpAccess) {
   }
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(McpText.hint(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      McpText.hint(),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     SettingSwitch(
       McpText.enable(),
       when {
@@ -95,48 +99,72 @@ internal fun McpSettings(mcp: McpAccess) {
         status.url != null -> McpText.running(status.url.orEmpty())
         else -> McpText.starting()
       },
-      status.enabled
+      status.enabled,
     ) { enable -> background { mcp.setEnabled(enable) } }
     AnimatedVisibility(status.enabled) {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SettingSwitch(McpText.writable(), McpText.writableHint(), status.writable) { on -> background { mcp.setWritable(on) } }
+        SettingSwitch(McpText.writable(), McpText.writableHint(), status.writable) { on ->
+          background { mcp.setWritable(on) }
+        }
         val clients = remember(status, version) { mcp.clientConfigs() }
         if (clients.isEmpty()) {
           val desktopConfig = remember(status, version) { mcp.desktopClientConfig() }
           CodeBlock(
             McpText.desktopTitle(),
             if (mcp.bridgeCommand != null) McpText.desktopHint() else McpText.desktopHttpHint(),
-            if (showToken) desktopConfig else desktopConfig.replace(mcp.token(), "<TOKEN>"), desktopConfig
+            if (showToken) desktopConfig else desktopConfig.replace(mcp.token(), "<TOKEN>"),
+            desktopConfig,
           )
         } else {
           var selected by rememberSaveable { mutableStateOf(clients.first().id) }
           val client = clients.firstOrNull { it.id == selected } ?: clients.first()
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(McpText.clientsTitle(), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
               clients.forEach { item ->
-                FilterChip(selected = item.id == client.id, onClick = { selected = item.id }, label = { Text(item.title) })
+                FilterChip(selected = item.id == client.id, onClick = {
+                  selected = item.id
+                }, label = { Text(item.title) })
               }
             }
           }
           val token = remember(version) { mcp.token() }
           CodeBlock(
             client.title,
-            (if (mcp.bridgeCommand != null) McpText.desktopHint() else McpText.desktopHttpHint()) + " " + McpText.clientLocation(client.location),
-            if (showToken) client.text else client.text.replace(token, "<TOKEN>"), client.text
+            (if (mcp.bridgeCommand != null) McpText.desktopHint() else McpText.desktopHttpHint()) + " " +
+              McpText.clientLocation(client.location),
+            if (showToken) client.text else client.text.replace(token, "<TOKEN>"),
+            client.text,
           )
         }
         val httpConfig = remember(status, version) { mcp.httpClientConfig() }
-        CodeBlock(McpText.codeTitle(), McpText.codeHint(), if (showToken) httpConfig else httpConfig.replace(mcp.token(), "<TOKEN>"), httpConfig)
+        CodeBlock(
+          McpText.codeTitle(),
+          McpText.codeHint(),
+          if (showToken) httpConfig else httpConfig.replace(mcp.token(), "<TOKEN>"),
+          httpConfig,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(McpText.token(), style = MaterialTheme.typography.titleSmall)
-          Text(McpText.tokenHint(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            McpText.tokenHint(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
           if (showToken) {
             val token = remember(version) { mcp.token() }
             Monospace(token)
           }
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { showToken = !showToken }) { Text(if (showToken) McpText.hideToken() else McpText.showToken()) }
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            OutlinedButton(onClick = {
+              showToken = !showToken
+            }) { Text(if (showToken) McpText.hideToken() else McpText.showToken()) }
             CopyButton { mcp.token() }
             OutlinedButton(onClick = { askRegenerate = true }) { Text(McpText.regenerate()) }
           }
@@ -156,7 +184,7 @@ internal fun McpSettings(mcp: McpAccess) {
           background { mcp.regenerateToken() }
         }) { Text(McpText.regenerate()) }
       },
-      dismissButton = { TextButton(onClick = { askRegenerate = false }) { Text(McpText.cancel()) } }
+      dismissButton = { TextButton(onClick = { askRegenerate = false }) { Text(McpText.cancel()) } },
     )
 }
 
@@ -172,9 +200,18 @@ private fun CodeBlock(title: String, hint: String, code: String, copyValue: Stri
 
 @Composable
 private fun Monospace(text: String) {
-  Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
     SelectionContainer {
-      Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+      Text(
+        text,
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(12.dp),
+      )
     }
   }
 }

@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.connections
 
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.i18n.Tr
 
 internal object ConnectionsText {
@@ -27,12 +28,12 @@ internal object ConnectionsText {
   val autoExportDaily = Tr("connections.autoExportDaily")
   val autoExportWeekly = Tr("connections.autoExportWeekly")
   val autoExportNow = Tr("connections.autoExportNow")
-  fun autoExportFolder(folder: String) = dev.akkraizen.berill.api.i18n.I18n.text("connections.autoExportFolder", "folder" to folder)
-  fun autoExportLast(date: String) = dev.akkraizen.berill.api.i18n.I18n.text("connections.autoExportLast", "date" to date)
-  fun autoExportFailed(reason: String) = dev.akkraizen.berill.api.i18n.I18n.text("connections.autoExportFailed", "reason" to reason)
+  fun autoExportFolder(folder: String) = I18n.text("connections.autoExportFolder", "folder" to folder)
+  fun autoExportLast(date: String) = I18n.text("connections.autoExportLast", "date" to date)
+  fun autoExportFailed(reason: String) = I18n.text("connections.autoExportFailed", "reason" to reason)
   val cacheHint = Tr("connections.cacheHint")
-  fun cacheUsage(used: String, limit: String) = dev.akkraizen.berill.api.i18n.I18n.text("connections.cacheUsage", "used" to used, "limit" to limit)
-  fun megabytes(value: Long) = dev.akkraizen.berill.api.i18n.I18n.text("connections.megabytes", "n" to value)
+  fun cacheUsage(used: String, limit: String) = I18n.text("connections.cacheUsage", "used" to used, "limit" to limit)
+  fun megabytes(value: Long) = I18n.text("connections.megabytes", "n" to value)
   val today = Tr("connections.today")
   val previousDay = Tr("connections.previousDay")
   val nextDay = Tr("connections.nextDay")

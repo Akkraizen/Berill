@@ -14,7 +14,7 @@ internal fun BooksStatistics(entries: List<Book>) {
   SectionCard(pluginI18n.text("books.stats.months")) {
     MonthlyActivityChart(
       entries.filter { it.normalizedStatus == DONE }.mapNotNull { it.finished.toDateOrNull() },
-      pluginI18n.text("books.stats.completed")
+      pluginI18n.text("books.stats.completed"),
     )
   }
 }

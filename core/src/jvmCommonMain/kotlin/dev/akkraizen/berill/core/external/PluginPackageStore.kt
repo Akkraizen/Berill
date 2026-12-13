@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.external
 
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.sdk.protocol.MANIFEST_FILE
 import dev.akkraizen.berill.sdk.protocol.PLUGIN_DEX
 import dev.akkraizen.berill.sdk.protocol.PLUGIN_JAR
@@ -53,6 +54,7 @@ abstract class PluginPackageStore(protected val dir: File, private val codeFile:
       .forEach { d ->
         when {
           File(d, REMOVE_MARKER).exists() -> d.deleteRecursively()
+
           d.name.endsWith(PENDING_SUFFIX) -> {
             val target = File(dir, d.name.removeSuffix(PENDING_SUFFIX))
             target.deleteRecursively()
@@ -62,20 +64,32 @@ abstract class PluginPackageStore(protected val dir: File, private val codeFile:
       }
   }
 
-  override fun installed(): List<PluginManifest> =
-    dir.listFiles()
-      .orEmpty()
-      .filter { it.isDirectory && !it.name.endsWith(PENDING_SUFFIX) && !File(it, REMOVE_MARKER).exists() }
-      .mapNotNull { d ->
-        runCatching { parseManifest(File(d, MANIFEST_FILE).readBytes()).takeIf { it.id == d.name } }.getOrNull()
-      }
+  override fun installed(): List<PluginManifest> = dir.listFiles()
+    .orEmpty()
+    .filter { it.isDirectory && !it.name.endsWith(PENDING_SUFFIX) && !File(it, REMOVE_MARKER).exists() }
+    .mapNotNull { d ->
+      runCatching { parseManifest(File(d, MANIFEST_FILE).readBytes()).takeIf { it.id == d.name } }.getOrNull()
+    }
 
   override fun inspect(bytes: ByteArray): PackageInspection {
     if (bytes.size > MAX_PACKAGE_BYTES)
-      return PackageInspection(null, listOf(dev.akkraizen.berill.api.i18n.I18n.text("diagnostics.PluginPackageStore.m0", "p0" to (MAX_PACKAGE_BYTES / 1024 / 1024))))
+      return PackageInspection(
+        null,
+        listOf(
+          I18n.text(
+            "diagnostics.PluginPackageStore.m0",
+            "p0" to (MAX_PACKAGE_BYTES / 1024 / 1024),
+          ),
+        ),
+      )
     val files = runCatching { readPackage(bytes) }
-      .getOrElse { return PackageInspection(null, listOf(dev.akkraizen.berill.api.i18n.I18n.text("diagnostics.PluginPackageStore.m1"))) }
-    val manifestBytes = files.manifest ?: return PackageInspection(null, listOf(dev.akkraizen.berill.api.i18n.I18n.text("diagnostics.PluginPackageStore.m2", "p0" to (MANIFEST_FILE))))
+      .getOrElse { return PackageInspection(null, listOf(I18n.text("diagnostics.PluginPackageStore.m1"))) }
+    val manifestBytes =
+      files.manifest
+        ?: return PackageInspection(
+          null,
+          listOf(I18n.text("diagnostics.PluginPackageStore.m2", "p0" to (MANIFEST_FILE))),
+        )
     val manifest = runCatching { parseManifest(manifestBytes) }
       .getOrElse { return PackageInspection(null, listOf("$MANIFEST_FILE: ${it.message?.take(200)}")) }
     return PackageInspection(manifest, manifest.problems() + codeProblems(files.code()))
@@ -83,7 +97,8 @@ abstract class PluginPackageStore(protected val dir: File, private val codeFile:
 
   override fun install(bytes: ByteArray): PackageInspection {
     val result = inspect(bytes)
-    if (!result.ok) return result
+    if (!result.ok)
+      return result
     val manifest = result.manifest!!
     val files = readPackage(bytes)
     val target = File(dir, manifest.id + PENDING_SUFFIX)
@@ -92,27 +107,28 @@ abstract class PluginPackageStore(protected val dir: File, private val codeFile:
     File(target, MANIFEST_FILE).writeBytes(files.manifest!!)
     File(target, codeFile).writeBytes(files.code()!!)
     val current = File(dir, manifest.id)
-    if (!current.exists()) target.renameTo(current)
+    if (!current.exists())
+      target.renameTo(current)
     File(current, REMOVE_MARKER).delete()
     return result
   }
 
   override fun uninstall(pluginId: String) {
     val d = File(dir, pluginId)
-    if (d.isDirectory) File(d, REMOVE_MARKER).writeText("")
+    if (d.isDirectory)
+      File(d, REMOVE_MARKER).writeText("")
     File(dir, pluginId + PENDING_SUFFIX).deleteRecursively()
   }
 
-  override fun pendingChanges(): Set<String> =
-    dir.listFiles()
-      .orEmpty()
-      .filter { it.isDirectory }
-      .mapNotNull { d ->
-        when {
-          d.name.endsWith(PENDING_SUFFIX) -> d.name.removeSuffix(PENDING_SUFFIX)
-          File(d, REMOVE_MARKER).exists() -> d.name
-          else -> null
-        }
+  override fun pendingChanges(): Set<String> = dir.listFiles()
+    .orEmpty()
+    .filter { it.isDirectory }
+    .mapNotNull { d ->
+      when {
+        d.name.endsWith(PENDING_SUFFIX) -> d.name.removeSuffix(PENDING_SUFFIX)
+        File(d, REMOVE_MARKER).exists() -> d.name
+        else -> null
       }
-      .toSet()
+    }
+    .toSet()
 }

@@ -2,8 +2,8 @@ package dev.akkraizen.berill.plugins.health.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -57,13 +57,18 @@ internal fun QuickVitalDialog(ctx: PluginContext, onDismiss: () -> Unit, onError
   val problem = draft.entry().problem()
   fun save(again: Boolean) {
     val entry = draft.entry()
-    if (entry.problem() != null) return
+    if (entry.problem() != null)
+      return
     try {
       saveQuickEntry(entries, collection, ctx.data.newId(), entry.copy(createdAt = nowMillis()))
       draft.clear()
-      if (!again) onDismiss()
-    } catch (e: CancellationException) { throw e }
-      catch (e: Exception) { onError(e) }
+      if (!again)
+        onDismiss()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      onError(e)
+    }
   }
   QuickActionDialog(HealthText.quickVitals(), Icons.Outlined.MonitorHeart, onDismiss) {
     QuickForm {
@@ -91,7 +96,8 @@ internal fun QuickWellbeingDialog(ctx: PluginContext, onDismiss: () -> Unit, onE
 
   fun addSymptom() {
     val name = symptom.trim()
-    if (name.isEmpty()) return
+    if (name.isEmpty())
+      return
     day = day.copy(symptoms = day.symptoms + Symptom(name, 1))
     symptom = ""
   }
@@ -101,10 +107,16 @@ internal fun QuickWellbeingDialog(ctx: PluginContext, onDismiss: () -> Unit, onE
       addSymptom()
       val key = date.toDateOrNull()?.toString() ?: return
       val value = day.copy(date = key, note = day.note?.trim()?.ifEmpty { null })
-      if (value.isEmpty) collection.delete(key) else collection.save(key, value)
+      if (value.isEmpty)
+        collection.delete(key)
+      else
+        collection.save(key, value)
       onDismiss()
-    } catch (e: CancellationException) { throw e }
-      catch (e: Exception) { onError(e) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      onError(e)
+    }
   }
 
   QuickActionDialog(HealthText.howAreYou(), Icons.Outlined.SentimentSatisfied, onDismiss) {
@@ -119,23 +131,29 @@ internal fun QuickWellbeingDialog(ctx: PluginContext, onDismiss: () -> Unit, onE
       RatingRow(HealthText.energy(), day.energy) { day = day.copy(energy = it) }
       Text(HealthText.symptoms(), style = MaterialTheme.typography.labelLarge)
       day.symptoms.forEachIndexed { index, item ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ChoiceChips(SEVERITIES.toList(), item.severity, ::severityLabel, { severity ->
-              day = day.copy(symptoms = day.symptoms.mapIndexed { i, s -> if (i == index) s.copy(severity = severity) else s })
-            })
-          }
-          IconButton(onClick = { day = day.copy(symptoms = day.symptoms.filterIndexed { i, _ -> i != index }) }) {
-            Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
+        SymptomRow(
+          item,
+          onSeverityChange = { day = day.withSymptomSeverity(index, it) },
+          onDelete = { day = day.copy(symptoms = day.symptoms.filterIndexed { i, _ -> i != index }) },
+        )
       }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BerillTextField(symptom, { symptom = it.take(80) }, label = { Text(HealthText.symptomName()) }, singleLine = true, modifier = Modifier.weight(1f), onSubmit = ::addSymptom)
+        BerillTextField(
+          symptom,
+          { symptom = it.take(80) },
+          label = { Text(HealthText.symptomName()) },
+          singleLine = true,
+          modifier = Modifier.weight(1f),
+          onSubmit = ::addSymptom,
+        )
         TextButton(onClick = ::addSymptom, enabled = symptom.isNotBlank()) { Text(HealthText.add()) }
       }
-      BerillTextField(day.note ?: "", { day = day.copy(note = it.take(1000)) }, label = { Text(HealthText.note()) }, modifier = Modifier.fillMaxWidth())
+      BerillTextField(
+        day.note ?: "",
+        { day = day.copy(note = it.take(1000)) },
+        label = { Text(HealthText.note()) },
+        modifier = Modifier.fillMaxWidth(),
+      )
       FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = onDismiss) { Text(UiText.cancel()) }
         FilledTonalButton(onClick = ::save, enabled = valid) { Text(HealthText.save()) }

@@ -15,6 +15,7 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import dev.akkraizen.berill.BerillApplication
 import dev.akkraizen.berill.MainActivity
 import dev.akkraizen.berill.api.i18n.I18n
@@ -26,9 +27,6 @@ import dev.akkraizen.berill.core.ui.theme.cachedAndroidAppearance
 import dev.akkraizen.berill.core.widgets.WidgetHub
 import dev.akkraizen.berill.core.widgets.WidgetInstance
 import dev.akkraizen.berill.core.widgets.WidgetText
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,6 +36,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.time.Duration
+import java.time.ZonedDateTime
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal object WidgetHost {
   val KEY = stringPreferencesKey("berill.widget.key")
@@ -86,28 +89,31 @@ internal object WidgetHost {
     prepared[glanceId.toString()]?.let { System.currentTimeMillis() - it < FRESH_MS } == true
 
   /** Rebuilds the content of one widget; returns false when it did not change. */
-  suspend fun prepare(context: Context, glanceId: GlanceId): Boolean =
-    withContext(Dispatchers.IO) {
-      prepareLanguage(context)
-      val hub = core(context).widgets
-      val instance = instanceOf(context, glanceId)
-      val content = if (instance == null) WidgetHub.notice(WidgetText.pickerTitle(), WidgetText.chooseHint()) else hub.content(instance)
-      val encoded = hub.encode(content)
-      var changed = false
-      updateAppWidgetState(context, glanceId) { prefs ->
-        if (prefs[CONTENT] != encoded) {
-          prefs[CONTENT] = encoded
-          changed = true
-        }
-        if (instance != null && prefs[KEY] != instance.key) prefs[KEY] = instance.key
+  suspend fun prepare(context: Context, glanceId: GlanceId): Boolean = withContext(Dispatchers.IO) {
+    prepareLanguage(context)
+    val hub = core(context).widgets
+    val instance = instanceOf(context, glanceId)
+    val content = if (instance ==
+      null
+    ) WidgetHub.notice(WidgetText.pickerTitle(), WidgetText.chooseHint()) else hub.content(instance)
+    val encoded = hub.encode(content)
+    var changed = false
+    updateAppWidgetState(context, glanceId) { prefs ->
+      if (prefs[CONTENT] != encoded) {
+        prefs[CONTENT] = encoded
+        changed = true
       }
-      prepared[glanceId.toString()] = System.currentTimeMillis()
-      changed
+      if (instance != null && prefs[KEY] != instance.key)
+        prefs[KEY] = instance.key
     }
+    prepared[glanceId.toString()] = System.currentTimeMillis()
+    changed
+  }
 
   suspend fun refresh(context: Context, glanceId: GlanceId, force: Boolean = true) {
     runCatching {
-      if (prepare(context, glanceId) || force) BerillGlanceWidget().update(context, glanceId)
+      if (prepare(context, glanceId) || force)
+        BerillGlanceWidget().update(context, glanceId)
     }.onFailure { AppLog.error("widgets", "refresh failed", it) }
   }
 
@@ -115,11 +121,12 @@ internal object WidgetHost {
     val manager = GlanceAppWidgetManager(context)
     val appWidgets = AppWidgetManager.getInstance(context)
     val result = mutableListOf<Pair<GlanceId, String?>>()
-    for (spec in WidgetCatalog.specs)
+    for (spec in WidgetCatalog.specs) {
       for (appWidgetId in appWidgets.getAppWidgetIds(ComponentName(context, spec.receiver))) {
         val glanceId = runCatching { manager.getGlanceIdBy(appWidgetId) }.getOrNull() ?: continue
         result += glanceId to spec.key
       }
+    }
     return result
   }
 
@@ -127,12 +134,16 @@ internal object WidgetHost {
 
   suspend fun refreshOne(context: Context, appWidgetId: Int) {
     val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull()
-    if (glanceId == null) refreshAll(context) else refreshLock.withLock { refresh(context, glanceId) }
+    if (glanceId == null)
+      refreshAll(context)
+    else
+      refreshLock.withLock { refresh(context, glanceId) }
   }
 
   /** Refreshes the widgets that read [collections] (all when null), redrawing only those whose content changed. */
   suspend fun refreshChanged(context: Context, collections: Set<String>?, force: Boolean = false) {
-    if (collections == null && !pendingAll.compareAndSet(false, true)) return
+    if (collections == null && !pendingAll.compareAndSet(false, true))
+      return
     try {
       refreshLock.withLock {
         pendingAll.set(false)
@@ -141,19 +152,21 @@ internal object WidgetHost {
           val key = fixedKey ?: runCatching {
             getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[KEY]
           }.getOrNull()
-          if (key == null || hub.affects(key, collections)) refresh(context, glanceId, force)
+          if (key == null || hub.affects(key, collections))
+            refresh(context, glanceId, force)
         }
       }
     } finally {
-      if (collections == null) pendingAll.set(false)
+      if (collections == null)
+        pendingAll.set(false)
     }
   }
 
   fun scheduleMidnight(context: Context) {
-    val now = java.time.ZonedDateTime.now()
+    val now = ZonedDateTime.now()
     val next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone).plusMinutes(1)
     val request = OneTimeWorkRequestBuilder<WidgetMidnightWorker>()
-      .setInitialDelay(java.time.Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
+      .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
       .build()
     WorkManager.getInstance(context).enqueueUniqueWork(MIDNIGHT_WORK, ExistingWorkPolicy.REPLACE, request)
   }
@@ -162,7 +175,10 @@ internal object WidgetHost {
     val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
     updateAppWidgetState(context, glanceId) { prefs ->
       prefs[KEY] = key
-      if (choice == null) prefs.remove(CHOICE) else prefs[CHOICE] = choice
+      if (choice == null)
+        prefs.remove(CHOICE)
+      else
+        prefs[CHOICE] = choice
       prefs.remove(STATE)
     }
     refresh(context, glanceId)
@@ -200,7 +216,10 @@ internal object WidgetHost {
     }
     if (state != null)
       updateAppWidgetState(context, glanceId) { prefs ->
-        if (state.isEmpty()) prefs.remove(STATE) else prefs[STATE] = encodeState(state)
+        if (state.isEmpty())
+          prefs.remove(STATE)
+        else
+          prefs[STATE] = encodeState(state)
       }
     if (effect is WidgetEffect.Refresh && effect.refreshAtMillis != null)
       scheduleRefresh(context, appWidgetId(context, glanceId), effect.refreshAtMillis!!)
@@ -211,9 +230,11 @@ internal object WidgetHost {
     val delay = (atMillis - System.currentTimeMillis()).coerceAtLeast(0)
     val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
       .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-      .setInputData(androidx.work.workDataOf(WidgetRefreshWorker.APP_WIDGET_ID to appWidgetId))
+      .setInputData(workDataOf(WidgetRefreshWorker.APP_WIDGET_ID to appWidgetId))
       .build()
-    WorkManager.getInstance(context).enqueueUniqueWork("berill-widget-$appWidgetId", ExistingWorkPolicy.REPLACE, request)
+    WorkManager.getInstance(
+      context,
+    ).enqueueUniqueWork("berill-widget-$appWidgetId", ExistingWorkPolicy.REPLACE, request)
   }
 
   fun openIntent(context: Context, appWidgetId: Int, action: WidgetAction, actionJson: String): Intent =

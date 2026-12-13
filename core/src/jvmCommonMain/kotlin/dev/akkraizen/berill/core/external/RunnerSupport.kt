@@ -24,12 +24,11 @@ internal class ThreadRunnerPlatform : RunnerPlatform {
     val queue = ArrayBlockingQueue<ToRunner.Reply>(1)
     slots[callId] = queue
     return object : ReplySlot {
-      override fun await(timeoutMs: Long): ToRunner.Reply? =
-        try {
-          queue.poll(timeoutMs, TimeUnit.MILLISECONDS)
-        } finally {
-          slots.remove(callId)
-        }
+      override fun await(timeoutMs: Long): ToRunner.Reply? = try {
+        queue.poll(timeoutMs, TimeUnit.MILLISECONDS)
+      } finally {
+        slots.remove(callId)
+      }
     }
   }
 

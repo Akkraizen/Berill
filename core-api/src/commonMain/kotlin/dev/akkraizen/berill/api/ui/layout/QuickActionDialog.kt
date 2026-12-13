@@ -20,13 +20,22 @@ import dev.akkraizen.berill.api.i18n.I18n
 fun QuickActionDialog(title: String, icon: ImageVector, onDismiss: () -> Unit, content: @Composable () -> Unit) {
   Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     BoxWithConstraints(Modifier.padding(16.dp).imePadding()) {
-      Surface(Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 800.dp)),
-        shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+      Surface(
+        Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 800.dp)),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+      ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-            IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, I18n.text("connections.close"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onDismiss) {
+              Icon(
+                Icons.Outlined.Close,
+                I18n.text("connections.close"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
           Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             content()
@@ -46,7 +55,10 @@ fun rememberPopupContext(ctx: PluginContext, onDismiss: () -> Unit): PluginConte
 
 /** Keeps the current page underneath a quick-action dialog. */
 fun popupContext(ctx: PluginContext, onDismiss: () -> Unit): PluginContext = object : PluginContext by ctx {
-    override val nav = object : Navigator by ctx.nav {
-      override fun back(): Boolean { onDismiss(); return true }
+  override val nav = object : Navigator by ctx.nav {
+    override fun back(): Boolean {
+      onDismiss()
+      return true
     }
   }
+}

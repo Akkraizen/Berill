@@ -28,7 +28,7 @@ fun Application.updatesModule(releases: Releases) {
     json(
       Json {
         explicitNulls = false
-      }
+      },
     )
   }
   install(StatusPages) {

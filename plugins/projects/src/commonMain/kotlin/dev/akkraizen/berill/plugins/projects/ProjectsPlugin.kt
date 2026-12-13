@@ -14,21 +14,22 @@ import dev.akkraizen.berill.plugins.projects.data.ChecklistMigration
 import dev.akkraizen.berill.plugins.projects.data.ProjectDays
 import dev.akkraizen.berill.plugins.projects.data.ProjectDeadlines
 import dev.akkraizen.berill.plugins.projects.data.ProjectSearch
-import dev.akkraizen.berill.plugins.projects.mcp.ProjectsMcp
+import dev.akkraizen.berill.plugins.projects.data.ProjectsToday
 import dev.akkraizen.berill.plugins.projects.i18n.ProjectsText
+import dev.akkraizen.berill.plugins.projects.mcp.ProjectsMcp
 import dev.akkraizen.berill.plugins.projects.ui.ActiveProjects
 import dev.akkraizen.berill.plugins.projects.ui.ProjectScreen
-import dev.akkraizen.berill.plugins.projects.ui.ProjectsSettings
 import dev.akkraizen.berill.plugins.projects.ui.ProjectsBoard
+import dev.akkraizen.berill.plugins.projects.ui.ProjectsSettings
 
 object ProjectsPlugin : BerillPlugin {
   override fun provides(ctx: PluginContext): List<Capability> = listOf(
     ProjectsMcp(ctx),
     ProjectDeadlines(ctx),
     ProjectDays(ctx),
-    dev.akkraizen.berill.plugins.projects.data.ProjectsToday(ctx),
+    ProjectsToday(ctx),
     ProjectSearch(ctx),
-    ChecklistMigration(ctx)
+    ChecklistMigration(ctx),
   )
 
   const val PROJECTS = "projects"

@@ -4,8 +4,6 @@ import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.sync.E2eState
 import dev.akkraizen.berill.core.sync.SyncState
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
-import java.io.File
-import kotlin.system.exitProcess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -13,6 +11,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
+import java.io.File
+import kotlin.system.exitProcess
 
 private const val USAGE = """Usage:
   berill-mcp [serve] [--data DIR] [--read-only]
@@ -38,7 +38,8 @@ internal class Arguments(args: Array<String>) {
       val arg = rest[i]
       require(arg.startsWith("--")) { "Unexpected argument `$arg`" }
       val name = arg.removePrefix("--")
-      if (name == "read-only" || name == "help") flags += name
+      if (name == "read-only" || name == "help")
+        flags += name
       else {
         require(i + 1 < rest.size) { "Missing value for $arg" }
         options[name] = rest[i + 1]
@@ -65,10 +66,15 @@ fun main(args: Array<String>) {
   val dir = arguments.option("data")?.let(::File) ?: defaultDataDirectory()
   val code = when (arguments.command) {
     "serve" -> serve(dir, arguments.flag("read-only"))
+
     "login" -> login(dir, arguments)
+
     "status" -> status(dir)
+
     "logout" -> logout(dir)
+
     "config" -> config(arguments)
+
     else -> {
       System.err.println("Unknown command `${arguments.command}`\n\n${usage()}")
       2
@@ -81,7 +87,8 @@ private fun serve(dir: File, readOnly: Boolean): Int = runBlocking {
   val protocolOut = System.out
   System.setOut(System.err)
   val core = openCore(dir)
-  if (core.sync.serverUrl() != null) core.sync.start()
+  if (core.sync.serverUrl() != null)
+    core.sync.start()
   val server = createBerillServer(BerillTools(core), readOnly)
   val transport = StdioServerTransport(System.`in`.asSource().buffered(), protocolOut.asSink().buffered())
   val closed = CompletableDeferred<Unit>()
@@ -130,12 +137,18 @@ private fun usage(): String = USAGE.replace("CLIENTS", McpClient.entries.joinToS
 
 private fun config(arguments: Arguments): Int {
   val extra = buildList {
-    if (arguments.flag("read-only")) add("--read-only")
-    arguments.option("data")?.let { add("--data"); add(File(it).absolutePath) }
+    if (arguments.flag("read-only"))
+      add("--read-only")
+    arguments.option("data")?.let {
+      add("--data")
+      add(File(it).absolutePath)
+    }
   }
   val launch = launcher()?.let { script ->
-    if (script.endsWith(".bat", ignoreCase = true)) McpLaunch.Stdio("cmd", listOf("/c", script) + extra)
-    else McpLaunch.Stdio(script, extra)
+    if (script.endsWith(".bat", ignoreCase = true))
+      McpLaunch.Stdio("cmd", listOf("/c", script) + extra)
+    else
+      McpLaunch.Stdio(script, extra)
   } ?: McpLaunch.Stdio("berill-mcp", extra)
   val name = arguments.option("client")
   if (name != null) {
@@ -155,7 +168,8 @@ private fun config(arguments: Arguments): Int {
 }
 
 private fun launcher(): String? {
-  val jar = runCatching { File(Arguments::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull() ?: return null
+  val jar =
+    runCatching { File(Arguments::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull() ?: return null
   val home = jar.parentFile?.parentFile ?: return null
   val windows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
   return File(home, "bin/" + if (windows) "berill-mcp.bat" else "berill-mcp").takeIf { it.isFile }?.absolutePath
@@ -182,9 +196,11 @@ private suspend fun awaitSync(core: BerillCore): Boolean {
         else -> delay(200)
       }
     }
-    @Suppress("UNREACHABLE_CODE") null
+    @Suppress("UNREACHABLE_CODE")
+    null
   }
-  if (state == null) System.err.println("Sync did not finish within 2 minutes.")
+  if (state == null)
+    System.err.println("Sync did not finish within 2 minutes.")
   return state is SyncState.Done
 }
 
@@ -202,7 +218,8 @@ private fun describe(core: BerillCore): String {
 
 private fun prompt(text: String, secret: Boolean): String? {
   val console = System.console()
-  if (console != null) return if (secret) console.readPassword(text)?.let(::String) else console.readLine(text)
+  if (console != null)
+    return if (secret) console.readPassword(text)?.let(::String) else console.readLine(text)
   System.err.print(text)
   return readlnOrNull()
 }

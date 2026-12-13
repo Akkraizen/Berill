@@ -42,7 +42,7 @@ private enum class Step {
   Theme,
   Accent,
   Sections,
-  Done
+  Done,
 }
 
 @Composable
@@ -57,7 +57,7 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
   Surface(
     Modifier.fillMaxSize(),
     color = MaterialTheme.colorScheme.surface,
-    contentColor = MaterialTheme.colorScheme.onSurface
+    contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Box(Modifier.fillMaxSize()) {
       AnimatedBackdrop(Modifier.matchParentSize())
@@ -65,7 +65,7 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
         Row(
           Modifier.fillMaxWidth()
             .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-          verticalAlignment = Alignment.CenterVertically
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           StepIndicator(step, steps.size, Modifier.weight(1f))
           if (current != Step.Done)
@@ -75,7 +75,7 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
           targetState = step,
           transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
           modifier = Modifier.weight(1f).fillMaxWidth(),
-          label = "onboarding-step"
+          label = "onboarding-step",
         ) { s ->
           Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -83,7 +83,7 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
                 .fillMaxSize()
                 .mouseScrollable(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
-              verticalArrangement = Arrangement.spacedBy(20.dp)
+              verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
               when (steps[s.coerceIn(0, steps.lastIndex)]) {
                 Step.Welcome -> WelcomeStep(core)
@@ -97,7 +97,7 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
         }
         Row(
           Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
-          verticalAlignment = Alignment.CenterVertically
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           AnimatedVisibility(visible = step > 0 && current != Step.Done) {
             TextButton(onClick = { step-- }) {
@@ -113,12 +113,12 @@ internal fun Onboarding(core: BerillCore, onFinish: () -> Unit) {
                 Step.Welcome -> OnboardingText.start()
                 Step.Done -> OnboardingText.open()
                 else -> OnboardingText.next()
-              }
+              },
             )
             Spacer(Modifier.width(8.dp))
             Ic(
               if (current == Step.Done) Icons.Outlined.Check else BerillIcons.Forward,
-              size = 18.dp
+              size = 18.dp,
             )
           }
         }

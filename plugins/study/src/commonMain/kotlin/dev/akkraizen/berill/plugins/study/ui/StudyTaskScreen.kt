@@ -1,6 +1,7 @@
 package dev.akkraizen.berill.plugins.study.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +27,7 @@ import dev.akkraizen.berill.api.ui.layout.DetailHeader
 import dev.akkraizen.berill.api.ui.layout.FieldsRow
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.layout.TwoPane
-import dev.akkraizen.berill.api.ui.selection.ChoiceChips
+import dev.akkraizen.berill.api.ui.selection.BerillTabs
 import dev.akkraizen.berill.api.ui.selection.DropdownField
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.study.data.SUBMITTED
@@ -67,15 +68,15 @@ internal fun TaskScreen(ctx: PluginContext, id: String) {
     item {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        ChoiceChips(
-          TASK_STATUSES,
-          t.normalizedStatus,
-          { StudyText.statusLabel(it) },
-          { s -> update { it.copy(status = s) } },
+        BerillTabs(
+          TASK_STATUSES.map { StudyText.statusLabel(it) },
+          TASK_STATUSES.indexOf(t.normalizedStatus).coerceAtLeast(0),
+          { i -> update { it.copy(status = TASK_STATUSES[i]) } },
           Modifier.weight(1f),
-          icon = ::statusIcon
+          contentPadding = PaddingValues(0.dp),
+          icons = TASK_STATUSES.map(::statusIcon),
         )
         if (t.normalizedStatus != SUBMITTED)
           Text(info.label, color = info.tone.color(), style = MaterialTheme.typography.titleSmall)
@@ -88,7 +89,7 @@ internal fun TaskScreen(ctx: PluginContext, id: String) {
             BodyEditor(
               t.body ?: "",
               { v -> update { it.copy(body = v.ifBlank { null }) } },
-              StudyText.taskBodyPlaceholder()
+              StudyText.taskBodyPlaceholder(),
             )
           }
         },
@@ -97,7 +98,7 @@ internal fun TaskScreen(ctx: PluginContext, id: String) {
             CommitTextField(
               t.title,
               { v -> update { it.copy(title = v.trim()) } },
-              StudyText.name()
+              StudyText.name(),
             )
             DropdownField(
               StudyText.subject(),
@@ -105,7 +106,7 @@ internal fun TaskScreen(ctx: PluginContext, id: String) {
               t.subject ?: NO_SUBJECT,
               { it },
               { s -> update { it.copy(subject = s.takeIf { v -> v != NO_SUBJECT }) } },
-              Modifier.fillMaxWidth()
+              Modifier.fillMaxWidth(),
             )
             DropdownField(
               StudyText.type(),
@@ -113,22 +114,22 @@ internal fun TaskScreen(ctx: PluginContext, id: String) {
               t.type,
               { it },
               { v -> update { it.copy(type = v) } },
-              Modifier.fillMaxWidth()
+              Modifier.fillMaxWidth(),
             )
             FieldsRow(minItemWidth = 160.dp) {
               DateField(
                 t.deadline,
                 { v -> update { it.copy(deadline = v) } },
-                StudyText.deadline()
+                StudyText.deadline(),
               )
               CommitTextField(
                 t.grade ?: "",
                 { v -> update { it.copy(grade = v.trim().ifEmpty { null }) } },
-                StudyText.gradeLabel()
+                StudyText.gradeLabel(),
               )
             }
           }
-        }
+        },
       )
     }
   }

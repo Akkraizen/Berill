@@ -2,6 +2,7 @@ package dev.akkraizen.berill.plugins.languages.i18n
 
 import dev.akkraizen.berill.plugins.languages.data.PHRASES_SECTION
 import dev.akkraizen.berill.plugins.languages.data.WORDS_SECTION
+import dev.akkraizen.berill.plugins.languages.data.WordSection
 import dev.akkraizen.berill.plugins.languages.data.lessons
 import dev.akkraizen.berill.plugins.languages.data.words
 
@@ -19,18 +20,23 @@ internal object LanguagesText {
   val language = pluginI18n.tr("languages.language")
   val dictionaryEmpty = pluginI18n.tr("languages.dictionaryEmpty")
 
-  fun sectionLabel(section: dev.akkraizen.berill.plugins.languages.data.WordSection): String =
-    when (section) {
-      WORDS_SECTION -> pluginI18n.tr("languages.sectionLabel")()
-      PHRASES_SECTION -> pluginI18n.tr("languages.sectionLabel.2")()
-      else -> section.name
-    }
+  fun sectionLabel(section: WordSection): String = when (section) {
+    WORDS_SECTION -> pluginI18n.tr("languages.sectionLabel")()
+    PHRASES_SECTION -> pluginI18n.tr("languages.sectionLabel.2")()
+    else -> section.name
+  }
 
   val studiedLanguages = pluginI18n.tr("languages.studiedLanguages")
   val listEmpty =
     pluginI18n.tr("languages.listEmpty")
 
-  fun languageSummary(code: String, lessonWord: String, words: Int, lessons: Int) = pluginI18n.tr("languages.languageSummary", "code" to code, "lessonWord" to lessonWord, "words" to words, "lessons" to lessons)
+  fun languageSummary(code: String, lessonWord: String, words: Int, lessons: Int) = pluginI18n.tr(
+    "languages.languageSummary",
+    "code" to code,
+    "lessonWord" to lessonWord,
+    "words" to words,
+    "lessons" to lessons,
+  )
 
   val codeHint = pluginI18n.tr("languages.codeHint")
   val hiddenRecords = pluginI18n.tr("languages.hiddenRecords")
@@ -47,7 +53,12 @@ internal object LanguagesText {
 
   val removeNoRecords = pluginI18n.tr("languages.removeNoRecords")
 
-  fun removeWithRecords(records: Int, code: String) = pluginI18n.tr("languages.removeWithRecords.2", "records" to records, "code" to code, "p2" to pluginI18n.plural("languages.removeWithRecords", records))
+  fun removeWithRecords(records: Int, code: String) = pluginI18n.tr(
+    "languages.removeWithRecords.2",
+    "records" to records,
+    "code" to code,
+    "p2" to pluginI18n.plural("languages.removeWithRecords", records),
+  )
 
   val deleteWithRecords = pluginI18n.tr("languages.deleteWithRecords")
   val remove = pluginI18n.tr("languages.remove")

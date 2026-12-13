@@ -28,9 +28,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,14 +41,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
-import kotlin.math.ceil
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogModalityType
@@ -62,6 +61,7 @@ import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import kotlin.math.ceil
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -70,7 +70,7 @@ internal fun TrayMenuWindow(
   appearance: Appearance,
   onDismiss: () -> Unit,
   onOpen: () -> Unit,
-  onExit: () -> Unit
+  onExit: () -> Unit,
 ) {
   var measuredSize by remember { mutableStateOf<IntSize?>(null) }
   val menuSize = measuredSize ?: IntSize(1, 1)
@@ -85,14 +85,17 @@ internal fun TrayMenuWindow(
       anchor,
       menuSize,
       IntRect(
-        bounds.x + insets.left, bounds.y + insets.top,
-        bounds.x + bounds.width - insets.right, bounds.y + bounds.height - insets.bottom
-      )
+        bounds.x + insets.left,
+        bounds.y + insets.top,
+        bounds.x + bounds.width - insets.right,
+        bounds.y + bounds.height - insets.bottom,
+      ),
     )
   }
   val dialogState = rememberDialogState(
-    width = menuSize.width.dp, height = menuSize.height.dp,
-    position = WindowPosition(position.x.dp, position.y.dp)
+    width = menuSize.width.dp,
+    height = menuSize.height.dp,
+    position = WindowPosition(position.x.dp, position.y.dp),
   )
   LaunchedEffect(position, menuSize) {
     dialogState.size = DpSize(menuSize.width.dp, menuSize.height.dp)
@@ -113,7 +116,7 @@ internal fun TrayMenuWindow(
         onDismiss()
         true
       } else false
-    }
+    },
   ) {
     val currentDismiss by rememberUpdatedState(onDismiss)
     DisposableEffect(window) {
@@ -146,20 +149,20 @@ internal fun TrayMenuContent(onOpen: () -> Unit, onExit: () -> Unit) {
       shape = RoundedCornerShape(18.dp),
       color = colors.background,
       border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
-      shadowElevation = 8.dp
+      shadowElevation = 8.dp,
     ) {
       Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TrayMenuAction(
           TrayText.open(),
           Icons.AutoMirrored.Outlined.OpenInNew,
           primary = true,
-          onClick = onOpen
+          onClick = onOpen,
         )
         TrayMenuAction(
           TrayText.exit(),
           Icons.AutoMirrored.Outlined.ExitToApp,
           danger = true,
-          onClick = onExit
+          onClick = onExit,
         )
       }
     }
@@ -172,7 +175,7 @@ private fun TrayMenuAction(
   icon: ImageVector,
   primary: Boolean = false,
   danger: Boolean = false,
-  onClick: () -> Unit
+  onClick: () -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
   val hovered by interaction.collectIsHoveredAsState()
@@ -199,11 +202,11 @@ private fun TrayMenuAction(
         interactionSource = interaction,
         indication = null,
         role = Role.Button,
-        onClick = onClick
+        onClick = onClick,
       )
       .padding(horizontal = 10.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(18.dp))
     Text(
@@ -211,7 +214,7 @@ private fun TrayMenuAction(
       style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
       color = foreground,
       maxLines = 1,
-      softWrap = false
+      softWrap = false,
     )
   }
 }
@@ -229,7 +232,7 @@ internal fun trayMenuSize(): IntSize {
     val actionHeight = maxOf(labels.maxOf { it.height }.toDp(), 18.dp) + 18.dp
     IntSize(
       ceil((actionWidth + 48.dp).value).toInt().coerceAtLeast(180),
-      ceil((actionHeight * 2 + 44.dp).value).toInt()
+      ceil((actionHeight * 2 + 44.dp).value).toInt(),
     )
   }
 }

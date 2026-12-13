@@ -44,7 +44,7 @@ import dev.akkraizen.berill.core.ui.theme.supportsDynamicColor
 internal fun AccentSwatches(selected: String, onSelect: (String) -> Unit) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     ACCENT_PRESETS.forEach { (name, accent) ->
       val color = accentSwatch(accent) ?: MaterialTheme.colorScheme.primary
@@ -52,7 +52,7 @@ internal fun AccentSwatches(selected: String, onSelect: (String) -> Unit) {
         name(),
         Brush.linearGradient(listOf(color, color)),
         color,
-        selected.equals(accent, ignoreCase = true)
+        selected.equals(accent, ignoreCase = true),
       ) {
         onSelect(accent)
       }
@@ -64,7 +64,7 @@ internal fun AccentSwatches(selected: String, onSelect: (String) -> Unit) {
         Brush.sweepGradient(listOf(c.primary, c.tertiary, c.secondary, c.primary)),
         c.primary,
         selected == Appearance.ACCENT_DYNAMIC,
-        icon = Icons.Outlined.Wallpaper
+        icon = Icons.Outlined.Wallpaper,
       ) {
         onSelect(Appearance.ACCENT_DYNAMIC)
       }
@@ -79,19 +79,19 @@ private fun Swatch(
   base: Color,
   selected: Boolean,
   icon: ImageVector? = null,
-  onClick: () -> Unit
+  onClick: () -> Unit,
 ) {
   val scale by
-  animateFloatAsState(
-    if (selected) 1.08f else 1f,
-    BerillMotion.fastSpatial(),
-    label = "swatch-scale"
-  )
+    animateFloatAsState(
+      if (selected) 1.08f else 1f,
+      BerillMotion.fastSpatial(),
+      label = "swatch-scale",
+    )
   val mark = if (base.luminance() > 0.5f) Color.Black else Color.White
   Column(
     Modifier.width(72.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(6.dp)
+    verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Box(
       Modifier.size(52.dp)
@@ -102,13 +102,15 @@ private fun Swatch(
         .clip(CircleShape)
         .background(fill)
         .interactive(CircleShape, onClick = onClick),
-      contentAlignment = Alignment.Center
+      contentAlignment = Alignment.Center,
     ) {
-      if (icon != null && !selected) Icon(icon, contentDescription = null, tint = mark)
+      if (icon != null && !selected)
+        Icon(icon, contentDescription = null, tint = mark)
+      // Qualified on purpose: unqualified, the call resolves to the outer Row/Column scope overload.
       androidx.compose.animation.AnimatedVisibility(
         visible = selected,
         enter = scaleIn(BerillMotion.fastSpatial()) + fadeIn(),
-        exit = scaleOut() + fadeOut()
+        exit = scaleOut() + fadeOut(),
       ) {
         Icon(Icons.Outlined.Check, contentDescription = null, tint = mark)
       }
@@ -118,7 +120,7 @@ private fun Swatch(
       style = MaterialTheme.typography.labelSmall,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      textAlign = TextAlign.Center
+      textAlign = TextAlign.Center,
     )
   }
 }

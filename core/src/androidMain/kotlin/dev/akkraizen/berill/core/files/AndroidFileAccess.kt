@@ -14,15 +14,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.akkraizen.berill.api.FileAccess
 import dev.akkraizen.berill.api.PickedFile
-import java.io.ByteArrayOutputStream
-import kotlin.coroutines.resume
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import kotlin.coroutines.resume
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 object DocumentPicker {
   internal var folderLaunch: (() -> Unit)? = null
@@ -34,7 +34,8 @@ object DocumentPicker {
 
   fun register(activity: ComponentActivity) {
     val saver = activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-      savePending?.invoke(uri); savePending = null
+      savePending?.invoke(uri)
+      savePending = null
     }
     saveLaunch = { saver.launch(it) }
     val launcher = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -64,10 +65,12 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
       }
     } ?: return@withLock false
     withContext(Dispatchers.IO) {
-      context.contentResolver.openOutputStream(uri)?.use { it.write(bytes); true } ?: false
+      context.contentResolver.openOutputStream(uri)?.use {
+        it.write(bytes)
+        true
+      } ?: false
     }
   }
-
 
   override suspend fun pickImage(maxSide: Int): PickedFile? = imageMutex.withLock {
     require(maxSide > 0)
@@ -78,7 +81,8 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
         ImagePicker.pending = callback
         cont.invokeOnCancellation {
           Handler(Looper.getMainLooper()).post {
-            if (ImagePicker.pending === callback) ImagePicker.finish(null)
+            if (ImagePicker.pending === callback)
+              ImagePicker.finish(null)
           }
         }
         launch()
@@ -118,9 +122,11 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
         val buffer = ByteArray(64 * 1024)
         while (true) {
           val n = input.read(buffer)
-          if (n < 0) break
+          if (n < 0)
+            break
           out.write(buffer, 0, n)
-          if (out.size() > maxBytes) return@withContext null
+          if (out.size() > maxBytes)
+            return@withContext null
         }
         out.toByteArray()
       } ?: return@withContext null
@@ -138,12 +144,16 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
       }
     } ?: return null
     // Keeps access after restarts, so scheduled exports can write without asking.
-    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    context.contentResolver.takePersistableUriPermission(
+      uri,
+      Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+    )
     return uri.toString()
   }
 
-  override fun folderLabel(folder: String): String =
-    runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(folder)).substringAfter(':').ifEmpty { folder } }.getOrDefault(folder)
+  override fun folderLabel(folder: String): String = runCatching {
+    DocumentsContract.getTreeDocumentId(Uri.parse(folder)).substringAfter(':').ifEmpty { folder }
+  }.getOrDefault(folder)
 
   private fun treeDocument(folder: String): Uri {
     val tree = Uri.parse(folder)
@@ -153,22 +163,34 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
   private fun children(folder: String): List<Pair<String, String>> {
     val tree = Uri.parse(folder)
     val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-    val projection = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+    val projection =
+      arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
     return context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
       buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1)) }
     }.orEmpty()
   }
 
-  override suspend fun writeToFolder(folder: String, name: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
-    val document = DocumentsContract.createDocument(context.contentResolver, treeDocument(folder), "application/zip", name) ?: return@withContext false
-    context.contentResolver.openOutputStream(document, "w")?.use { it.write(bytes); true } ?: false
-  }
+  override suspend fun writeToFolder(folder: String, name: String, bytes: ByteArray): Boolean =
+    withContext(Dispatchers.IO) {
+      val document =
+        DocumentsContract.createDocument(context.contentResolver, treeDocument(folder), "application/zip", name)
+          ?: return@withContext false
+      context.contentResolver.openOutputStream(document, "w")?.use {
+        it.write(bytes)
+        true
+      } ?: false
+    }
 
-  override suspend fun listFolder(folder: String): List<String> = withContext(Dispatchers.IO) { children(folder).map { it.second } }
+  override suspend fun listFolder(folder: String): List<String> = withContext(Dispatchers.IO) {
+    children(folder).map { it.second }
+  }
 
   override suspend fun deleteFromFolder(folder: String, name: String): Boolean = withContext(Dispatchers.IO) {
     val id = children(folder).firstOrNull { it.second == name }?.first ?: return@withContext false
-    DocumentsContract.deleteDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(Uri.parse(folder), id))
+    DocumentsContract.deleteDocument(
+      context.contentResolver,
+      DocumentsContract.buildDocumentUriUsingTree(Uri.parse(folder), id),
+    )
   }
 
   private fun decode(uri: Uri, maxSide: Int): Bitmap? {
@@ -178,7 +200,7 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
         val scale = minOf(1.0, maxSide.toDouble() / max(info.size.width, info.size.height))
         decoder.setTargetSize(
           (info.size.width * scale).roundToInt().coerceAtLeast(1),
-          (info.size.height * scale).roundToInt().coerceAtLeast(1)
+          (info.size.height * scale).roundToInt().coerceAtLeast(1),
         )
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
       }
@@ -188,15 +210,17 @@ internal class AndroidFileAccess(private val context: Context) : FileAccess {
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1
     while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-      ?: return null
+    val decoded =
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        ?: return null
     val scale = minOf(1.0, maxSide.toDouble() / max(decoded.width, decoded.height))
-    if (scale >= 1.0) return decoded
+    if (scale >= 1.0)
+      return decoded
     return Bitmap.createScaledBitmap(
       decoded,
       (decoded.width * scale).roundToInt().coerceAtLeast(1),
       (decoded.height * scale).roundToInt().coerceAtLeast(1),
-      true
+      true,
     ).also { if (it !== decoded) decoded.recycle() }
   }
 }

@@ -1,7 +1,8 @@
 package dev.akkraizen.berill.core.connections
 
-import dev.akkraizen.berill.core.notifications.*
 import dev.akkraizen.berill.api.Reminder
+import dev.akkraizen.berill.core.notifications.*
+import java.awt.EventQueue
 import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.util.Timer
@@ -20,15 +21,20 @@ class DesktopReminderScheduler : ReminderScheduler {
     val ids = reminders.map { it.id }.toSet()
     (groups[group].orEmpty() - ids).forEach(::cancel)
     for (reminder in reminders) {
-      if (tasks[reminder.id]?.first == reminder) continue
+      if (tasks[reminder.id]?.first == reminder)
+        continue
       cancel(reminder.id)
       val task = object : TimerTask() { override fun run() {
-        if (SystemTray.isSupported()) java.awt.EventQueue.invokeLater {
-          val policy = preferences
-          if (policy.allows(reminder) && reminder.owner()?.let { activePlugins?.contains(it) } != false) {
-            val silent = policy.silent(reminder, System.currentTimeMillis())
-            if (!silent) SystemTray.getSystemTray().trayIcons.firstOrNull()?.displayMessage(reminder.title, reminder.body, TrayIcon.MessageType.INFO)
-            else SilentDesktopNotification.show(reminder.title, reminder.body)
+        if (SystemTray.isSupported()) {
+          EventQueue.invokeLater {
+            val policy = preferences
+            if (policy.allows(reminder) && reminder.owner()?.let { activePlugins?.contains(it) } != false) {
+              val silent = policy.silent(reminder, System.currentTimeMillis())
+              if (!silent)
+                SystemTray.getSystemTray().trayIcons.firstOrNull()?.displayMessage(reminder.title, reminder.body, TrayIcon.MessageType.INFO)
+              else
+                SilentDesktopNotification.show(reminder.title, reminder.body)
+            }
           }
         }
       } }

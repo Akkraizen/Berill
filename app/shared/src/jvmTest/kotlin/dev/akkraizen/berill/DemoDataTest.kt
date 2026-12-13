@@ -3,25 +3,31 @@ package dev.akkraizen.berill
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.db.BerillDatabase
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class DemoDataTest {
   private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val core: BerillCore
 
-  init { BerillDatabase.Schema.create(driver); core = BerillCore(driver, BerillPlugins, scope) }
+  init {
+    BerillDatabase.Schema.create(driver)
+    core = BerillCore(driver, BerillPlugins, scope)
+  }
 
-  @AfterTest fun close() { scope.cancel(); driver.close() }
+  @AfterTest fun close() {
+    scope.cancel()
+    driver.close()
+  }
 
   @Test
   fun seedsEveryPluginOnceAndSkipsOnboarding() {

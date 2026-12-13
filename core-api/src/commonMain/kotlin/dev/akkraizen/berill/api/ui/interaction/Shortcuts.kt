@@ -65,11 +65,16 @@ data class ShortcutChord(val key: ShortcutKey, val ctrl: Boolean = false, val al
   val shift: Boolean = false, val meta: Boolean = false, val primary: Boolean = false) {
   val valid: Boolean get() = !(primary && (ctrl || meta)) && (ctrl || alt || meta || primary || key.name.startsWith("F") && key.name.drop(1).toIntOrNull() != null)
   fun label(): String = buildList {
-    if (primary) add("Ctrl/Cmd")
-    if (ctrl) add("Ctrl")
-    if (meta) add("Cmd")
-    if (alt) add("Alt")
-    if (shift) add("Shift")
+    if (primary)
+      add("Ctrl/Cmd")
+    if (ctrl)
+      add("Ctrl")
+    if (meta)
+      add("Cmd")
+    if (alt)
+      add("Alt")
+    if (shift)
+      add("Shift")
     add(key.label)
   }.joinToString("+")
   fun matches(key: ShortcutKey, ctrl: Boolean, alt: Boolean, shift: Boolean, meta: Boolean): Boolean =
@@ -87,7 +92,8 @@ data class ShortcutChord(val key: ShortcutKey, val ctrl: Boolean = false, val al
       val parts = label.split('+')
       val key = ShortcutKey.entries.firstOrNull { it.label.equals(parts.last(), true) } ?: return null
       val mods = parts.dropLast(1).map { it.lowercase() }
-      if (mods.any { it !in listOf("ctrl", "cmd", "alt", "option", "shift", "ctrl/cmd") }) return null
+      if (mods.any { it !in listOf("ctrl", "cmd", "alt", "option", "shift", "ctrl/cmd") })
+        return null
       return ShortcutChord(key, "ctrl" in mods, "alt" in mods || "option" in mods, "shift" in mods, "cmd" in mods, "ctrl/cmd" in mods).takeIf { it.valid }
     }
   }

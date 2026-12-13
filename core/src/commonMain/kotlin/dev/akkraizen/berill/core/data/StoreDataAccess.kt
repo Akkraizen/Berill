@@ -18,10 +18,8 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class StoreDataAccess(private val store: LocalStore) : DataAccess {
-  override fun <T> collection(
-    name: String,
-    serializer: KSerializer<T>
-  ): DataCollection<T> = TypedCollection(store, name, serializer)
+  override fun <T> collection(name: String, serializer: KSerializer<T>): DataCollection<T> =
+    TypedCollection(store, name, serializer)
 
   override fun raw(name: String): RawCollection = StoreRawCollection(store, name)
 
@@ -32,15 +30,14 @@ class StoreDataAccess(private val store: LocalStore) : DataAccess {
 class TypedCollection<T>(
   private val store: LocalStore,
   override val name: String,
-  private val serializer: KSerializer<T>
+  private val serializer: KSerializer<T>,
 ) : DataCollection<T> {
   override fun observe(): Flow<List<Item<T>>> = store.observe(name).map { records -> records.mapNotNull(::decode) }
 
-  override fun observe(id: String): Flow<T?> =
-    store
-      .observe(name)
-      .map { records -> records.firstOrNull { it.id == id }?.let(::decode)?.value }
-      .distinctUntilChanged()
+  override fun observe(id: String): Flow<T?> = store
+    .observe(name)
+    .map { records -> records.firstOrNull { it.id == id }?.let(::decode)?.value }
+    .distinctUntilChanged()
 
   override fun get(id: String): T? = store.get(name, id)?.takeUnless { it.deleted }?.let(::decode)?.value
 
@@ -56,9 +53,13 @@ class TypedCollection<T>(
    * newer client, a lenient number) survive edits of other fields.
    */
   private fun changedFields(current: SyncRecord?, next: JsonObject): JsonObject {
-    if (current == null || current.deleted) return next
-    val normalized = runCatching { json.encodeToJsonElement(serializer, json.decodeFromJsonElement(serializer, current.fields)).jsonObject }
-      .getOrNull() ?: return next
+    if (current == null || current.deleted)
+      return next
+    val normalized =
+      runCatching {
+        json.encodeToJsonElement(serializer, json.decodeFromJsonElement(serializer, current.fields)).jsonObject
+      }
+        .getOrNull() ?: return next
     return JsonObject(next.filter { (key, value) -> key !in current.fields || normalized[key] != value })
   }
 
@@ -82,7 +83,8 @@ class TypedCollection<T>(
 class StoreRawCollection(private val store: LocalStore, override val name: String) : RawCollection {
   override fun createIfAbsent(id: String, fields: JsonObject): Boolean = store.createIfAbsent(name, id, fields)
 
-  override fun mutateIfCurrent(id: String, expected: kotlinx.serialization.json.JsonObject, patch: kotlinx.serialization.json.JsonObject?, delete: Boolean): Boolean = store.mutateIfCurrent(name, id, expected, patch, delete)
+  override fun mutateIfCurrent(id: String, expected: JsonObject, patch: JsonObject?, delete: Boolean): Boolean =
+    store.mutateIfCurrent(name, id, expected, patch, delete)
 
   override fun patchIfCurrent(id: String, field: String, expected: JsonElement, value: JsonElement): Boolean =
     store.putIfCurrent(name, id, field, expected, value)
@@ -92,9 +94,13 @@ class StoreRawCollection(private val store: LocalStore, override val name: Strin
   override fun search(query: String, limit: Int): List<RawRecord>? =
     store.search(query, setOf(name), limit)?.map { RawRecord(it.id, it.fields) }
 
-  override fun observe(): Flow<List<RawRecord>> = store.observe(name).map { records -> records.map { RawRecord(it.id, it.fields) } }
+  override fun observe(): Flow<List<RawRecord>> = store.observe(name).map { records ->
+    records.map { RawRecord(it.id, it.fields) }
+  }
 
-  override fun get(id: String): RawRecord? = store.get(name, id)?.takeUnless { it.deleted }?.let { RawRecord(it.id, it.fields) }
+  override fun get(id: String): RawRecord? = store.get(name, id)?.takeUnless {
+    it.deleted
+  }?.let { RawRecord(it.id, it.fields) }
 
   override fun all(): List<RawRecord> = store.list(name).filterNot { it.deleted }.map { RawRecord(it.id, it.fields) }
 

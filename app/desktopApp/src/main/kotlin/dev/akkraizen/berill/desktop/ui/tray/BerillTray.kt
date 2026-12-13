@@ -9,16 +9,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.isTraySupported
+import dev.akkraizen.berill.core.DesktopProfile
 import dev.akkraizen.berill.core.ui.theme.Appearance
 import dev.akkraizen.berill.desktop.ui.BerillIcon
 
 @Composable
-internal fun ApplicationScope.BerillTray(
-  appearance: Appearance,
-  onOpen: () -> Unit,
-  onExit: () -> Unit
-) {
-  if (!isTraySupported) return
+internal fun ApplicationScope.BerillTray(appearance: Appearance, onOpen: () -> Unit, onExit: () -> Unit) {
+  if (!isTraySupported)
+    return
   var menuAnchor by remember { mutableStateOf<IntOffset?>(null) }
   val open = {
     menuAnchor = null
@@ -27,9 +25,9 @@ internal fun ApplicationScope.BerillTray(
   val windows = remember { System.getProperty("os.name").startsWith("Windows") }
   if (windows) {
     TrayPointerEvents { menuAnchor = it }
-    Tray(icon = BerillIcon, tooltip = if (dev.akkraizen.berill.core.DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open)
+    Tray(icon = BerillIcon, tooltip = if (DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open)
   } else {
-    Tray(icon = BerillIcon, tooltip = if (dev.akkraizen.berill.core.DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open) {
+    Tray(icon = BerillIcon, tooltip = if (DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open) {
       Item(TrayText.open(), onClick = open)
       Separator()
       Item(TrayText.exit(), onClick = onExit)
@@ -44,7 +42,7 @@ internal fun ApplicationScope.BerillTray(
       onExit = {
         menuAnchor = null
         onExit()
-      }
+      },
     )
   }
 }

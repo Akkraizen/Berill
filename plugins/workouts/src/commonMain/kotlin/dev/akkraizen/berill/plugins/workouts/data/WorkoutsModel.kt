@@ -1,14 +1,22 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
 import dev.akkraizen.berill.api.PluginContext
+import dev.akkraizen.berill.api.TodayItem
+import dev.akkraizen.berill.api.TodayKind
+import dev.akkraizen.berill.api.TodaySource
 import dev.akkraizen.berill.api.ui.nowMillis
-import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.ui.toDateOrNull
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.minus
+import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
+import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 import kotlin.math.floor
 import kotlin.math.round
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -82,8 +90,10 @@ fun Cycle.weekSpans(): List<WeekSpan> {
   for (week in 1..weeks.coerceAtLeast(1)) {
     val plan = weekPrograms[week]
     val last = spans.lastOrNull()
-    if (last != null && last.to == week - 1 && last.plan == plan) spans[spans.lastIndex] = last.copy(to = week)
-    else spans += WeekSpan(week, week, plan)
+    if (last != null && last.to == week - 1 && last.plan == plan)
+      spans[spans.lastIndex] = last.copy(to = week)
+    else
+      spans += WeekSpan(week, week, plan)
   }
   return spans
 }
@@ -168,7 +178,10 @@ fun Cycle.planned(
   val deload = deloadLast && weeks > 1 && week == weeks
   val growth = if (deload) 0 else n
   var percent = base.percent?.let { p ->
-    if (progression.kind == PROGRESSION_PERCENT) p + progression.step * growth else p
+    if (progression.kind == PROGRESSION_PERCENT)
+      p + progression.step * growth
+    else
+      p
   }
   val max = maxes.maxFor(base.name)
   var weight: Double? = when {
@@ -215,7 +228,8 @@ fun Cycle.planned(
 }
 
 fun Cycle.currentWeek(daysSinceStart: Int?): Int? {
-  if (daysSinceStart == null || daysSinceStart < 0) return null
+  if (daysSinceStart == null || daysSinceStart < 0)
+    return null
   val week = daysSinceStart / 7 + 1
   return week.takeIf { it <= weeks }
 }
@@ -263,8 +277,10 @@ fun WorkoutLog.doneSets(): Int = exercises.sumOf { e -> e.sets.count { it.done }
 fun WorkoutLog.totalSets(): Int = exercises.sumOf { it.sets.size }
 
 fun estimateOneRepMax(weight: Double, reps: Int): Double? {
-  if (weight <= 0 || reps <= 0) return null
-  if (reps == 1) return weight
+  if (weight <= 0 || reps <= 0)
+    return null
+  if (reps == 1)
+    return weight
   val epley = weight * (1 + reps / 30.0)
   val brzycki = if (reps < 37) weight * 36.0 / (37 - reps) else epley
   return (epley + brzycki) / 2
@@ -329,42 +345,47 @@ internal fun withPreviousWeights(exercises: List<LoggedExercise>, history: List<
     } }
     exercise.copy(sets = exercise.sets.mapIndexed { index, set ->
       val old = previous?.sets?.getOrNull(index)?.takeIf { it.done } ?: previous?.sets?.lastOrNull { it.done }
-      if (set.weight == null && set.durationSeconds == null && old?.weight != null) set.copy(weight = old.weight) else set
+      if (set.weight == null && set.durationSeconds == null && old?.weight != null)
+        set.copy(weight = old.weight)
+      else
+        set
     })
   }
 }
 
-internal class WorkoutsToday(private val ctx: PluginContext) : dev.akkraizen.berill.api.TodaySource {
-  override fun today(date: kotlinx.datetime.LocalDate): kotlinx.coroutines.flow.Flow<List<dev.akkraizen.berill.api.TodayItem>> =
-    kotlinx.coroutines.flow.combine(cycles(ctx).observe(), logs(ctx).observe()) { all, done ->
-      val monday = date.minus(date.dayOfWeek.ordinal, kotlinx.datetime.DateTimeUnit.DAY)
+internal class WorkoutsToday(private val ctx: PluginContext) : TodaySource {
+  override fun today(date: LocalDate): Flow<List<TodayItem>> =
+    combine(cycles(ctx).observe(), logs(ctx).observe()) { all, done ->
+      val monday = date.minus(date.dayOfWeek.ordinal, DateTimeUnit.DAY)
       val todayLogs = done.filter { it.value.date == date.toString() }
       val weekLogs = done.count { log -> log.value.date.toDateOrNull()?.let { it >= monday && it < date } == true }
       val active = all.mapNotNull { item ->
         val start = item.value.start.toDateOrNull() ?: return@mapNotNull null
         val offset = start.daysUntil(date)
-        if (offset < 0 || offset >= item.value.weeks * 7) return@mapNotNull null
+        if (offset < 0 || offset >= item.value.weeks * 7)
+          return@mapNotNull null
         Triple(item, offset / 7 + 1, item.value)
       }.maxByOrNull { it.third.createdAt }
       when {
         todayLogs.isNotEmpty() -> todayLogs.map { log ->
-          dev.akkraizen.berill.api.TodayItem(
+          TodayItem(
             id = "${ctx.pluginId}/${log.id}",
             title = log.value.title,
-            kind = dev.akkraizen.berill.api.TodayKind.WORKOUT,
+            kind = TodayKind.WORKOUT,
             pluginId = ctx.pluginId,
-            detail = dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText.exercises(log.value.exercises.size),
+            detail = WorkoutsText.exercises(log.value.exercises.size),
             done = log.value.finished || log.value.exercises.any { exercise -> exercise.sets.any { it.done } }
           ) { ctx.nav.openPlugin(ctx.pluginId, WorkoutsPlugin.LOG_ROUTE + log.id) }
         }
         active != null -> {
           val (item, week, cycle) = active
           val days = cycle.daysForWeek(week)
-          if (days.isEmpty() || weekLogs >= days.size) emptyList()
-          else listOf(dev.akkraizen.berill.api.TodayItem(
+          if (days.isEmpty() || weekLogs >= days.size)
+            emptyList()
+          else listOf(TodayItem(
             id = "${ctx.pluginId}/${item.id}/$week",
             title = days[weekLogs].title.ifBlank { cycle.title },
-            kind = dev.akkraizen.berill.api.TodayKind.WORKOUT,
+            kind = TodayKind.WORKOUT,
             pluginId = ctx.pluginId,
             detail = "${cycle.weekPrograms[week]?.title ?: cycle.title} · ${dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText.week(week)()}",
             done = false

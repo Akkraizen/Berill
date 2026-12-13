@@ -7,14 +7,16 @@ internal fun workoutHistoryValues(
   logs: List<WorkoutLog>,
   dates: List<LocalDate>,
   metric: Int,
-  exercise: String? = null
+  exercise: String? = null,
 ): List<Double?> {
   val byDate = logs.filter { it.finished }.groupBy { it.date.toDateOrNull() }
   return dates.map { date ->
     val entries = byDate[date].orEmpty()
     when (metric) {
       0 -> entries.size.toDouble()
+
       1 -> entries.sumOf { it.tonnage() }.takeIf { it.isFinite() }
+
       else -> entries.flatMap { it.exercises }
         .filter { it.name.trim().equals(exercise?.trim(), ignoreCase = true) }
         .flatMap { it.sets }.filter { it.done }

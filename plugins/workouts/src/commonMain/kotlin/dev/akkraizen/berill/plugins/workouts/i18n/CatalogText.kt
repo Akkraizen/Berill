@@ -30,8 +30,7 @@ internal object CatalogText {
   val custom = pluginI18n.tr("catalog.custom")
   val nothing = pluginI18n.tr("catalog.nothing")
 
-  fun count(n: Int) =
-    pluginI18n.plural("catalog.count", n)
+  fun count(n: Int) = pluginI18n.plural("catalog.count", n)
 
   val technique = pluginI18n.tr("catalog.technique")
   val progress = pluginI18n.tr("catalog.progress")
@@ -45,8 +44,7 @@ internal object CatalogText {
 
   fun bestSet(w: String, r: Int) = pluginI18n.tr("catalog.bestSet", "w" to w, "r" to r)
 
-  fun setsCount(n: Int) =
-    pluginI18n.plural("catalog.setsCount", n)
+  fun setsCount(n: Int) = pluginI18n.plural("catalog.setsCount", n)
 
   fun volume(v: String) = pluginI18n.tr("catalog.volume", "v" to v)
 
@@ -81,28 +79,26 @@ internal object CatalogText {
   val pickImageTitle = pluginI18n.tr("catalog.pickImageTitle")
   val imageSearchHint = pluginI18n.tr("catalog.imageSearchHint")
 
-  fun muscleLabel(m: String) =
-    when (m) {
-      MUSCLE_CHEST -> pluginI18n.tr("catalog.muscleLabel")
-      MUSCLE_BACK -> pluginI18n.tr("catalog.muscleLabel.2")
-      MUSCLE_SHOULDERS -> pluginI18n.tr("catalog.muscleLabel.3")
-      MUSCLE_BICEPS -> pluginI18n.tr("catalog.muscleLabel.4")
-      MUSCLE_TRICEPS -> pluginI18n.tr("catalog.muscleLabel.5")
-      MUSCLE_LEGS -> pluginI18n.tr("catalog.muscleLabel.6")
-      MUSCLE_GLUTES -> pluginI18n.tr("catalog.muscleLabel.7")
-      MUSCLE_CALVES -> pluginI18n.tr("catalog.muscleLabel.8")
-      MUSCLE_CORE -> pluginI18n.tr("catalog.muscleLabel.9")
-      else -> pluginI18n.tr("catalog.muscleLabel.10")
-    }()
+  fun muscleLabel(m: String) = when (m) {
+    MUSCLE_CHEST -> pluginI18n.tr("catalog.muscleLabel")
+    MUSCLE_BACK -> pluginI18n.tr("catalog.muscleLabel.2")
+    MUSCLE_SHOULDERS -> pluginI18n.tr("catalog.muscleLabel.3")
+    MUSCLE_BICEPS -> pluginI18n.tr("catalog.muscleLabel.4")
+    MUSCLE_TRICEPS -> pluginI18n.tr("catalog.muscleLabel.5")
+    MUSCLE_LEGS -> pluginI18n.tr("catalog.muscleLabel.6")
+    MUSCLE_GLUTES -> pluginI18n.tr("catalog.muscleLabel.7")
+    MUSCLE_CALVES -> pluginI18n.tr("catalog.muscleLabel.8")
+    MUSCLE_CORE -> pluginI18n.tr("catalog.muscleLabel.9")
+    else -> pluginI18n.tr("catalog.muscleLabel.10")
+  }()
 
-  fun equipmentLabel(e: String) =
-    when (e) {
-      EQ_BARBELL -> pluginI18n.tr("catalog.equipmentLabel")
-      EQ_DUMBBELL -> pluginI18n.tr("catalog.equipmentLabel.2")
-      EQ_MACHINE -> pluginI18n.tr("catalog.equipmentLabel.3")
-      EQ_CABLE -> pluginI18n.tr("catalog.equipmentLabel.4")
-      EQ_BODYWEIGHT -> pluginI18n.tr("catalog.equipmentLabel.5")
-      EQ_KETTLEBELL -> pluginI18n.tr("catalog.equipmentLabel.6")
-      else -> pluginI18n.tr("catalog.equipmentLabel.7")
-    }()
+  fun equipmentLabel(e: String) = when (e) {
+    EQ_BARBELL -> pluginI18n.tr("catalog.equipmentLabel")
+    EQ_DUMBBELL -> pluginI18n.tr("catalog.equipmentLabel.2")
+    EQ_MACHINE -> pluginI18n.tr("catalog.equipmentLabel.3")
+    EQ_CABLE -> pluginI18n.tr("catalog.equipmentLabel.4")
+    EQ_BODYWEIGHT -> pluginI18n.tr("catalog.equipmentLabel.5")
+    EQ_KETTLEBELL -> pluginI18n.tr("catalog.equipmentLabel.6")
+    else -> pluginI18n.tr("catalog.equipmentLabel.7")
+  }()
 }

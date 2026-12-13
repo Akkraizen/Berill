@@ -1,13 +1,6 @@
 package dev.akkraizen.berill.plugins.study.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import dev.akkraizen.berill.api.ui.layout.rememberListLayout
-import dev.akkraizen.berill.api.ui.layout.ListLayoutSwitcher
-import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
-import dev.akkraizen.berill.api.ui.layout.ListLayout
-import dev.akkraizen.berill.api.ui.layout.CardGrid
-import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
-import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,11 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.deadlineInfo
 import dev.akkraizen.berill.api.ui.display.Ic
@@ -49,10 +43,19 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.feedback.color
 import dev.akkraizen.berill.api.ui.fields.DateTextField
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
+import dev.akkraizen.berill.api.ui.interaction.RowSwipeAction
+import dev.akkraizen.berill.api.ui.interaction.SwipeActions
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.layout.CardGrid
 import dev.akkraizen.berill.api.ui.layout.FieldsRow
+import dev.akkraizen.berill.api.ui.layout.ListLayout
+import dev.akkraizen.berill.api.ui.layout.ListLayoutKey
+import dev.akkraizen.berill.api.ui.layout.ListLayoutSwitcher
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
+import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
 import dev.akkraizen.berill.api.ui.layout.TwoPane
+import dev.akkraizen.berill.api.ui.layout.rememberListLayout
 import dev.akkraizen.berill.api.ui.plusDays
 import dev.akkraizen.berill.api.ui.selection.DropdownField
 import dev.akkraizen.berill.api.ui.state.rememberDraft
@@ -62,6 +65,7 @@ import dev.akkraizen.berill.plugins.study.StudyPlugin
 import dev.akkraizen.berill.plugins.study.data.SUBMITTED
 import dev.akkraizen.berill.plugins.study.data.StudyTask
 import dev.akkraizen.berill.plugins.study.data.Subject
+import dev.akkraizen.berill.plugins.study.data.SubjectControl
 import dev.akkraizen.berill.plugins.study.data.TODO
 import dev.akkraizen.berill.plugins.study.data.activeSorted
 import dev.akkraizen.berill.plugins.study.data.nextStatus
@@ -81,7 +85,7 @@ internal fun StudyScreen(ctx: PluginContext) {
   val subjectCollection = remember(ctx) { subjects(ctx) }
   val allTasks by remember(taskCollection) { taskCollection.observe() }.collectAsState(emptyList())
   val allSubjects by
-  remember(subjectCollection) { subjectCollection.observe() }.collectAsState(emptyList())
+    remember(subjectCollection) { subjectCollection.observe() }.collectAsState(emptyList())
   var filter by rememberSaveable { mutableStateOf<String?>(null) }
   val taskTypes = rememberTaskTypes(ctx)
   var showDone by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +94,7 @@ internal fun StudyScreen(ctx: PluginContext) {
 
   val subjectsSorted = allSubjects.sortedWith(
     compareByDescending<Item<Subject>> { it.value.isExam }
-      .thenBy { it.value.title.lowercase() }
+      .thenBy { it.value.title.lowercase() },
   )
   val shownTasks = if (filter == null) allTasks else allTasks.filter { it.value.subject == filter }
   val active = activeSorted(shownTasks)
@@ -103,6 +107,13 @@ internal fun StudyScreen(ctx: PluginContext) {
     taskCollection.save(item.id, current.copy(status = nextStatus(current.normalizedStatus)))
   }
 
+  val actions = TaskActions(
+    cycle = ::cycle,
+    open = { item -> ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) },
+    submit = { item -> taskCollection.get(item.id)?.let { taskCollection.save(item.id, it.copy(status = SUBMITTED)) } },
+    delete = { item -> taskCollection.delete(item.id) },
+  )
+
   TabbedPluginList { tab ->
     if (tab == TAB_STATISTICS) {
       item { StudyStatistics(shownTasks.map { it.value }) }
@@ -111,57 +122,17 @@ internal fun StudyScreen(ctx: PluginContext) {
     item {
       TwoPane(
         left = {
-          SectionCard(
-            StudyText.deadlines() + (filter?.let { " · $it" } ?: ""),
-            Icons.Outlined.Alarm,
-            trailing = {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                if (filter != null)
-                  TextButton(onClick = { filter = null }) {
-                    Ic(BerillIcons.Close, size = 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(StudyText.allSubjects())
-                  }
-                ListLayoutSwitcher(ctx, STUDY_LAYOUT)
-              }
-            }
-          ) {
-            if (active.isEmpty()) EmptyHint(StudyText.noActiveTasks())
-            if (layout == ListLayout.CARDS)
-              CardGrid(active, minCardWidth = 190.dp, maxColumns = 3, spacing = 10.dp) { item, modifier ->
-                TaskTile(item, modifier, onCycle = { cycle(item) }, onOpen = { ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) })
-              }
-            else active.forEach { item ->
-              dev.akkraizen.berill.api.ui.interaction.SwipeActions(
-                start = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(StudyText.statusLabel(SUBMITTED), Icons.Outlined.TaskAlt) {
-                  taskCollection.get(item.id)?.let { taskCollection.save(item.id, it.copy(status = SUBMITTED)) }
-                },
-                end = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(dev.akkraizen.berill.api.ui.UiText.bulkDelete(), BerillIcons.Delete, destructive = true) { taskCollection.delete(item.id) }
-              ) {
-                TaskRow(
-                  item,
-                  onCycle = { cycle(item) },
-                  onOpen = { ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) })
-              }
-            }
-            if (done.isNotEmpty()) {
-              TextButton(onClick = { showDone = !showDone }) {
-                Ic(
-                  if (showDone) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                  size = 18.dp
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(StudyText.submittedCount(done.size)())
-              }
-              if (showDone)
-                done.forEach { item ->
-                  TaskRow(
-                    item,
-                    onCycle = { cycle(item) },
-                    onOpen = { ctx.nav.open(StudyPlugin.TASK_ROUTE + item.id) })
-                }
-            }
-          }
+          DeadlinesCard(
+            filter,
+            onClearFilter = { filter = null },
+            switcher = { ListLayoutSwitcher(ctx, STUDY_LAYOUT) },
+            cards = layout == ListLayout.CARDS,
+            active = active,
+            done = done,
+            showDone = showDone,
+            onToggleDone = { showDone = !showDone },
+            actions = actions,
+          )
         },
         right = {
           SectionCard(StudyText.newTask(), Icons.Outlined.AddTask) {
@@ -175,9 +146,9 @@ internal fun StudyScreen(ctx: PluginContext) {
             filter = filter,
             onToggleFilter = { name -> filter = if (filter == name) null else name },
             onOpen = { item -> ctx.nav.open(StudyPlugin.SUBJECT_ROUTE + item.id) },
-            onAdd = { addingSubject = true }
+            onAdd = { addingSubject = true },
           )
-        }
+        },
       )
     }
   }
@@ -187,10 +158,10 @@ internal fun StudyScreen(ctx: PluginContext) {
       onDismiss = { addingSubject = false },
       onAdd = { name ->
         val id = ctx.data.newId()
-        subjectCollection.save(id, Subject(title = name, control = dev.akkraizen.berill.plugins.study.data.SubjectControl.CREDIT.wire))
+        subjectCollection.save(id, Subject(title = name, control = SubjectControl.CREDIT.wire))
         addingSubject = false
         ctx.nav.open(StudyPlugin.SUBJECT_ROUTE + id)
-      }
+      },
     )
 }
 
@@ -199,18 +170,45 @@ private fun TaskTile(item: Item<StudyTask>, modifier: Modifier, onCycle: () -> U
   val t = item.value
   val info = deadlineInfo(t.deadline.toDateOrNull())
   val tone = info.tone.color()
-  Surface(modifier.interactive(MaterialTheme.shapes.large, onClick = onOpen), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+  Surface(
+    modifier.interactive(MaterialTheme.shapes.large, onClick = onOpen),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+  ) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(info.label, style = MaterialTheme.typography.titleMedium, color = tone, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+          info.label,
+          style = MaterialTheme.typography.titleMedium,
+          color = tone,
+          modifier = Modifier.weight(1f),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
         IconButton(onClick = onCycle) {
-          Icon(statusIcon(t.normalizedStatus), contentDescription = StudyText.statusDescription(t.normalizedStatus)(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          Icon(
+            statusIcon(t.normalizedStatus),
+            contentDescription = StudyText.statusDescription(t.normalizedStatus)(),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
       }
       Text(t.shortTitle, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-      val sub = listOfNotNull(t.subject, t.type, t.normalizedStatus.takeIf { it != TODO }?.let { StudyText.statusLabel(it) }).joinToString(" · ")
+      val sub = listOfNotNull(
+        t.subject,
+        t.type,
+        t.normalizedStatus.takeIf {
+          it != TODO
+        }?.let { StudyText.statusLabel(it) },
+      ).joinToString(" · ")
       if (sub.isNotEmpty())
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+          sub,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
     }
   }
 }
@@ -221,7 +219,7 @@ internal fun TaskRow(item: Item<StudyTask>, onCycle: () -> Unit, onOpen: () -> U
   val submitted = t.normalizedStatus == SUBMITTED
   Row(
     Modifier.fillMaxWidth().alpha(if (submitted) 0.6f else 1f),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     IconButton(onClick = onCycle) {
       Icon(
@@ -230,7 +228,7 @@ internal fun TaskRow(item: Item<StudyTask>, onCycle: () -> Unit, onOpen: () -> U
         tint = if (submitted)
           MaterialTheme.colorScheme.primary
         else
-          MaterialTheme.colorScheme.onSurfaceVariant
+          MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     Column(Modifier.weight(1f).interactive(bleed = 6.dp, onClick = onOpen)) {
@@ -238,26 +236,27 @@ internal fun TaskRow(item: Item<StudyTask>, onCycle: () -> Unit, onOpen: () -> U
         t.shortTitle,
         style = MaterialTheme.typography.bodyLarge,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
       )
       val sub =
         listOfNotNull(
           t.subject,
           t.type,
-          t.normalizedStatus.takeIf { it != TODO }?.let { StudyText.statusLabel(it) })
+          t.normalizedStatus.takeIf { it != TODO }?.let { StudyText.statusLabel(it) },
+        )
           .joinToString(" · ")
       if (sub.isNotEmpty())
         Text(
           sub,
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     if (submitted) {
       Text(
         t.grade?.let { StudyText.grade(it)() } ?: StudyText.submittedShort(),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
       )
     } else {
       val info = deadlineInfo(t.deadline.toDateOrNull())
@@ -267,19 +266,15 @@ internal fun TaskRow(item: Item<StudyTask>, onCycle: () -> Unit, onOpen: () -> U
 }
 
 @Composable
-private fun NewTaskForm(
-  subjects: List<String>,
-  types: List<String>,
-  preselected: String?,
-  onAdd: (StudyTask) -> Unit
-) {
+private fun NewTaskForm(subjects: List<String>, types: List<String>, preselected: String?, onAdd: (StudyTask) -> Unit) {
   var title by rememberDraft("study/new-task/title")
   var subject by
-  rememberSaveable(preselected, subjects.isEmpty()) {
-    mutableStateOf(preselected ?: subjects.firstOrNull())
-  }
-  var type by rememberSaveable { mutableStateOf(types.firstOrNull() ?: dev.akkraizen.berill.plugins.study.i18n.StudyText.otherType()) }
-  if (type !in types) type = types.firstOrNull() ?: dev.akkraizen.berill.plugins.study.i18n.StudyText.otherType()
+    rememberSaveable(preselected, subjects.isEmpty()) {
+      mutableStateOf(preselected ?: subjects.firstOrNull())
+    }
+  var type by rememberSaveable { mutableStateOf(types.firstOrNull() ?: StudyText.otherType()) }
+  if (type !in types)
+    type = types.firstOrNull() ?: StudyText.otherType()
   var deadline by rememberDraft("study/new-task/deadline", today().plusDays(7).toString())
   var error by remember { mutableStateOf<String?>(null) }
   fun submit() {
@@ -293,8 +288,8 @@ private fun NewTaskForm(
         title = if (subject != null) "$subject — $name" else name,
         subject = subject,
         type = type,
-        deadline = deadline.toDateOrNull()?.toString()
-      )
+        deadline = deadline.toDateOrNull()?.toString(),
+      ),
     )
     title = ""
     deadline = today().plusDays(7).toString()
@@ -309,7 +304,7 @@ private fun NewTaskForm(
     label = { Text(StudyText.whatToDo(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
     modifier = Modifier.fillMaxWidth(),
-    onSubmit = { submit() }
+    onSubmit = { submit() },
   )
   DropdownField(
     StudyText.subject(),
@@ -317,7 +312,7 @@ private fun NewTaskForm(
     subject ?: NO_SUBJECT,
     { it },
     { subject = it.takeIf { s -> s != NO_SUBJECT } },
-    Modifier.fillMaxWidth()
+    Modifier.fillMaxWidth(),
   )
   FieldsRow(minItemWidth = 170.dp) {
     DropdownField(StudyText.type(), types, type, { it }, { type = it })
@@ -334,12 +329,79 @@ internal fun Badge(text: String, muted: Boolean = false) {
     color = if (muted)
       MaterialTheme.colorScheme.surfaceContainerHighest
     else
-      MaterialTheme.colorScheme.primaryContainer
+      MaterialTheme.colorScheme.primaryContainer,
   ) {
     Text(
       text,
       style = MaterialTheme.typography.labelSmall,
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
     )
+  }
+}
+
+/** What can be done with a task from the deadlines list. */
+private class TaskActions(
+  val cycle: (Item<StudyTask>) -> Unit,
+  val open: (Item<StudyTask>) -> Unit,
+  val submit: (Item<StudyTask>) -> Unit,
+  val delete: (Item<StudyTask>) -> Unit,
+)
+
+/** Open tasks as cards or swipeable rows, with submitted ones folded below. */
+@Composable
+private fun DeadlinesCard(
+  filter: String?,
+  onClearFilter: () -> Unit,
+  switcher: @Composable () -> Unit,
+  cards: Boolean,
+  active: List<Item<StudyTask>>,
+  done: List<Item<StudyTask>>,
+  showDone: Boolean,
+  onToggleDone: () -> Unit,
+  actions: TaskActions,
+) {
+  SectionCard(
+    StudyText.deadlines() + (filter?.let { " · $it" } ?: ""),
+    Icons.Outlined.Alarm,
+    trailing = {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        if (filter != null)
+          TextButton(onClick = onClearFilter) {
+            Ic(BerillIcons.Close, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(StudyText.allSubjects())
+          }
+        switcher()
+      }
+    },
+  ) {
+    if (active.isEmpty())
+      EmptyHint(StudyText.noActiveTasks())
+    if (cards)
+      CardGrid(active, minCardWidth = 190.dp, maxColumns = 3, spacing = 10.dp) { item, modifier ->
+        TaskTile(item, modifier, onCycle = { actions.cycle(item) }, onOpen = { actions.open(item) })
+      }
+    else
+      active.forEach { item -> SwipeableTaskRow(item, actions) }
+    if (done.isEmpty())
+      return@SectionCard
+    TextButton(onClick = onToggleDone) {
+      Ic(if (showDone) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, size = 18.dp)
+      Spacer(Modifier.width(6.dp))
+      Text(StudyText.submittedCount(done.size)())
+    }
+    if (showDone)
+      done.forEach { item -> TaskRow(item, onCycle = { actions.cycle(item) }, onOpen = { actions.open(item) }) }
+  }
+}
+
+/** Swiping a task to the end submits it, to the start deletes it. */
+@Composable
+private fun SwipeableTaskRow(item: Item<StudyTask>, actions: TaskActions) {
+  SwipeActions(
+    start = RowSwipeAction(StudyText.statusLabel(SUBMITTED), Icons.Outlined.TaskAlt) { actions.submit(item) },
+    end = RowSwipeAction(UiText.bulkDelete(), BerillIcons.Delete, destructive = true) { actions.delete(item) },
+  ) {
+    TaskRow(item, onCycle = { actions.cycle(item) }, onOpen = { actions.open(item) })
   }
 }

@@ -47,7 +47,7 @@ class RunnerRuntime(
   private val platform: RunnerPlatform,
   private val send: (FromRunner) -> Unit,
   private val instantiate: (ToRunner.Load) -> ExternalPlugin,
-  private val onCode: (ToRunner.Code) -> Unit = {}
+  private val onCode: (ToRunner.Code) -> Unit = {},
 ) {
   private var plugin: ExternalPlugin? = null
   private var language = "ru"
@@ -64,9 +64,13 @@ class RunnerRuntime(
   private fun handle(message: ToRunner) {
     when (message) {
       is ToRunner.Code -> onCode(message)
+
       is ToRunner.Load -> load(message)
+
       is ToRunner.Language -> language = message.language
+
       is ToRunner.Render -> send(render(message.id, message.target))
+
       is ToRunner.Event -> {
         val handler = actions[message.target]?.get(message.action)
         val error = handler?.let { h -> runCatching { h(message.value) }.exceptionOrNull() }
@@ -103,7 +107,8 @@ class RunnerRuntime(
       }
     }
       .exceptionOrNull()
-    if (error != null) return FromRunner.Tree(id, error = error.describe())
+    if (error != null)
+      return FromRunner.Tree(id, error = error.describe())
     actions[target] = handlers
     return FromRunner.Tree(id, builder.build(), previousError?.describe())
   }
@@ -124,16 +129,15 @@ class RunnerRuntime(
     override val data = object : HostData {
       override fun newId(): String = call(HostMethods.DATA_NEW_ID)?.jsonPrimitive?.content ?: error("no id")
 
-      override fun get(collection: String, id: String): JsonObject? =
-        (
-          call(
-            HostMethods.DATA_GET,
-            buildJsonObject {
-              put("collection", collection)
-              put("id", id)
-            }
-          )
-            as? JsonObject
+      override fun get(collection: String, id: String): JsonObject? = (
+        call(
+          HostMethods.DATA_GET,
+          buildJsonObject {
+            put("collection", collection)
+            put("id", id)
+          },
+        )
+          as? JsonObject
         )
 
       override fun list(collection: String): List<Record> {
@@ -149,7 +153,7 @@ class RunnerRuntime(
             put("collection", collection)
             put("id", id)
             put("fields", fields)
-          }
+          },
         )
       }
 
@@ -159,7 +163,7 @@ class RunnerRuntime(
           buildJsonObject {
             put("collection", collection)
             put("id", id)
-          }
+          },
         )
       }
     }
@@ -176,20 +180,19 @@ class RunnerRuntime(
           buildJsonObject {
             put("key", key)
             put("value", value)
-          }
+          },
         )
       }
     }
 
     override val http = object : HostHttp {
-      override fun getJson(url: String, headers: Map<String, String>): JsonElement =
-        call(
-          HostMethods.HTTP_GET_JSON,
-          buildJsonObject {
-            put("url", url)
-            put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
-          }
-        ) ?: JsonNull
+      override fun getJson(url: String, headers: Map<String, String>): JsonElement = call(
+        HostMethods.HTTP_GET_JSON,
+        buildJsonObject {
+          put("url", url)
+          put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+        },
+      ) ?: JsonNull
     }
 
     override val nav = object : HostNav {
@@ -228,6 +231,9 @@ internal fun Throwable.describe(): String {
   }
 }
 
-internal fun JsonObject.string(key: String): String? = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive?.contentOrNull
+internal fun JsonObject.string(key: String): String? = this[key]?.takeUnless {
+  it is JsonNull
+}?.jsonPrimitive?.contentOrNull
 
-internal fun JsonObject.obj(key: String): JsonObject? = (this[key] as? JsonObject) ?: this[key]?.takeUnless { it is JsonNull }?.jsonObject
+internal fun JsonObject.obj(key: String): JsonObject? =
+  (this[key] as? JsonObject) ?: this[key]?.takeUnless { it is JsonNull }?.jsonObject

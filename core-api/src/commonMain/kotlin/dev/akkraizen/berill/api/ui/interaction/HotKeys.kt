@@ -9,28 +9,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
 
-fun Modifier.trackTextInput(): Modifier =
-  composed {
-    val token = remember { Any() }
-    DisposableEffect(token) { onDispose { HotKeys.setInputFocused(token, false) } }
-    onFocusChanged { HotKeys.setInputFocused(token, it.isFocused || it.hasFocus) }
-  }
+fun Modifier.trackTextInput(): Modifier = composed {
+  val token = remember { Any() }
+  DisposableEffect(token) { onDispose { HotKeys.setInputFocused(token, false) } }
+  onFocusChanged { HotKeys.setInputFocused(token, it.isFocused || it.hasFocus) }
+}
 
 @Composable
-fun PrimaryAction(
-  enabled: Boolean = true,
-  action: () -> Unit
-) = HotKeys.Register(primaryList = true, enabled = enabled, action = action)
+fun PrimaryAction(enabled: Boolean = true, action: () -> Unit) =
+  HotKeys.Register(primaryList = true, enabled = enabled, action = action)
 
 @Composable
-fun EscapeAction(
-  enabled: Boolean = true,
-  action: () -> Unit
-) = HotKeys.Register(primaryList = false, enabled = enabled, action = action)
+fun EscapeAction(enabled: Boolean = true, action: () -> Unit) =
+  HotKeys.Register(primaryList = false, enabled = enabled, action = action)
 
 @Composable
 fun DialogKeys(onConfirm: (() -> Unit)?, confirmEnabled: Boolean = true, onDismiss: () -> Unit) {
-  if (onConfirm != null) PrimaryAction(confirmEnabled, onConfirm)
+  if (onConfirm != null)
+    PrimaryAction(confirmEnabled, onConfirm)
   EscapeAction(action = onDismiss)
 }
 
@@ -41,7 +37,10 @@ object HotKeys {
     get() = focusedInputs.isNotEmpty()
 
   internal fun setInputFocused(token: Any, focused: Boolean) {
-    if (focused) focusedInputs += token else focusedInputs -= token
+    if (focused)
+      focusedInputs += token
+    else
+      focusedInputs -= token
   }
 
   private class Entry(val enabled: () -> Boolean, val action: () -> Unit)
@@ -55,7 +54,8 @@ object HotKeys {
 
   private fun run(list: MutableList<Entry>): Boolean {
     val entry = list.lastOrNull() ?: return false
-    if (!entry.enabled()) return true
+    if (!entry.enabled())
+      return true
     entry.action()
     return true
   }

@@ -24,6 +24,7 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.fields.CommitTextField
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
+import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import dev.akkraizen.berill.plugins.planner.data.PlannerData
 import dev.akkraizen.berill.plugins.planner.data.PlannerTask
@@ -34,17 +35,21 @@ import dev.akkraizen.berill.plugins.planner.i18n.PlannerText
 internal fun GoalsCard(data: PlannerData, weekId: String, goals: List<Item<PlannerTask>>) {
   var input by rememberDraft("planner/goal/$weekId")
   SectionCard(PlannerText.weekGoals(), Icons.Outlined.Flag) {
-    if (goals.isNotEmpty()) ProgressLine(goals.count { it.value.done } / goals.size.toFloat())
-    if (goals.isEmpty()) EmptyHint(PlannerText.noGoals())
-    if (goals.isNotEmpty()) dev.akkraizen.berill.api.ui.layout.BoundedList {
-      goals.forEach { item ->
-        TaskRow(
-          item.value,
-          compact = false,
-          onToggle = { data.edit(item.id) { it.copy(done = !it.done) } },
-          onNextDay = null,
-          onDelete = { data.tasks.delete(item.id) }
-        )
+    if (goals.isNotEmpty())
+      ProgressLine(goals.count { it.value.done } / goals.size.toFloat())
+    if (goals.isEmpty())
+      EmptyHint(PlannerText.noGoals())
+    if (goals.isNotEmpty()) {
+      BoundedList {
+        goals.forEach { item ->
+          TaskRow(
+            item.value,
+            compact = false,
+            onToggle = { data.edit(item.id) { it.copy(done = !it.done) } },
+            onNextDay = null,
+            onDelete = { data.tasks.delete(item.id) },
+          )
+        }
       }
     }
 
@@ -60,14 +65,14 @@ internal fun GoalsCard(data: PlannerData, weekId: String, goals: List<Item<Plann
             data.addGoal(weekId, input)
             input = ""
           }
-        }
+        },
       )
       TextButton(
         enabled = input.isNotBlank(),
         onClick = {
           data.addGoal(weekId, input)
           input = ""
-        }
+        },
       ) {
         Icon(BerillIcons.Add, contentDescription = PlannerText.addGoal())
       }
@@ -78,14 +83,14 @@ internal fun GoalsCard(data: PlannerData, weekId: String, goals: List<Item<Plann
 @Composable
 internal fun WeekSummary(data: PlannerData, weekId: String) {
   val notes by
-  remember(data, weekId) { data.weeks.observe(weekId) }.collectAsState(data.weeks.get(weekId))
+    remember(data, weekId) { data.weeks.observe(weekId) }.collectAsState(data.weeks.get(weekId))
   SectionCard(PlannerText.weekSummary(), Icons.Outlined.Description) {
     key(weekId) {
       CommitTextField(
         notes?.summary ?: "",
         { v -> data.weeks.save(weekId, WeekNotes(v)) },
         PlannerText.weekSummaryHint(),
-        singleLine = false
+        singleLine = false,
       )
     }
   }

@@ -77,12 +77,12 @@ internal fun BookScreen(ctx: PluginContext, id: String) {
                 CommitTextField(
                   b.title,
                   { v -> update { it.copy(title = v.trim()) } },
-                  BooksText.name()
+                  BooksText.name(),
                 )
                 CommitTextField(
                   b.author ?: "",
                   { v -> update { it.copy(author = v.trim().ifEmpty { null }) } },
-                  BooksText.author()
+                  BooksText.author(),
                 )
               }
             }
@@ -91,7 +91,7 @@ internal fun BookScreen(ctx: PluginContext, id: String) {
               b.normalizedStatus,
               { BooksText.statusLabel(it) },
               { s -> update { it.moveTo(s) } },
-              icon = { ICONS[it] }
+              icon = { ICONS[it] },
             )
           }
         },
@@ -100,41 +100,41 @@ internal fun BookScreen(ctx: PluginContext, id: String) {
             CommitTextField(
               b.genre ?: "",
               { v -> update { it.copy(genre = v.trim().ifEmpty { null }) } },
-              BooksText.genre()
+              BooksText.genre(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               IntField(
                 b.pages,
                 { v -> update { it.copy(pages = v) } },
                 BooksText.pages(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
               IntField(
                 b.rating,
                 { v -> update { it.copy(rating = v?.coerceIn(0, 10)) } },
                 BooksText.rating(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
             }
             FieldsRow(minItemWidth = 160.dp) {
               DateField(
                 b.started,
                 { v -> update { it.copy(started = v) } },
-                BooksText.started()
+                BooksText.started(),
               )
               DateField(
                 b.finished,
                 { v -> update { it.copy(finished = v) } },
-                BooksText.finished()
+                BooksText.finished(),
               )
             }
             CommitTextField(
               b.cover ?: "",
               { v -> update { it.copy(cover = v.trim().ifEmpty { null }) } },
-              BooksText.coverLink()
+              BooksText.coverLink(),
             )
           }
-        }
+        },
       )
     }
     item {
@@ -142,7 +142,7 @@ internal fun BookScreen(ctx: PluginContext, id: String) {
         BodyEditor(
           b.body ?: "",
           { v -> update { it.copy(body = v.ifBlank { null }) } },
-          BooksText.notesPlaceholder()
+          BooksText.notesPlaceholder(),
         )
       }
     }
@@ -180,15 +180,15 @@ internal fun BookSearch(ctx: PluginContext, onClose: () -> Unit) {
       Text(
         BooksText.addAs(),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       ChoiceChips(
         STATUSES,
         status,
         { BooksText.statusLabel(it) },
         { status = it },
-        icon = { ICONS[it] }
+        icon = { ICONS[it] },
       )
-    }
+    },
   )
 }

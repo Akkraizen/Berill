@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.dp
 
 internal fun DrawScope.drawLivePreview(result: LiveResult, layout: TextLayoutResult, theme: LiveTheme) {
   val length = layout.layoutInput.text.length
-  if (length == 0) return
+  if (length == 0)
+    return
 
   fun shown(o: Int) = result.toShown(o).coerceIn(0, length)
   val pad = 3.dp.toPx()
@@ -27,7 +28,7 @@ internal fun DrawScope.drawLivePreview(result: LiveResult, layout: TextLayoutRes
           d.color,
           Offset(-inset, top),
           Size(size.width + 2 * inset, bottom - top),
-          CornerRadius(8.dp.toPx())
+          CornerRadius(8.dp.toPx()),
         )
       }
 
@@ -47,7 +48,8 @@ internal fun DrawScope.drawLivePreview(result: LiveResult, layout: TextLayoutRes
       is LiveDecoration.Checkbox -> {
         val a = shown(d.start)
         val z = (shown(d.end) - 1).coerceAtLeast(a)
-        if (a >= length) continue
+        if (a >= length)
+          continue
         val first = layout.getBoundingBox(a)
         val last = layout.getBoundingBox(z.coerceAtMost(length - 1))
         val side = 16.dp.toPx()
@@ -65,7 +67,7 @@ internal fun DrawScope.drawLivePreview(result: LiveResult, layout: TextLayoutRes
           drawPath(
             check,
             theme.checkMark,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
           )
         } else {
           drawRoundRect(
@@ -73,7 +75,7 @@ internal fun DrawScope.drawLivePreview(result: LiveResult, layout: TextLayoutRes
             topLeft,
             Size(side, side),
             radius,
-            style = Stroke(width = 1.5.dp.toPx())
+            style = Stroke(width = 1.5.dp.toPx()),
           )
         }
       }

@@ -7,13 +7,23 @@ import dev.akkraizen.berill.core.platform.McpClientConfig
 import dev.akkraizen.berill.core.platform.McpStatus
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCallPipeline
-import io.ktor.server.application.call
 import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.response.respondText
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.BindException
 import java.net.InetAddress
@@ -23,16 +33,6 @@ import java.security.SecureRandom
 import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class McpEndpoint(val url: String, val pid: Long)
@@ -42,7 +42,7 @@ class EmbeddedMcp(
   private val dataDir: File,
   override val bridgeCommand: String? = null,
   private val preferredPort: Int = DEFAULT_PORT,
-  private val reclaimInterval: Duration = 30.seconds
+  private val reclaimInterval: Duration = 30.seconds,
 ) : McpAccess {
   private val store = core.store
   private val vault = core.vault
@@ -56,38 +56,43 @@ class EmbeddedMcp(
   private fun flag(key: String) = store.meta(key) == "1"
 
   override fun start() {
-    if (flag(ENABLED)) restart()
+    if (flag(ENABLED))
+      restart()
   }
 
-  override fun stop() =
-    synchronized(lock) {
-      shutdown()
-      _status.update { it.copy(running = false, url = null) }
-    }
+  override fun stop() = synchronized(lock) {
+    shutdown()
+    _status.update { it.copy(running = false, url = null) }
+  }
 
   override fun setEnabled(enabled: Boolean) {
     store.setMeta(ENABLED, if (enabled) "1" else "0")
     _status.update { it.copy(enabled = enabled, error = null) }
-    if (enabled) restart() else stop()
+    if (enabled)
+      restart()
+    else
+      stop()
   }
 
   override fun setWritable(writable: Boolean) {
     store.setMeta(WRITABLE, if (writable) "1" else "0")
     _status.update { it.copy(writable = writable) }
-    if (_status.value.enabled) restart()
+    if (_status.value.enabled)
+      restart()
   }
 
-  override fun token(): String =
-    synchronized(lock) {
-      vault.read(TOKEN_SECRET)?.takeIf { it.isNotBlank() } ?: newToken().also { vault.write(TOKEN_SECRET, it) }
-    }
+  override fun token(): String = synchronized(lock) {
+    vault.read(TOKEN_SECRET)?.takeIf { it.isNotBlank() } ?: newToken().also { vault.write(TOKEN_SECRET, it) }
+  }
 
   override fun regenerateToken() {
     synchronized(lock) { vault.write(TOKEN_SECRET, newToken()) }
-    if (_status.value.enabled) restart()
+    if (_status.value.enabled)
+      restart()
   }
 
-  override fun desktopClientConfig(): String = McpClients.render(McpClient.CLAUDE_DESKTOP, SERVER_NAME, preferredLaunch())
+  override fun desktopClientConfig(): String =
+    McpClients.render(McpClient.CLAUDE_DESKTOP, SERVER_NAME, preferredLaunch())
 
   override fun httpClientConfig(): String = McpClients.render(McpClient.GENERIC, SERVER_NAME, httpLaunch())
 
@@ -95,53 +100,64 @@ class EmbeddedMcp(
 
   override fun clientConfigs(): List<McpClientConfig> = McpClients.all(SERVER_NAME, preferredLaunch())
 
-  private fun preferredLaunch(): McpLaunch = bridgeCommand?.let { McpLaunch.Stdio(it, listOf(BRIDGE_FLAG)) } ?: httpLaunch()
+  private fun preferredLaunch(): McpLaunch =
+    bridgeCommand?.let { McpLaunch.Stdio(it, listOf(BRIDGE_FLAG)) } ?: httpLaunch()
 
   private fun httpLaunch(): McpLaunch.Http = McpLaunch.Http(url(), token())
 
   private fun url(): String = _status.value.url ?: urlFor(store.meta(PORT)?.toIntOrNull() ?: preferredPort)
 
-  private fun restart() =
-    synchronized(lock) {
-      shutdown()
-      val token = token()
-      val writable = flag(WRITABLE)
-      // The default port comes first: clients configured with a URL point at it, so a fallback chosen while
-      // it was busy (for example while a previous instance was still exiting) must not become permanent.
-      val ports = listOfNotNull(preferredPort.takeIf { it > 0 }, store.meta(PORT)?.toIntOrNull()?.takeIf { it > 0 }, 0).distinct()
-      var lastError: Throwable? = null
-      for (port in ports) {
-        // CIO binds in a background coroutine: a busy port also surfaces there as an uncaught crash and leaves
-        // a half-started engine behind, so check the port first and stop a server that failed anyway.
-        if (port != 0 && !portIsFree(port)) {
-          lastError = BindException("port $port is busy")
-          continue
-        }
-        val candidate = runCatching { createServer(port, token, writable) }.onFailure { lastError = it }.getOrNull() ?: continue
-        val started = runCatching { candidate.also { it.start(wait = false) } }
-          .onFailure {
-            lastError = it
-            runCatching { candidate.stop(gracePeriodMillis = 0, timeoutMillis = 500) }
-          }
-          .getOrNull() ?: continue
-        val actual = runBlocking { started.engine.resolvedConnectors().first().port }
-        server = started
-        store.setMeta(PORT, actual.toString())
-        val url = urlFor(actual)
-        writeEndpoint(url)
-        _status.update { it.copy(running = true, url = url, error = null) }
-        AppLog.info(TAG, "MCP server listening on $url, writable=$writable")
-        if (preferredPort > 0 && actual != preferredPort) {
-          AppLog.warn(TAG, "port $preferredPort is busy; clients configured with ${urlFor(preferredPort)} reconnect once it is free")
-          reclaimPreferredPort()
-        }
-        return@synchronized
+  private fun restart() = synchronized(lock) {
+    shutdown()
+    val token = token()
+    val writable = flag(WRITABLE)
+    // The default port comes first: clients configured with a URL point at it, so a fallback chosen while
+    // it was busy (for example while a previous instance was still exiting) must not become permanent.
+    val ports = listOfNotNull(
+      preferredPort.takeIf {
+        it > 0
+      },
+      store.meta(PORT)?.toIntOrNull()?.takeIf { it > 0 },
+      0,
+    ).distinct()
+    var lastError: Throwable? = null
+    for (port in ports) {
+      // CIO binds in a background coroutine: a busy port also surfaces there as an uncaught crash and leaves
+      // a half-started engine behind, so check the port first and stop a server that failed anyway.
+      if (port != 0 && !portIsFree(port)) {
+        lastError = BindException("port $port is busy")
+        continue
       }
-      AppLog.error(TAG, "MCP server failed to start", lastError)
-      _status.update { it.copy(running = false, url = null, error = lastError?.let(::describe) ?: "unknown error") }
+      val candidate =
+        runCatching { createServer(port, token, writable) }.onFailure { lastError = it }.getOrNull() ?: continue
+      val started = runCatching { candidate.also { it.start(wait = false) } }
+        .onFailure {
+          lastError = it
+          runCatching { candidate.stop(gracePeriodMillis = 0, timeoutMillis = 500) }
+        }
+        .getOrNull() ?: continue
+      val actual = runBlocking { started.engine.resolvedConnectors().first().port }
+      server = started
+      store.setMeta(PORT, actual.toString())
+      val url = urlFor(actual)
+      writeEndpoint(url)
+      _status.update { it.copy(running = true, url = url, error = null) }
+      AppLog.info(TAG, "MCP server listening on $url, writable=$writable")
+      if (preferredPort > 0 && actual != preferredPort) {
+        AppLog.warn(
+          TAG,
+          "port $preferredPort is busy; clients configured with ${urlFor(preferredPort)} reconnect once it is free",
+        )
+        reclaimPreferredPort()
+      }
+      return@synchronized
     }
+    AppLog.error(TAG, "MCP server failed to start", lastError)
+    _status.update { it.copy(running = false, url = null, error = lastError?.let(::describe) ?: "unknown error") }
+  }
 
-  private fun describe(e: Throwable): String = if (e is BindException) "port is busy" else e.message ?: e::class.simpleName.orEmpty()
+  private fun describe(e: Throwable): String = if (e is BindException) "port is busy" else e.message
+    ?: e::class.simpleName.orEmpty()
 
   private fun createServer(port: Int, token: String, writable: Boolean): EmbeddedServer<*, *> {
     val tools = BerillTools(core)
@@ -165,7 +181,8 @@ class EmbeddedMcp(
     reclaim = core.scope.launch(Dispatchers.IO) {
       while (true) {
         delay(reclaimInterval)
-        if (!portIsFree(preferredPort)) continue
+        if (!portIsFree(preferredPort))
+          continue
         synchronized(lock) {
           if (reclaim === coroutineContext[Job] && server != null) {
             reclaim = null

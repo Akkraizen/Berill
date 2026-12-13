@@ -26,17 +26,36 @@ import dev.akkraizen.berill.plugins.habits.data.dayValue
 import dev.akkraizen.berill.plugins.habits.data.formatAmount
 import dev.akkraizen.berill.plugins.habits.i18n.HabitsText
 import dev.akkraizen.berill.plugins.habits.ui.HabitStats
+import kotlinx.datetime.LocalDate
 
-internal fun habitsWidgets(data: HabitsData): List<WidgetProvider> = listOf(HabitsTodayWidget(data), HabitsWeekWidget(data))
+internal fun habitsWidgets(data: HabitsData): List<WidgetProvider> =
+  listOf(HabitsTodayWidget(data), HabitsWeekWidget(data))
 
-internal fun HabitsData.stats(): HabitStats =
-  HabitStats(
-    habits = defs.all().active(),
-    values = days.all().associate { r -> r.id to r.fields.keys.associateWith { k -> dayValue(r.fields, k) } },
-    today = today()
+internal fun HabitsData.stats(): HabitStats = HabitStats(
+  habits = defs.all().active(),
+  values = days.all().associate { r -> r.id to r.fields.keys.associateWith { k -> dayValue(r.fields, k) } },
+  today = today(),
+)
+
+private fun Item<HabitDef>.label(): String =
+  listOfNotNull(value.emoji?.takeIf { it.isNotBlank() }, value.label.ifBlank { id }).joinToString(" ")
+
+/** A habit's checkbox for [day]: done once the norm is reached, with progress while it is not. */
+private fun habitCheck(stats: HabitStats, day: LocalDate, habit: Item<HabitDef>): WidgetCheck {
+  val value = stats.value(day, habit.id)
+  val norm = habit.value.defaultDuration
+  val unit = habit.value.unit
+  return WidgetCheck(
+    label = habit.label(),
+    checked = value >= norm,
+    action = WidgetAction.Run(HabitsTodayWidget.TOGGLE, mapOf(HabitsTodayWidget.HABIT to habit.id)),
+    subtitle = when {
+      value in 1 until norm -> HabitsText.cardProgress(formatAmount(unit, value), formatAmount(unit, norm))()
+      norm > 1 -> HabitsText.cardNorm(formatAmount(unit, norm))()
+      else -> null
+    },
   )
-
-private fun Item<HabitDef>.label(): String = listOfNotNull(value.emoji?.takeIf { it.isNotBlank() }, value.label.ifBlank { id }).joinToString(" ")
+}
 
 private class HabitsTodayWidget(private val data: HabitsData) : WidgetProvider {
   override val id = "today"
@@ -54,33 +73,20 @@ private class HabitsTodayWidget(private val data: HabitsData) : WidgetProvider {
       subtitle = if (habits.isEmpty()) day.dayMonth() else HabitsText.shortDoneOf(done, habits.size)(),
       icon = WidgetIcon.Habit,
       open = WidgetAction.Open(),
-      blocks = if (habits.isEmpty())
-        emptyList()
-      else
-        listOf(
-          WidgetBlock.Checks(
-            habits.map { habit ->
-              val value = stats.value(day, habit.id)
-              val norm = habit.value.defaultDuration
-              WidgetCheck(
-                label = habit.label(),
-                checked = value >= norm,
-                action = WidgetAction.Run(TOGGLE, mapOf(HABIT to habit.id)),
-                subtitle = when {
-                  value in 1 until norm -> HabitsText.cardProgress(formatAmount(habit.value.unit, value), formatAmount(habit.value.unit, norm))()
-                  norm > 1 -> HabitsText.cardNorm(formatAmount(habit.value.unit, norm))()
-                  else -> null
-                }
-              )
-            }
-          )
+      blocks = if (habits.isEmpty()) emptyList() else listOf(
+        WidgetBlock.Checks(
+          habits.map {
+            habitCheck(stats, day, it)
+          },
         ),
-      empty = HabitsText.noHabits()
+      ),
+      empty = HabitsText.noHabits(),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
-    if (action.id != TOGGLE) return WidgetEffect.Refresh()
+    if (action.id != TOGGLE)
+      return WidgetEffect.Refresh()
     val habitId = action.args[HABIT] ?: return WidgetEffect.Refresh()
     val def = data.defs.get(habitId) ?: return WidgetEffect.Refresh()
     val date = today()
@@ -91,15 +97,18 @@ private class HabitsTodayWidget(private val data: HabitsData) : WidgetProvider {
 
   override suspend fun summary(request: WidgetRequest): WidgetRow? {
     val stats = data.stats()
-    if (stats.habits.isEmpty()) return null
+    if (stats.habits.isEmpty())
+      return null
     val done = stats.doneCount(stats.today)
     return WidgetRow(
       title = HabitsText.title(),
-      subtitle = stats.habits.filterNot { stats.isDone(stats.today, it) }.take(3).joinToString(", ") { it.label() }.ifBlank { null },
+      subtitle = stats.habits.filterNot {
+        stats.isDone(stats.today, it)
+      }.take(3).joinToString(", ") { it.label() }.ifBlank { null },
       trailing = HabitsText.shortDoneOf(done, stats.habits.size)(),
       action = WidgetAction.Open(pluginId = HabitsPlugin.id),
       tone = if (done == stats.habits.size) WidgetTone.Good else WidgetTone.Normal,
-      icon = WidgetIcon.Habit
+      icon = WidgetIcon.Habit,
     )
   }
 
@@ -135,12 +144,12 @@ private class HabitsWeekWidget(private val data: HabitsData) : WidgetProvider {
               WidgetGridRow(
                 label = habit.label(),
                 cells = days.map { day -> (stats.value(day, habit.id).toFloat() / norm).coerceIn(0f, 1f) },
-                trailing = HabitsText.widgetStreak(stats.currentStreak { stats.isDone(it, habit) })()
+                trailing = HabitsText.widgetStreak(stats.currentStreak { stats.isDone(it, habit) })(),
               )
-            }
-          )
+            },
+          ),
         ),
-      empty = HabitsText.noHabits()
+      empty = HabitsText.noHabits(),
     )
   }
 

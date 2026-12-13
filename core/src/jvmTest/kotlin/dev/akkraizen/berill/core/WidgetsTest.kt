@@ -25,6 +25,16 @@ import dev.akkraizen.berill.core.widgets.journalNoteId
 import dev.akkraizen.berill.core.widgets.noteChecks
 import dev.akkraizen.berill.core.widgets.toggleNoteCheck
 import dev.akkraizen.berill.core.widgets.withJournalMood
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,28 +42,27 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 
 private class CounterWidget(private val ctx: PluginContext) : WidgetProvider {
   override val id = "counter"
   override val title = Tr("widgets.appName")
   override val description = Tr("widgets.appName")
 
-  override suspend fun content(request: WidgetRequest) =
-    WidgetContent(title = "count", subtitle = ctx.settings.get("n")?.toString() ?: "0", blocks = listOf(WidgetBlock.Text(request.state["seen"] ?: "")))
+  override suspend fun content(request: WidgetRequest) = WidgetContent(
+    title = "count",
+    subtitle = ctx.settings.get("n")?.toString() ?: "0",
+    blocks = listOf(WidgetBlock.Text(request.state["seen"] ?: "")),
+  )
 
-  override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect =
-    when (action.id) {
-      "fail" -> error("broken")
-      else -> WidgetEffect.Refresh(state = mapOf("seen" to action.args["value"].orEmpty()), refreshAtMillis = request.nowMillis + 1000)
-    }
+  override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect = when (action.id) {
+    "fail" -> error("broken")
+
+    else -> WidgetEffect.Refresh(
+      state = mapOf("seen" to action.args["value"].orEmpty()),
+      refreshAtMillis =
+      request.nowMillis + 1000,
+    )
+  }
 
   override suspend fun summary(request: WidgetRequest) = WidgetRow("counter")
 }
@@ -87,118 +96,118 @@ class WidgetsTest {
     val c = core(WidgetPlugin("demo"))
     assertEquals(
       listOf("core.today", "core.note_quick", "core.note_pinned", "core.journal", "demo.counter"),
-      c.widgets.all.map { it.key }
+      c.widgets.all.map { it.key },
     )
   }
 
   @Test
-  fun `состояние и время обновления возвращаются из действия`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      val effect = c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Run("set", mapOf("value" to "7")))
-      assertIs<WidgetEffect.Refresh>(effect)
-      assertEquals(mapOf("seen" to "7"), effect.state)
-      assertNotNull(effect.refreshAtMillis)
-      val content = c.widgets.content(WidgetInstance("demo.counter", state = effect.state!!))
-      assertEquals(WidgetBlock.Text("7"), content.blocks.single())
-    }
+  fun `состояние и время обновления возвращаются из действия`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    val effect = c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Run("set", mapOf("value" to "7")))
+    assertIs<WidgetEffect.Refresh>(effect)
+    assertEquals(mapOf("seen" to "7"), effect.state)
+    assertNotNull(effect.refreshAtMillis)
+    val content = c.widgets.content(WidgetInstance("demo.counter", state = effect.state!!))
+    assertEquals(WidgetBlock.Text("7"), content.blocks.single())
+  }
 
   @Test
-  fun `ошибка провайдера не роняет хост`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      assertIs<WidgetEffect.Refresh>(c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Run("fail")))
-      val missing = c.widgets.content(WidgetInstance("missing.widget"))
-      assertEquals(WidgetTone.Muted, (missing.blocks.single() as WidgetBlock.Text).tone)
-    }
+  fun `ошибка провайдера не роняет хост`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    assertIs<WidgetEffect.Refresh>(c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Run("fail")))
+    val missing = c.widgets.content(WidgetInstance("missing.widget"))
+    assertEquals(WidgetTone.Muted, (missing.blocks.single() as WidgetBlock.Text).tone)
+  }
 
   @Test
-  fun `выключенный модуль скрывает виджет`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      c.plugins.setEnabled("demo", false)
-      withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "demo" } } }
-      assertTrue(c.widgets.available().none { it.key == "demo.counter" })
-      val content = c.widgets.content(WidgetInstance("demo.counter"))
-      assertEquals("demo", content.title)
-      assertTrue(c.widgets.summaries().isEmpty())
-    }
+  fun `выключенный модуль скрывает виджет`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    c.plugins.setEnabled("demo", false)
+    withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "demo" } } }
+    assertTrue(c.widgets.available().none { it.key == "demo.counter" })
+    val content = c.widgets.content(WidgetInstance("demo.counter"))
+    assertEquals("demo", content.title)
+    assertTrue(c.widgets.summaries().isEmpty())
+  }
 
   @Test
-  fun `открытие из виджета строит стек навигации`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      val effect = c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Open(route = "item:1", page = "list"))
-      assertIs<WidgetEffect.OpenApp>(effect)
-      assertEquals(
-        listOf(Destination.Home, Destination.Plugin("demo", page = "list"), Destination.Plugin("demo", "item:1", "list")),
-        c.nav.stack.value
-      )
-      c.widgets.perform(WidgetInstance("core.note_quick"), WidgetAction.OpenNote("n1"))
-      assertEquals(listOf(Destination.Home, Destination.Notes, Destination.Note("n1")), c.nav.stack.value)
-    }
+  fun `открытие из виджета строит стек навигации`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    val effect = c.widgets.perform(WidgetInstance("demo.counter"), WidgetAction.Open(route = "item:1", page = "list"))
+    assertIs<WidgetEffect.OpenApp>(effect)
+    assertEquals(
+      listOf(
+        Destination.Home,
+        Destination.Plugin("demo", page = "list"),
+        Destination.Plugin("demo", "item:1", "list"),
+      ),
+      c.nav.stack.value,
+    )
+    c.widgets.perform(WidgetInstance("core.note_quick"), WidgetAction.OpenNote("n1"))
+    assertEquals(listOf(Destination.Home, Destination.Notes, Destination.Note("n1")), c.nav.stack.value)
+  }
 
   @Test
-  fun `содержимое и действия переживают сериализацию`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      val content = c.widgets.content(WidgetInstance("core.journal"))
-      assertEquals(content, c.widgets.decode(c.widgets.encode(content)))
-      val action = WidgetAction.Run("toggle", mapOf("line" to "2"), opensApp = true)
-      assertEquals(action, c.widgets.decodeAction(c.widgets.encodeAction(action)))
-      assertNull(c.widgets.decodeAction("{broken"))
-    }
+  fun `содержимое и действия переживают сериализацию`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    val content = c.widgets.content(WidgetInstance("core.journal"))
+    assertEquals(content, c.widgets.decode(c.widgets.encode(content)))
+    val action = WidgetAction.Run("toggle", mapOf("line" to "2"), opensApp = true)
+    assertEquals(action, c.widgets.decodeAction(c.widgets.encodeAction(action)))
+    assertNull(c.widgets.decodeAction("{broken"))
+  }
 
   @Test
-  fun `закреплённая заметка переключает пункты чек-листа`() =
-    runBlocking {
-      val c = core()
-      c.notes.save("list", "Покупки", "Список\n- [ ] молоко\n- [x] хлеб")
-      assertTrue(c.widgets.needsChoice("core.note_pinned"))
-      assertEquals(listOf("list"), c.widgets.choices("core.note_pinned").map { it.id })
-      val instance = WidgetInstance("core.note_pinned", choice = "list")
-      val checks = c.widgets.content(instance).blocks.filterIsInstance<WidgetBlock.Checks>().single().items
-      assertEquals(listOf(false, true), checks.map { it.checked })
-      c.widgets.perform(instance, checks.first().action)
-      assertEquals("Список\n- [x] молоко\n- [x] хлеб", c.notes.get("list")?.body)
-    }
+  fun `закреплённая заметка переключает пункты чек-листа`() = runBlocking {
+    val c = core()
+    c.notes.save("list", "Покупки", "Список\n- [ ] молоко\n- [x] хлеб")
+    assertTrue(c.widgets.needsChoice("core.note_pinned"))
+    assertEquals(listOf("list"), c.widgets.choices("core.note_pinned").map { it.id })
+    val instance = WidgetInstance("core.note_pinned", choice = "list")
+    val checks = c.widgets.content(instance).blocks.filterIsInstance<WidgetBlock.Checks>().single().items
+    assertEquals(listOf(false, true), checks.map { it.checked })
+    c.widgets.perform(instance, checks.first().action)
+    assertEquals("Список\n- [x] молоко\n- [x] хлеб", c.notes.get("list")?.body)
+  }
 
   @Test
-  fun `дневник дня сохраняет настроение в заметке дня`() =
-    runBlocking {
-      val c = core()
-      val instance = WidgetInstance("core.journal")
-      c.widgets.perform(instance, WidgetAction.Run("mood", mapOf("value" to "3")))
-      val note = c.notes.get(journalNoteId(today()))
-      assertNotNull(note)
-      assertEquals(3, journalMood(note.body))
-      c.notes.save(journalNoteId(today()), note.title, note.body.trimEnd() + "\n\nГулял в парке")
-      c.widgets.perform(instance, WidgetAction.Run("mood", mapOf("value" to "4")))
-      val updated = c.notes.get(journalNoteId(today()))!!.body
-      assertEquals(4, journalMood(updated))
-      assertEquals("Гулял в парке", journalLine(updated))
-      val buttons = c.widgets.content(instance).blocks.filterIsInstance<WidgetBlock.Buttons>().first().items
-      assertEquals(listOf(false, false, false, false, true), buttons.map { it.selected })
-    }
+  fun `дневник дня сохраняет настроение в заметке дня`() = runBlocking {
+    val c = core()
+    val instance = WidgetInstance("core.journal")
+    c.widgets.perform(instance, WidgetAction.Run("mood", mapOf("value" to "3")))
+    val note = c.notes.get(journalNoteId(today()))
+    assertNotNull(note)
+    assertEquals(3, journalMood(note.body))
+    c.notes.save(journalNoteId(today()), note.title, note.body.trimEnd() + "\n\nГулял в парке")
+    c.widgets.perform(instance, WidgetAction.Run("mood", mapOf("value" to "4")))
+    val updated = c.notes.get(journalNoteId(today()))!!.body
+    assertEquals(4, journalMood(updated))
+    assertEquals("Гулял в парке", journalLine(updated))
+    val buttons = c.widgets.content(instance).blocks.filterIsInstance<WidgetBlock.Buttons>().first().items
+    assertEquals(listOf(false, false, false, false, true), buttons.map { it.selected })
+  }
 
   @Test
-  fun `сводка дня собирает строки модулей`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      val content = c.widgets.content(WidgetInstance("core.today"))
-      assertEquals(listOf("counter"), content.blocks.filterIsInstance<WidgetBlock.Rows>().single().items.map { it.title })
-    }
+  fun `сводка дня собирает строки модулей`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    val content = c.widgets.content(WidgetInstance("core.today"))
+    assertEquals(
+      listOf("counter"),
+      content.blocks.filterIsInstance<WidgetBlock.Rows>().single().items.map {
+        it.title
+      },
+    )
+  }
 
   @Test
-  fun `снимок для других платформ содержит все виджеты без обязательного выбора`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"))
-      val snapshot = c.widgets.snapshot()
-      assertEquals(setOf("core.today", "core.note_quick", "core.journal", "demo.counter"), snapshot.widgets.keys)
-      assertTrue(c.widgets.encodeSnapshot(snapshot).contains("\"demo.counter\""))
-      val pinned = c.widgets.snapshot(listOf(WidgetInstance("core.note_pinned", choice = "n1")))
-      assertEquals(setOf("core.note_pinned:n1"), pinned.widgets.keys)
-    }
+  fun `снимок для других платформ содержит все виджеты без обязательного выбора`() = runBlocking {
+    val c = core(WidgetPlugin("demo"))
+    val snapshot = c.widgets.snapshot()
+    assertEquals(setOf("core.today", "core.note_quick", "core.journal", "demo.counter"), snapshot.widgets.keys)
+    assertTrue(c.widgets.encodeSnapshot(snapshot).contains("\"demo.counter\""))
+    val pinned = c.widgets.snapshot(listOf(WidgetInstance("core.note_pinned", choice = "n1")))
+    assertEquals(setOf("core.note_pinned:n1"), pinned.widgets.keys)
+  }
 
   @Test
   fun `разбор чек-листа и настроения`() {
@@ -225,14 +234,13 @@ class WidgetsTest {
   }
 
   @Test
-  fun `изменения собираются в одну пачку`() =
-    runBlocking {
-      val c = core(WidgetPlugin("demo"), WidgetPlugin("other"))
-      val batch = scope.async { withTimeout(5000) { c.widgets.invalidations.first() } }
-      kotlinx.coroutines.delay(100)
-      c.store.put("demo_items", "a", mapOf("x" to kotlinx.serialization.json.JsonPrimitive(1)))
-      c.store.put("other_items", "b", mapOf("x" to kotlinx.serialization.json.JsonPrimitive(2)))
-      c.notes.save("n", "t", "b")
-      assertEquals(setOf("demo_items", "other_items", "notes"), batch.await())
-    }
+  fun `изменения собираются в одну пачку`() = runBlocking {
+    val c = core(WidgetPlugin("demo"), WidgetPlugin("other"))
+    val batch = scope.async { withTimeout(5000) { c.widgets.invalidations.first() } }
+    delay(100)
+    c.store.put("demo_items", "a", mapOf("x" to JsonPrimitive(1)))
+    c.store.put("other_items", "b", mapOf("x" to JsonPrimitive(2)))
+    c.notes.save("n", "t", "b")
+    assertEquals(setOf("demo_items", "other_items", "notes"), batch.await())
+  }
 }

@@ -6,18 +6,18 @@ import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
-import java.nio.file.Files
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class McpProtocolTest {
   private fun connect(readOnly: Boolean, block: suspend (Client) -> Unit) = runBlocking {
@@ -45,7 +45,12 @@ class McpProtocolTest {
     val names = client.listTools().tools.map { it.name }.toSet()
 
     assertTrue("search" in names && "read_note" in names && "sync_status" in names, names.toString())
-    assertTrue(names.none { it in setOf("create_note", "append_to_note", "update_note", "delete_note") }, names.toString())
+    assertTrue(
+      names.none {
+        it in setOf("create_note", "append_to_note", "update_note", "delete_note")
+      },
+      names.toString(),
+    )
   }
 
   @Test

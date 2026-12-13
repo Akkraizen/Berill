@@ -26,22 +26,23 @@ import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.study.StudyPlugin
 import dev.akkraizen.berill.plugins.study.data.DOING
 import dev.akkraizen.berill.plugins.study.data.SUBMITTED
+import dev.akkraizen.berill.plugins.study.data.TaskStatus
 import dev.akkraizen.berill.plugins.study.data.activeSorted
 import dev.akkraizen.berill.plugins.study.data.tasks
 import dev.akkraizen.berill.plugins.study.i18n.StudyText
 
-fun statusIcon(status: dev.akkraizen.berill.plugins.study.data.TaskStatus): ImageVector =
-  when (status) {
-    DOING -> Icons.Outlined.Pending
-    SUBMITTED -> Icons.Outlined.CheckCircle
-    else -> Icons.Outlined.RadioButtonUnchecked
-  }
+fun statusIcon(status: TaskStatus): ImageVector = when (status) {
+  DOING -> Icons.Outlined.Pending
+  SUBMITTED -> Icons.Outlined.CheckCircle
+  else -> Icons.Outlined.RadioButtonUnchecked
+}
 
 @Composable
 internal fun NearestDeadlines(ctx: PluginContext) {
   val all by remember(ctx) { tasks(ctx).observe() }.collectAsState(emptyList())
   val nearest = activeSorted(all).take(5)
-  if (nearest.isEmpty()) EmptyHint(StudyText.noDeadlines())
+  if (nearest.isEmpty())
+    EmptyHint(StudyText.noDeadlines())
   nearest.forEach { item ->
     val info = deadlineInfo(item.value.deadline.toDateOrNull())
     Row(
@@ -49,7 +50,7 @@ internal fun NearestDeadlines(ctx: PluginContext) {
         .interactive(bleed = 6.dp) {
           ctx.nav.openPlugin(StudyPlugin.id, StudyPlugin.TASK_ROUTE + item.id)
         }
-        .padding(vertical = 4.dp)
+        .padding(vertical = 4.dp),
     ) {
       Text(item.value.fullTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
       Text(info.label, color = info.tone.color(), style = MaterialTheme.typography.labelLarge)

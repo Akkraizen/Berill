@@ -10,11 +10,9 @@ internal object HabitsText {
   val unitProblems = pluginI18n.tr("habits.unitProblems")
   val unitTimes = pluginI18n.tr("habits.unitTimes")
 
-  fun problems(n: Int) =
-    pluginI18n.plural("habits.problems", n)
+  fun problems(n: Int) = pluginI18n.plural("habits.problems", n)
 
-  fun times(n: Int) =
-    pluginI18n.plural("habits.times", n)
+  fun times(n: Int) = pluginI18n.plural("habits.times", n)
 
   val previousDay = pluginI18n.tr("habits.previousDay")
   val nextDay = pluginI18n.tr("habits.nextDay")
@@ -93,13 +91,14 @@ internal object HabitsText {
 
   fun best(n: Int) = pluginI18n.tr("habits.best", "n" to n)
 
-  fun monthAndTotal(month: String, total: String) = pluginI18n.tr("habits.monthAndTotal", "month" to month, "total" to total)
+  fun monthAndTotal(month: String, total: String) = pluginI18n.tr(
+    "habits.monthAndTotal",
+    "month" to month,
+    "total" to total,
+  )
 
-  fun monthGoalProgress(
-    month: String,
-    goal: String,
-    pct: Int
-  ) = pluginI18n.tr("habits.monthGoalProgress", "month" to month, "goal" to goal, "pct" to pct)
+  fun monthGoalProgress(month: String, goal: String, pct: Int) =
+    pluginI18n.tr("habits.monthGoalProgress", "month" to month, "goal" to goal, "pct" to pct)
 
   val byWeekday = pluginI18n.tr("habits.byWeekday")
 

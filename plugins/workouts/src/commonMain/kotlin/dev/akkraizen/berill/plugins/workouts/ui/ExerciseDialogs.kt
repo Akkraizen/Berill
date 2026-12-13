@@ -24,7 +24,6 @@ import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
-import dev.akkraizen.berill.api.ui.layout.AutoScrollLazyColumn as LazyColumn
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
 import dev.akkraizen.berill.plugins.workouts.data.CatalogExercise
 import dev.akkraizen.berill.plugins.workouts.data.CustomExercise
@@ -35,6 +34,7 @@ import dev.akkraizen.berill.plugins.workouts.data.MUSCLES
 import dev.akkraizen.berill.plugins.workouts.data.mode
 import dev.akkraizen.berill.plugins.workouts.i18n.CatalogText
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
+import dev.akkraizen.berill.api.ui.layout.AutoScrollLazyColumn as LazyColumn
 
 @Composable
 internal fun ExerciseDialog(
@@ -42,7 +42,7 @@ internal fun ExerciseDialog(
   muscle: String,
   existing: List<CatalogExercise>,
   onDismiss: () -> Unit,
-  onSave: (CustomExercise) -> Unit
+  onSave: (CustomExercise) -> Unit,
 ) {
   var name by remember { mutableStateOf(initial?.name.orEmpty()) }
   var m by remember { mutableStateOf(muscle) }
@@ -72,18 +72,18 @@ internal fun ExerciseDialog(
             { Text(CatalogText.alreadyExists()) }
           } else
             null,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
         )
         Text(
           CatalogText.muscle(),
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChoiceChips(MUSCLES, m, CatalogText::muscleLabel, { m = it })
         Text(
           CatalogText.equipment(),
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChoiceChips(EQUIPMENT, eq, CatalogText::equipmentLabel, { eq = it })
         Text(WorkoutsText.exerciseType(), style = MaterialTheme.typography.labelLarge)
@@ -95,7 +95,7 @@ internal fun ExerciseDialog(
         Text(if (initial == null) CatalogText.add() else CatalogText.save())
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } },
   )
 }
 
@@ -119,15 +119,16 @@ internal fun ExercisePickerDialog(ctx: PluginContext, onDismiss: () -> Unit, onP
           leadingIcon = { Ic(Icons.Outlined.Search) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
-          onSubmit = { found.singleOrNull()?.let { onPick(it) } }
+          onSubmit = { found.singleOrNull()?.let { onPick(it) } },
         )
         ChoiceChips(
           listOf<String?>(null) + MUSCLES,
           muscle,
           { it?.let(CatalogText::muscleLabel) ?: CatalogText.allMuscles() },
-          { muscle = it }
+          { muscle = it },
         )
-        if (found.isEmpty()) EmptyHint(CatalogText.nothing())
+        if (found.isEmpty())
+          EmptyHint(CatalogText.nothing())
         LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           items(found, key = { it.id }) { ex ->
             CatalogRow(ex, images.of(ex)) { onPick(ex) }
@@ -136,6 +137,6 @@ internal fun ExercisePickerDialog(ctx: PluginContext, onDismiss: () -> Unit, onP
       }
     },
     confirmButton = {},
-    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(CatalogText.cancel()) } },
   )
 }

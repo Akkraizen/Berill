@@ -1,10 +1,14 @@
 package dev.akkraizen.berill.core.notifications
 
-import dev.akkraizen.berill.core.data.LocalStore
-import dev.akkraizen.berill.core.connections.*
-import dev.akkraizen.berill.core.sync.SyncState
 import dev.akkraizen.berill.api.Reminder
+import dev.akkraizen.berill.api.ReminderEvent
 import dev.akkraizen.berill.api.widgets.WidgetAction
+import dev.akkraizen.berill.core.connections.*
+import dev.akkraizen.berill.core.data.LocalStore
+import dev.akkraizen.berill.core.log.AppLog
+import dev.akkraizen.berill.core.sync.SyncConflict
+import dev.akkraizen.berill.core.sync.SyncState
+import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,13 +16,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlin.time.Clock
+import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable enum class NoticeKind { OPERATION, ERROR, SYNC, CONFLICT, UPDATE, REMINDER }
 @Serializable enum class NoticeStatus { CANCELLED, RUNNING, SUCCESS, ERROR, INFO }
 @Serializable
 data class Notice(val id: String, val kind: NoticeKind, val status: NoticeStatus = NoticeStatus.INFO, val at: Long = 0, val read: Boolean = false,
-  val title: String? = null, val detail: String? = null, val operation: FailureOperation? = null, val reason: FailureReason? = null, val open: WidgetAction? = null, val pluginId: String? = null, val reminderEvent: dev.akkraizen.berill.api.ReminderEvent = dev.akkraizen.berill.api.ReminderEvent.REMINDER)
+  val title: String? = null, val detail: String? = null, val operation: FailureOperation? = null, val reason: FailureReason? = null, val open: WidgetAction? = null, val pluginId: String? = null, val reminderEvent: ReminderEvent = ReminderEvent.REMINDER)
 
 class NotificationCenter(private val store: LocalStore, private val preferences: () -> NotificationPreferences = { NotificationPreferences() }) {
   private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -26,8 +30,13 @@ class NotificationCenter(private val store: LocalStore, private val preferences:
   private val mutable = MutableStateFlow(try {
     val saved = store.meta(KEY)?.let { json.decodeFromString(ListSerializer(Notice.serializer()), it) }.orEmpty()
     saved.filterNot { it.kind == NoticeKind.SYNC }.also { filtered ->
-      if (filtered.size != saved.size) try { store.setMeta(KEY, json.encodeToString(ListSerializer(Notice.serializer()), filtered)) }
-      catch (e: Exception) { dev.akkraizen.berill.core.log.AppLog.error("notifications", "remove legacy sync notice", e) }
+      if (filtered.size != saved.size) {
+        try {
+          store.setMeta(KEY, json.encodeToString(ListSerializer(Notice.serializer()), filtered))
+        } catch (e: Exception) {
+          AppLog.error("notifications", "remove legacy sync notice", e)
+        }
+      }
     }
   } catch (e: Exception) { emptyList() })
   val state = mutable.asStateFlow()
@@ -38,7 +47,7 @@ class NotificationCenter(private val store: LocalStore, private val preferences:
     val pinned = all.filter { it.kind == NoticeKind.CONFLICT || it.status == NoticeStatus.RUNNING || (!it.read && it.status == NoticeStatus.ERROR) }
     val next = (pinned + all.filterNot { it in pinned }.take(500)).sortedByDescending { it.at }
     try { store.setMeta(KEY, json.encodeToString(ListSerializer(Notice.serializer()), next)) }
-    catch (e: Exception) { dev.akkraizen.berill.core.log.AppLog.error("notifications", "persist", e) }
+    catch (e: Exception) { AppLog.error("notifications", "persist", e) }
     mutable.value = next
   }
   fun publish(notice: Notice, forceUnread: Boolean = false) = change { current ->
@@ -59,10 +68,10 @@ class NotificationCenter(private val store: LocalStore, private val preferences:
   // Keep the entry point harmless for already-running hot-reload collectors.
   @Deprecated("Sync status is shown outside notifications")
   fun sync(@Suppress("UNUSED_PARAMETER") state: SyncState) = Unit
-  fun conflicts(values: List<dev.akkraizen.berill.core.sync.SyncConflict>) = change { old ->
+  fun conflicts(values: List<SyncConflict>) = change { old ->
     val ids = values.map { it.id }
     old.filterNot { it.kind == NoticeKind.CONFLICT && it.id.removePrefix("conflict:") !in ids } + values.filter { conflict -> old.none { it.id == "conflict:${conflict.id}" } }.map { conflict ->
-      val label = listOf("title", "name", "text", "word").firstNotNullOfOrNull { key -> (conflict.local.fields[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.isNotBlank() } }
+      val label = listOf("title", "name", "text", "word").firstNotNullOfOrNull { key -> (conflict.local.fields[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } }
       Notice("conflict:${conflict.id}", NoticeKind.CONFLICT, NoticeStatus.INFO, conflict.at, detail = "${conflict.local.collection} · ${label ?: conflict.local.id}")
     }
   }

@@ -1,7 +1,7 @@
 package dev.akkraizen.berill.core.sync
 
-import dev.akkraizen.berill.core.previousInstallationName
 import dev.akkraizen.berill.core.data.LocalStore
+import dev.akkraizen.berill.core.previousInstallationName
 import dev.akkraizen.berill.core.secure.CryptoPrimitives
 import dev.akkraizen.berill.core.secure.SecretVault
 import dev.akkraizen.berill.core.secure.platformCrypto
@@ -29,26 +29,24 @@ enum class E2eState {
 class SyncEncryption(
   private val store: LocalStore,
   private val vault: SecretVault,
-  private val crypto: CryptoPrimitives = platformCrypto()
+  private val crypto: CryptoPrimitives = platformCrypto(),
 ) {
   private val json = Json
   private var key: ByteArray? = runCatching { vault.read(VAULT_KEY)?.let { Base64.decode(it) } }.getOrNull()
   private val _state = MutableStateFlow(computeState())
   val state: StateFlow<E2eState> = _state
 
-  private fun params(): JsonObject? =
-    store
-      .get(Collections.SETTINGS, RECORD_ID)
-      ?.takeUnless { it.deleted }
-      ?.fields
-      ?.takeIf { it["salt"] != null }
+  private fun params(): JsonObject? = store
+    .get(Collections.SETTINGS, RECORD_ID)
+    ?.takeUnless { it.deleted }
+    ?.fields
+    ?.takeIf { it["salt"] != null }
 
-  private fun computeState(): E2eState =
-    when {
-      params() == null -> E2eState.Off
-      key == null -> E2eState.Locked
-      else -> E2eState.On
-    }
+  private fun computeState(): E2eState = when {
+    params() == null -> E2eState.Off
+    key == null -> E2eState.Locked
+    else -> E2eState.On
+  }
 
   fun refresh() {
     _state.value = computeState()
@@ -66,8 +64,8 @@ class SyncEncryption(
       mapOf(
         "salt" to JsonPrimitive(Base64.encode(salt)),
         "iterations" to JsonPrimitive(ITERATIONS),
-        "check" to JsonPrimitive(check)
-      )
+        "check" to JsonPrimitive(check),
+      ),
     )
     store.restampAll()
     refresh()
@@ -82,9 +80,13 @@ class SyncEncryption(
     val plain = crypto.decrypt(candidate, check, CHECK_AAD)
     val validCurrent = plain?.decodeToString() == CHECK_TEXT
     val previousName = previousInstallationName()
-    val validPrevious = !validCurrent && crypto.decrypt(candidate, check,
-      "$previousName/e2e/check".encodeToByteArray())?.decodeToString() == "$previousName-e2e-check"
-    if (!validCurrent && !validPrevious) return false
+    val validPrevious = !validCurrent && crypto.decrypt(
+      candidate,
+      check,
+      "$previousName/e2e/check".encodeToByteArray(),
+    )?.decodeToString() == "$previousName-e2e-check"
+    if (!validCurrent && !validPrevious)
+      return false
     saveKey(candidate)
     refresh()
     return true
@@ -105,12 +107,16 @@ class SyncEncryption(
 
   fun encryptAttachment(bytes: ByteArray): ByteArray {
     check(state.value != E2eState.Locked) { "Encryption locked" }
-    return if (state.value == E2eState.On) "BRL1".encodeToByteArray() + crypto.encrypt(requireNotNull(key), bytes, "berill/attachment".encodeToByteArray())
-      else "BRL0".encodeToByteArray() + bytes
+    return if (state.value ==
+      E2eState.On
+    ) "BRL1".encodeToByteArray() +
+      crypto.encrypt(requireNotNull(key), bytes, "berill/attachment".encodeToByteArray())
+    else "BRL0".encodeToByteArray() + bytes
   }
 
   fun decryptAttachment(bytes: ByteArray): ByteArray? {
-    if (bytes.size < 4) return null
+    if (bytes.size < 4)
+      return null
     val data = bytes.copyOfRange(4, bytes.size)
     return when (bytes.copyOfRange(0, 4).decodeToString()) {
       "BRL0" -> data
@@ -120,27 +126,32 @@ class SyncEncryption(
   }
 
   fun encryptOutgoing(record: SyncRecord): SyncRecord? {
-    if (isParams(record)) return record
+    if (isParams(record))
+      return record
     return when (_state.value) {
       E2eState.Off -> record
+
       E2eState.Locked -> null
+
       E2eState.On -> {
         val k = key ?: return null
         record.copy(
           fields = JsonObject(
             record.fields.mapValues { (field, value) ->
               encryptValue(k, record, field, value)
-            }
-          )
+            },
+          ),
         )
       }
     }
   }
 
   fun decryptIncoming(record: SyncRecord): SyncRecord? {
-    if (isParams(record)) return record
+    if (isParams(record))
+      return record
     val encrypted = record.fields.values.any { it.isEncrypted() }
-    if (!encrypted) return record
+    if (!encrypted)
+      return record
     val k = key ?: return null
     val fields = LinkedHashMap<String, JsonElement>()
     for ((field, value) in record.fields) {
@@ -152,7 +163,8 @@ class SyncEncryption(
   private fun aad(record: SyncRecord, field: String) = "${record.collection}/${record.id}/$field".encodeToByteArray()
 
   private fun encryptValue(k: ByteArray, record: SyncRecord, field: String, value: JsonElement): JsonElement {
-    if (value.isEncrypted()) return value
+    if (value.isEncrypted())
+      return value
     val data = crypto.encrypt(k, value.toString().encodeToByteArray(), aad(record, field))
     return JsonPrimitive(PREFIX + Base64.encode(data))
   }

@@ -106,7 +106,8 @@ internal fun MilestonesCard(ctx: PluginContext, projectId: String) {
 
   fun add() {
     val title = draft.trim()
-    if (title.isEmpty()) return
+    if (title.isEmpty())
+      return
     collection.save(ctx.data.newId(), Milestone(projectId, title, order = nextOrder(steps.map { it.value.order })))
     draft = ""
   }
@@ -121,7 +122,8 @@ internal fun MilestonesCard(ctx: PluginContext, projectId: String) {
     collapseKey = "projects/$projectId/milestones",
     trailing = { MilestoneStyleSwitcher(style) { setMilestoneStyle(ctx, it) } }
   ) {
-    if (steps.isEmpty()) EmptyHint(ProjectsText.noMilestones())
+    if (steps.isEmpty())
+      EmptyHint(ProjectsText.noMilestones())
     else when (style) {
       MilestoneStyle.TIMELINE -> Timeline(steps, ::toggle) { editing = it }
       MilestoneStyle.ROADMAP -> Roadmap(steps) { editing = it }
@@ -288,8 +290,10 @@ private fun MilestoneTile(step: Step, modifier: Modifier, onToggle: (String, Boo
             strokeWidth = 5.dp,
             gapSize = 0.dp
           )
-          if (step.value.done) Ic(BerillIcons.Check, size = 22.dp, tint = color)
-          else Text("${(step.progress.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = color)
+          if (step.value.done)
+            Ic(BerillIcons.Check, size = 22.dp, tint = color)
+          else
+            Text("${(step.progress.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = color)
         }
         Checkbox(colors = pastelCheckboxColors(), checked = step.value.done, onCheckedChange = { onToggle(step.item.id, it) })
       }
@@ -325,5 +329,6 @@ private fun MilestoneDialog(initial: Milestone, onSave: (Milestone) -> Unit, onD
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } }
   )
-  if (confirmDelete) ConfirmDialog(ProjectsText.milestone(), initial.title, onConfirm = onDelete, onDismiss = { confirmDelete = false })
+  if (confirmDelete)
+    ConfirmDialog(ProjectsText.milestone(), initial.title, onConfirm = onDelete, onDismiss = { confirmDelete = false })
 }

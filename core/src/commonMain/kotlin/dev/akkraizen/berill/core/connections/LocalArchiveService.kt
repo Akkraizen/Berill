@@ -12,7 +12,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** A validated archive waiting for the user's confirmation. */
-class PendingArchiveImport internal constructor(val records: List<SyncRecord>, internal val attachments: Map<String, ByteArray>)
+class PendingArchiveImport internal constructor(
+  val records: List<SyncRecord>,
+  internal val attachments: Map<String, ByteArray>,
+)
 
 /**
  * Local export and import of all records and attachments (Settings → Data). Keeps the file format
@@ -40,7 +43,8 @@ class LocalArchiveService(private val store: LocalStore, private val attachments
       }
     }
     val missing = referencedAttachments(records).filter { it !in files && attachments.cache.get(it) == null }
-    if (missing.isNotEmpty()) throw FeatureException(FailureReason.MISSING_ATTACHMENT)
+    if (missing.isNotEmpty())
+      throw FeatureException(FailureReason.MISSING_ATTACHMENT)
     return PendingArchiveImport(records, files)
   }
 
@@ -60,8 +64,13 @@ fun referencedAttachments(records: List<SyncRecord>): Set<String> {
   fun visit(element: JsonElement) {
     when (element) {
       is JsonObject -> element.values.forEach(::visit)
+
       is JsonArray -> element.forEach(::visit)
-      is JsonPrimitive -> if (element.isString) ATTACHMENT_REFERENCE.findAll(element.content).forEach { result += it.groupValues[1] }
+
+      is JsonPrimitive -> if (element.isString) ATTACHMENT_REFERENCE.findAll(element.content).forEach {
+        result +=
+          it.groupValues[1]
+      }
     }
   }
   records.forEach { visit(it.fields) }

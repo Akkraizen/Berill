@@ -41,26 +41,20 @@ import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.core.ui.theme.ThemeMode
 
 @Composable
-internal fun ThemeCard(
-  mode: ThemeMode,
-  accent: Color,
-  selected: Boolean,
-  onClick: () -> Unit,
-  modifier: Modifier
-) {
+internal fun ThemeCard(mode: ThemeMode, accent: Color, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
   val border by
-  animateColorAsState(
-    if (selected) colors.primary else colors.outlineVariant,
-    BerillMotion.effects(),
-    label = "theme-border"
-  )
+    animateColorAsState(
+      if (selected) colors.primary else colors.outlineVariant,
+      BerillMotion.effects(),
+      label = "theme-border",
+    )
   val scale by
-  animateFloatAsState(
-    if (selected) 1f else 0.95f,
-    BerillMotion.fastSpatial(),
-    label = "theme-scale"
-  )
+    animateFloatAsState(
+      if (selected) 1f else 0.95f,
+      BerillMotion.fastSpatial(),
+      label = "theme-scale",
+    )
   val shape = MaterialTheme.shapes.large
   Column(
     modifier
@@ -72,7 +66,7 @@ internal fun ThemeCard(
       .border(if (selected) 2.dp else 1.dp, border, shape)
       .interactive(shape, onClick = onClick)
       .padding(10.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp)
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     val light: @Composable (Modifier) -> Unit = { m ->
       MiniApp(LIGHT_BG, LIGHT_CARD, LIGHT_LINE, accent, accent.copy(alpha = 0.25f), m)
@@ -83,7 +77,9 @@ internal fun ThemeCard(
     Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(MaterialTheme.shapes.medium)) {
       when (mode) {
         ThemeMode.Light -> light(Modifier.fillMaxSize())
+
         ThemeMode.Dark -> dark(Modifier.fillMaxSize())
+
         ThemeMode.System ->
           Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(0.dp))) {
@@ -95,29 +91,28 @@ internal fun ThemeCard(
     }
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Ic(
         themeIcon(mode),
         size = 18.dp,
-        tint = if (selected) colors.primary else colors.onSurfaceVariant
+        tint = if (selected) colors.primary else colors.onSurfaceVariant,
       )
       Text(
         mode.title,
         style = MaterialTheme.typography.labelLarge,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
       )
     }
   }
 }
 
-private fun themeIcon(mode: ThemeMode): ImageVector =
-  when (mode) {
-    ThemeMode.System -> Icons.Outlined.BrightnessAuto
-    ThemeMode.Light -> Icons.Outlined.LightMode
-    ThemeMode.Dark -> Icons.Outlined.DarkMode
-  }
+private fun themeIcon(mode: ThemeMode): ImageVector = when (mode) {
+  ThemeMode.System -> Icons.Outlined.BrightnessAuto
+  ThemeMode.Light -> Icons.Outlined.LightMode
+  ThemeMode.Dark -> Icons.Outlined.DarkMode
+}
 
 private val LIGHT_BG = Color(0xFFF7FBF1)
 
@@ -138,21 +133,21 @@ internal fun MiniApp(
   line: Color,
   accent: Color,
   accentContainer: Color,
-  modifier: Modifier
+  modifier: Modifier,
 ) {
   Row(
     modifier.background(background).padding(8.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Column(
       Modifier.width(18.dp).fillMaxHeight(),
-      verticalArrangement = Arrangement.spacedBy(6.dp)
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Box(
         Modifier.fillMaxWidth()
           .height(10.dp)
           .clip(CircleShape)
-          .background(accentContainer)
+          .background(accentContainer),
       )
       repeat(4) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(line))
@@ -165,33 +160,33 @@ internal fun MiniApp(
           Modifier.weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(6.dp))
-            .background(card)
+            .background(card),
         )
         Box(
           Modifier.weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(6.dp))
-            .background(card)
+            .background(card),
         )
       }
       Box(
         Modifier.fillMaxWidth()
           .weight(1f)
           .clip(RoundedCornerShape(6.dp))
-          .background(card)
+          .background(card),
       ) {
         Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Box(
             Modifier.fillMaxWidth(0.8f)
               .height(4.dp)
               .clip(CircleShape)
-              .background(line)
+              .background(line),
           )
           Box(
             Modifier.fillMaxWidth(0.6f)
               .height(4.dp)
               .clip(CircleShape)
-              .background(line)
+              .background(line),
           )
         }
       }
@@ -200,7 +195,7 @@ internal fun MiniApp(
           .height(12.dp)
           .clip(CircleShape)
           .background(accent)
-          .align(Alignment.End)
+          .align(Alignment.End),
       )
     }
   }

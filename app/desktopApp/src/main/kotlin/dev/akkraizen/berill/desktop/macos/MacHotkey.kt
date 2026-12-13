@@ -21,7 +21,7 @@ internal data class MacHotkeyCombo(val label: String, val modifiers: Int, val ke
       MacHotkeyCombo("Ctrl+Option+B", CONTROL or OPTION, KEY_B),
       MacHotkeyCombo("Cmd+Shift+B", CMD or SHIFT, KEY_B),
       MacHotkeyCombo("Ctrl+Option+Space", CONTROL or OPTION, KEY_SPACE),
-      MacHotkeyCombo("Cmd+Option+Space", CMD or OPTION, KEY_SPACE)
+      MacHotkeyCombo("Cmd+Option+Space", CMD or OPTION, KEY_SPACE),
     )
 
     fun byLabel(label: String?): MacHotkeyCombo = OPTIONS.firstOrNull { it.label == label } ?: OPTIONS.first()
@@ -39,7 +39,7 @@ internal class MacHotkey(private val onPressed: () -> Unit) {
       numTypes: Int,
       typeList: EventTypeSpec,
       userData: Pointer?,
-      handlerRef: PointerByReference?
+      handlerRef: PointerByReference?,
     ): Int
 
     fun RemoveEventHandler(handlerRef: Pointer): Int
@@ -50,7 +50,7 @@ internal class MacHotkey(private val onPressed: () -> Unit) {
       id: EventHotKeyID.ByValue,
       target: Pointer,
       options: Int,
-      hotKeyRef: PointerByReference
+      hotKeyRef: PointerByReference,
     ): Int
 
     fun UnregisterEventHotKey(hotKeyRef: Pointer): Int
@@ -59,15 +59,19 @@ internal class MacHotkey(private val onPressed: () -> Unit) {
   @Structure.FieldOrder("eventClass", "eventKind")
   class EventTypeSpec : Structure() {
     @JvmField var eventClass: Int = 0
+
     @JvmField var eventKind: Int = 0
   }
 
   @Structure.FieldOrder("signature", "id")
   open class EventHotKeyID : Structure() {
     @JvmField var signature: Int = 0
+
     @JvmField var id: Int = 0
 
-    class ByValue : EventHotKeyID(), Structure.ByValue
+    class ByValue :
+      EventHotKeyID(),
+      Structure.ByValue
   }
 
   fun interface EventHandler : Callback {
@@ -89,7 +93,8 @@ internal class MacHotkey(private val onPressed: () -> Unit) {
 
   @Synchronized
   fun start(combo: MacHotkeyCombo): Boolean {
-    if (active == combo) return true
+    if (active == combo)
+      return true
     stop()
     return runCatching {
       val target = carbon.GetEventDispatcherTarget()

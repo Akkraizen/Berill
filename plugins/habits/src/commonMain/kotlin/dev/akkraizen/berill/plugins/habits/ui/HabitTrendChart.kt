@@ -22,8 +22,10 @@ internal fun HabitTrendChart(stats: HabitStats, period: Int) {
   val dates = stats.lastDays(period)
   val label = selected?.value?.label ?: pluginI18n.text("habits.stats.completion")
   val values = dates.map { date ->
-    if (selected == null) stats.doneCount(date) * 100.0 / stats.habits.size.coerceAtLeast(1)
-    else stats.value(date, selected.id).toDouble()
+    if (selected == null)
+      stats.doneCount(date) * 100.0 / stats.habits.size.coerceAtLeast(1)
+    else
+      stats.value(date, selected.id).toDouble()
   }
   SectionCard(pluginI18n.text("habits.stats.trend")) {
     DropdownField(
@@ -31,14 +33,18 @@ internal fun HabitTrendChart(stats: HabitStats, period: Int) {
       listOf("") + stats.habits.map { it.id },
       selected?.id ?: "",
       { id -> stats.habits.firstOrNull { it.id == id }?.value?.label ?: pluginI18n.text("habits.stats.completion") },
-      { selectedId = it.takeIf { it.isNotEmpty() } }
+      { selectedId = it.takeIf { it.isNotEmpty() } },
     )
     StatisticsChart(
       dates.map { it.dayMonthShort() },
       listOf(ChartSeries(label, values)),
       kind = ChartKind.Line,
       target = selected?.value?.defaultDuration?.toDouble() ?: 100.0,
-      valueLabel = { value -> if (selected == null) "${value.roundToInt()}%" else formatAmount(selected.value.unit, value.roundToInt()) }
+      valueLabel = { value ->
+        if (selected ==
+          null
+        ) "${value.roundToInt()}%" else formatAmount(selected.value.unit, value.roundToInt())
+      },
     )
   }
 }

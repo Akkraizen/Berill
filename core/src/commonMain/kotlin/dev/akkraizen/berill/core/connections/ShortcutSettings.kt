@@ -1,14 +1,16 @@
 package dev.akkraizen.berill.core.connections
 
+import androidx.compose.ui.input.key.*
 import dev.akkraizen.berill.api.ui.interaction.*
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.log.AppLog
-import androidx.compose.ui.input.key.*
+import dev.akkraizen.berill.core.nav.Destination
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class ShortcutSettings(private val store: LocalStore) {
   private val json = Json { ignoreUnknownKeys = true }
@@ -21,7 +23,7 @@ class ShortcutSettings(private val store: LocalStore) {
       loaded.copy(overrides = loaded.overrides + (focus to null)) else loaded
     require(ShortcutAction.entries.all { action -> profile.binding(action)?.let { it.valid && profile.conflict(action, it) == null } ?: true })
     profile
-  } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppLog.warn("shortcuts", "invalid saved profile; using defaults", e); ShortcutProfile() }
+  } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.warn("shortcuts", "invalid saved profile; using defaults", e); ShortcutProfile() }
   fun set(action: ShortcutAction, chord: ShortcutChord?) {
     require(chord == null || chord.valid && _state.value.conflict(action, chord) == null)
     save(_state.value.copy(overrides = _state.value.overrides + (action to chord)))
@@ -40,14 +42,16 @@ class ShortcutSettings(private val store: LocalStore) {
 }
 
 fun BerillCore.handleShortcut(event: KeyEvent): Boolean {
-  if (ShortcutCapture.active || event.type != KeyEventType.KeyDown || !onboarded.value) return false
+  if (ShortcutCapture.active || event.type != KeyEventType.KeyDown || !onboarded.value)
+    return false
   val profile = shortcuts.state.value
   val action = ShortcutAction.entries.firstOrNull { !it.editorOnly && profile.matches(it, event) } ?: return false
-  if (action == ShortcutAction.FOCUS && nav.stack.value.last() !is dev.akkraizen.berill.core.nav.Destination.Note) return false
+  if (action == ShortcutAction.FOCUS && nav.stack.value.last() !is Destination.Note)
+    return false
   connections.errors.run(FailureOperation.COMMAND) {
     when (action) {
       ShortcutAction.FOCUS -> {
-        val note = nav.stack.value.last() as dev.akkraizen.berill.core.nav.Destination.Note
+        val note = nav.stack.value.last() as Destination.Note
         focusedNote.value = if (focusedNote.value == note.id) null else note.id
       }
       ShortcutAction.SEARCH -> connections.searchOpen.value = true

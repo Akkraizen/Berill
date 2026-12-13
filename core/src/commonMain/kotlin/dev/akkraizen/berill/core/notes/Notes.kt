@@ -2,6 +2,8 @@ package dev.akkraizen.berill.core.notes
 
 import dev.akkraizen.berill.api.DataAccess
 import dev.akkraizen.berill.api.Item
+import dev.akkraizen.berill.api.NoteDirectory
+import dev.akkraizen.berill.api.NoteRef
 import dev.akkraizen.berill.api.ui.markdown.markdownPlainText
 import dev.akkraizen.berill.core.ui.CoreText
 import dev.akkraizen.berill.protocol.Collections
@@ -10,7 +12,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Note(val title: String = "", val body: String = "", val updatedAt: Long = 0, val pinned: Boolean = false, val color: String? = null)
+data class Note(
+  val title: String = "",
+  val body: String = "",
+  val updatedAt: Long = 0,
+  val pinned: Boolean = false,
+  val color: String? = null,
+)
 
 fun Note.displayTitle(): String = title.trim().ifEmpty { plainLines().firstOrNull()?.take(80) ?: CoreText.untitled() }
 
@@ -32,12 +40,16 @@ fun noteTags(body: String): List<String> {
 
 val NOTE_COLORS = listOf("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
 
-private fun Note.plainLines(): List<String> = markdownPlainText(body).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+private fun Note.plainLines(): List<String> = markdownPlainText(body).lineSequence().map {
+  it.trim()
+}.filter { it.isNotEmpty() }.toList()
 
 class NotesRepository(data: DataAccess, private val now: () -> Long) {
   private val collection = data.collection(Collections.NOTES, Note.serializer())
 
-  fun observe(): Flow<List<Item<Note>>> = collection.observe().map { list -> list.sortedByDescending { it.value.updatedAt } }
+  fun observe(): Flow<List<Item<Note>>> = collection.observe().map { list ->
+    list.sortedByDescending { it.value.updatedAt }
+  }
 
   fun get(id: String): Note? = collection.get(id)
 
@@ -46,7 +58,10 @@ class NotesRepository(data: DataAccess, private val now: () -> Long) {
   fun all(): List<Item<Note>> = collection.all().sortedByDescending { it.value.updatedAt }
 
   fun backlinks(id: String, title: String): Flow<List<Item<Note>>> = observe().map { notes ->
-    notes.filter { it.id != id && wikiTargets(it.value.body).any { target -> target.equals(title.trim(), ignoreCase = true) } }
+    notes.filter {
+      it.id != id &&
+        wikiTargets(it.value.body).any { target -> target.equals(title.trim(), ignoreCase = true) }
+    }
   }
 
   fun findByTitle(title: String): String? {
@@ -59,21 +74,25 @@ class NotesRepository(data: DataAccess, private val now: () -> Long) {
 
   fun save(id: String, title: String, body: String): Boolean {
     val current = collection.get(id)
-    if (current == null && title.isBlank() && body.isBlank()) return false
-    if (current != null && current.title == title && current.body == body) return false
+    if (current == null && title.isBlank() && body.isBlank())
+      return false
+    if (current != null && current.title == title && current.body == body)
+      return false
     collection.save(id, (current ?: Note()).copy(title = title, body = body, updatedAt = now()))
     return true
   }
 
   fun setPinned(id: String, pinned: Boolean) {
     val current = collection.get(id) ?: return
-    if (current.pinned != pinned) collection.save(id, current.copy(pinned = pinned))
+    if (current.pinned != pinned)
+      collection.save(id, current.copy(pinned = pinned))
   }
 
   fun setColor(id: String, color: String?) {
     val current = collection.get(id) ?: return
     val next = color?.takeIf { it in NOTE_COLORS }
-    if (current.color != next) collection.save(id, current.copy(color = next))
+    if (current.color != next)
+      collection.save(id, current.copy(color = next))
   }
 
   fun tags(): Flow<List<Pair<String, Int>>> = observe().map { notes ->
@@ -91,14 +110,15 @@ internal fun wikiTargets(body: String): List<String> {
   }.filter { it.isNotEmpty() }.toList()
 }
 
-internal class RepositoryNoteDirectory(private val notes: NotesRepository, private val newId: () -> String) : dev.akkraizen.berill.api.NoteDirectory {
+internal class RepositoryNoteDirectory(private val notes: NotesRepository, private val newId: () -> String) :
+  NoteDirectory {
   override val available = true
 
-  private fun Item<Note>.ref() = dev.akkraizen.berill.api.NoteRef(id, value.displayTitle(), value.preview(), value.updatedAt)
+  private fun Item<Note>.ref() = NoteRef(id, value.displayTitle(), value.preview(), value.updatedAt)
 
-  override fun observe(): Flow<List<dev.akkraizen.berill.api.NoteRef>> = notes.observe().map { list -> list.map { it.ref() } }
+  override fun observe(): Flow<List<NoteRef>> = notes.observe().map { list -> list.map { it.ref() } }
 
-  override fun get(id: String): dev.akkraizen.berill.api.NoteRef? = notes.get(id)?.let { Item(id, it).ref() }
+  override fun get(id: String): NoteRef? = notes.get(id)?.let { Item(id, it).ref() }
 
   override fun create(title: String, body: String): String? {
     val id = newId()

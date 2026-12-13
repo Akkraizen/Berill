@@ -14,17 +14,13 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.ui.animation.BerillMotion
 
 @Composable
-fun ProgressLine(
-  fraction: Float,
-  modifier: Modifier = Modifier,
-  color: Color = MaterialTheme.colorScheme.primary
-) {
+fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
   val animated by
-  animateFloatAsState(fraction.coerceIn(0f, 1f), BerillMotion.slowSpatial(), label = "progress")
+    animateFloatAsState(fraction.coerceIn(0f, 1f), BerillMotion.slowSpatial(), label = "progress")
   LinearProgressIndicator(
     progress = { animated },
     modifier = modifier.fillMaxWidth().height(6.dp),
     color = color,
-    drawStopIndicator = {}
+    drawStopIndicator = {},
   )
 }

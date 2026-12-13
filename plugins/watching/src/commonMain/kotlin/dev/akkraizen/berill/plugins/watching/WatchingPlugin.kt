@@ -6,11 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.Capability
+import dev.akkraizen.berill.api.CollectionSearchSource
+import dev.akkraizen.berill.api.CollectionShareSource
 import dev.akkraizen.berill.api.HomeCard
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPermissions
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.plugins.watching.i18n.WatchingText
+import dev.akkraizen.berill.plugins.watching.mcp.WatchingMcp
 import dev.akkraizen.berill.plugins.watching.ui.TitleScreen
 import dev.akkraizen.berill.plugins.watching.ui.WatchBoard
 import dev.akkraizen.berill.plugins.watching.ui.WatchingNow
@@ -18,7 +22,7 @@ import dev.akkraizen.berill.plugins.watching.ui.WatchingSettings
 import dev.akkraizen.berill.plugins.watching.widgets.watchingWidgets
 
 object WatchingPlugin : BerillPlugin {
-  override fun provides(ctx: dev.akkraizen.berill.api.PluginContext): List<dev.akkraizen.berill.api.Capability> = baseProvides(ctx) + dev.akkraizen.berill.plugins.watching.mcp.WatchingMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + WatchingMcp(ctx)
 
   const val TITLES = "titles"
 
@@ -41,7 +45,7 @@ object WatchingPlugin : BerillPlugin {
 
   override val permissions = PluginPermissions(
     network = listOf("shikimori.one", "shiki.one", "shikimori.me", "kinopoiskapiunofficial.tech"),
-    anyImageHost = true
+    anyImageHost = true,
   )
 
   internal const val TITLE_ROUTE = "title:"
@@ -62,7 +66,12 @@ object WatchingPlugin : BerillPlugin {
   override fun homeCards(ctx: PluginContext) =
     listOf(HomeCard("watching", WatchingText.watchingNowCard, order = 31) { WatchingNow(ctx) })
 
-  private fun baseProvides(ctx: PluginContext): List<dev.akkraizen.berill.api.Capability> = listOf(dev.akkraizen.berill.api.CollectionShareSource(ctx, TITLES, title, "title:"), dev.akkraizen.berill.api.CollectionSearchSource(ctx, TITLES, { title }, { "title:$it" }))
+  private fun baseProvides(ctx: PluginContext): List<Capability> = listOf(
+    CollectionShareSource(ctx, TITLES, title, "title:"),
+    CollectionSearchSource(ctx, TITLES, {
+      title
+    }, { "title:$it" }),
+  )
 
   override fun widgets(ctx: PluginContext) = watchingWidgets(ctx)
 }

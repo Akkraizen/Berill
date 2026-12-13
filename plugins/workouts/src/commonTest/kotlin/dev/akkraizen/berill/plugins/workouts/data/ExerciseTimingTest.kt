@@ -1,12 +1,12 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 class ExerciseTimingTest {
   @Test
@@ -94,8 +94,12 @@ class ExerciseTimingTest {
 
   @Test
   fun completionMarksOnlyTargetSetAndStartsRestUntilLastInterval() {
-    val exercise = LoggedExercise("Hold", List(3) { LoggedSet(durationSeconds = 45) },
-      durationPerSet = true, restSeconds = 30)
+    val exercise = LoggedExercise(
+      "Hold",
+      List(3) { LoggedSet(durationSeconds = 45) },
+      durationPerSet = true,
+      restSeconds = 30,
+    )
     val log = WorkoutLog(exercises = listOf(exercise))
     val first = log.completeTimer(WorkoutTimer(0, 0, 0), 1000)
     assertEquals(listOf(true, false, false), first.workout.exercises.single().sets.map { it.done })
@@ -110,24 +114,35 @@ class ExerciseTimingTest {
     assertNull(last.next)
     assertEquals(log, log.copy(finished = true).completeTimer(WorkoutTimer(0, 0, 0), 0).workout.copy(finished = false))
     assertEquals(log, log.completeTimer(WorkoutTimer(9, 0, 0), 0).workout)
-    assertNull(log.copy(exercises = listOf(exercise.copy(restSeconds = 0)))
-      .completeTimer(WorkoutTimer(0, 0, 0), 0).next)
+    assertNull(
+      log.copy(exercises = listOf(exercise.copy(restSeconds = 0)))
+        .completeTimer(WorkoutTimer(0, 0, 0), 0).next,
+    )
   }
 
   @Test
   fun historyCountsOnlyCompletedIntervalsAndChartsDurationSeparately() {
-    val sets = listOf(LoggedSet(durationSeconds = 45, done = true),
-      LoggedSet(durationSeconds = 60, done = true), LoggedSet(durationSeconds = 90))
+    val sets = listOf(
+      LoggedSet(durationSeconds = 45, done = true),
+      LoggedSet(durationSeconds = 60, done = true),
+      LoggedSet(durationSeconds = 90),
+    )
     val session = ExerciseSession("2026-10-23", sets)
     assertEquals(105, session.durationSeconds)
     assertEquals(60, session.longestSeconds)
     assertEquals(0.0, session.volume)
     assertNull(session.best)
     val entry = CustomExercise("Hold", mode = ExerciseMode.TIMED_SETS).toCatalog("hold")
-    val log = WorkoutLog(date = session.date, finished = true,
-      exercises = listOf(LoggedExercise("Hold", sets, durationPerSet = true)))
+    val log = WorkoutLog(
+      date = session.date,
+      finished = true,
+      exercises = listOf(LoggedExercise("Hold", sets, durationPerSet = true)),
+    )
     assertEquals(105, entry.sessions(listOf(log)).single().durationSeconds)
     assertEquals(listOf(60.0), workoutHistoryValues(listOf(log), listOf(LocalDate(2026, 10, 23)), 5, "Hold"))
-    assertEquals(listOf(null), workoutHistoryValues(listOf(log.copy(finished = false)), listOf(LocalDate(2026, 10, 23)), 5, "Hold"))
+    assertEquals(
+      listOf(null),
+      workoutHistoryValues(listOf(log.copy(finished = false)), listOf(LocalDate(2026, 10, 23)), 5, "Hold"),
+    )
   }
 }

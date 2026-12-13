@@ -14,9 +14,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerialName
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class PlannerTask(
@@ -25,11 +25,12 @@ data class PlannerTask(
   val week: String? = null,
   val done: Boolean = false,
   val order: Long? = null,
-  @SerialName("deferred_dates") val deferredDates: List<String> = emptyList()
+  @SerialName("deferred_dates") val deferredDates: List<String> = emptyList(),
 ) {
   fun rescheduled(to: LocalDate): PlannerTask {
     val target = to.toString()
-    if (date == target) return this
+    if (date == target)
+      return this
     return copy(date = target, done = false, deferredDates = (deferredDates + listOfNotNull(date)).distinct())
   }
 }
@@ -43,7 +44,7 @@ fun plannerDayTotals(tasks: List<PlannerTask>, day: LocalDate): PlannerDayTotals
   return PlannerDayTotals(
     planned = tasks.count { it.date == date || date in it.deferredDates },
     completed = tasks.count { it.date == date && it.done },
-    deferred = tasks.count { it.date != date && date in it.deferredDates }
+    deferred = tasks.count { it.date != date && date in it.deferredDates },
   )
 }
 
@@ -66,7 +67,8 @@ fun normalizeInput(text: String): String {
   return if (p.time != null) "${p.time} ${p.title}" else text.trim()
 }
 
-private fun importedIndex(id: String): Long = id.substringAfterLast('/').substringBefore('-').toLongOrNull() ?: Long.MAX_VALUE
+private fun importedIndex(id: String): Long =
+  id.substringAfterLast('/').substringBefore('-').toLongOrNull() ?: Long.MAX_VALUE
 
 val taskOrder: Comparator<Item<PlannerTask>> = compareBy<Item<PlannerTask>> { it.value.done }
   .thenBy { parse(it.value.text).time == null }
@@ -81,7 +83,8 @@ internal class PlannerData(val ctx: PluginContext) {
   val weeks = ctx.data.collection(PlannerPlugin.WEEKS, WeekNotes.serializer())
 
   fun addDayTask(date: String, text: String) {
-    if (text.isBlank()) return
+    if (text.isBlank())
+      return
     tasks.save(ctx.data.newId(), PlannerTask(text = normalizeInput(text), date = date, order = nowMillis()))
   }
 
@@ -91,14 +94,21 @@ internal class PlannerData(val ctx: PluginContext) {
   }
 
   fun addGoal(week: String, text: String) {
-    if (text.isBlank()) return
+    if (text.isBlank())
+      return
     tasks.save(ctx.data.newId(), PlannerTask(text = text.trim(), week = week, order = nowMillis()))
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   fun deadlines(): Flow<List<Deadline>> =
-    combine(ctx.settings.observeBoolean(SHOW_DEADLINES, true), ctx.capabilities.observe<DeadlineSource>()) { show, sources ->
-      if (show) sources else emptyList()
+    combine(ctx.settings.observeBoolean(SHOW_DEADLINES, true), ctx.capabilities.observe<DeadlineSource>()) {
+        show,
+        sources,
+      ->
+      if (show)
+        sources
+      else
+        emptyList()
     }.flatMapLatest { sources ->
       if (sources.isEmpty())
         flowOf(emptyList())

@@ -21,8 +21,11 @@ class DailyNotes(private val notes: NotesRepository, private val store: LocalSto
   fun id(date: LocalDate): String = journalNoteId(date)
 
   /** Markdown used for new daily notes; `{{date}}`, `{{weekday}}` and `{{iso}}` are replaced. */
-  fun template(): String =
-    (store.get(Collections.SETTINGS, TEMPLATE_RECORD)?.takeUnless { it.deleted }?.fields?.get(TEMPLATE_FIELD) as? JsonPrimitive)?.content.orEmpty()
+  fun template(): String = (
+    store.get(Collections.SETTINGS, TEMPLATE_RECORD)?.takeUnless {
+      it.deleted
+    }?.fields?.get(TEMPLATE_FIELD) as? JsonPrimitive
+    )?.content.orEmpty()
 
   fun setTemplate(value: String) {
     store.put(Collections.SETTINGS, TEMPLATE_RECORD, mapOf(TEMPLATE_FIELD to JsonPrimitive(value)))
@@ -31,7 +34,8 @@ class DailyNotes(private val notes: NotesRepository, private val store: LocalSto
   /** Creates the note for [date] from the template if it does not exist yet; returns its id. */
   fun ensure(date: LocalDate): String {
     val id = id(date)
-    if (notes.get(id) == null) notes.save(id, WidgetText.journalNoteTitle(date.ddMMyyyy()), render(template(), date))
+    if (notes.get(id) == null)
+      notes.save(id, WidgetText.journalNoteTitle(date.ddMMyyyy()), render(template(), date))
     return id
   }
 
@@ -48,10 +52,9 @@ class DailyNotes(private val notes: NotesRepository, private val store: LocalSto
     const val TEMPLATE_RECORD = "daily_note"
     private const val TEMPLATE_FIELD = "template"
 
-    fun render(template: String, date: LocalDate, weekdays: List<String> = DAYS_FULL): String =
-      template
-        .replace("{{date}}", date.ddMMyyyy())
-        .replace("{{iso}}", date.toString())
-        .replace("{{weekday}}", weekdays.getOrElse(date.weekdayIndex) { "" })
+    fun render(template: String, date: LocalDate, weekdays: List<String> = DAYS_FULL): String = template
+      .replace("{{date}}", date.ddMMyyyy())
+      .replace("{{iso}}", date.toString())
+      .replace("{{weekday}}", weekdays.getOrElse(date.weekdayIndex) { "" })
   }
 }

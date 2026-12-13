@@ -16,7 +16,7 @@ fun IntField(value: Int?, onCommit: (Int?) -> Unit, label: String, modifier: Mod
     keyboardType = KeyboardType.Number,
     isValid = { it.isBlank() || it.trim().toIntOrNull() != null },
     normalize = { it.trim().toIntOrNull()?.toString() ?: it.trim() },
-    modifier = modifier
+    modifier = modifier,
   )
 }
 
@@ -24,12 +24,7 @@ private fun formatNumber(value: Double): String =
   if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 
 @Composable
-fun DoubleField(
-  value: Double?,
-  onCommit: (Double?) -> Unit,
-  label: String,
-  modifier: Modifier = Modifier
-) {
+fun DoubleField(value: Double?, onCommit: (Double?) -> Unit, label: String, modifier: Modifier = Modifier) {
   CommitTextField(
     value = value?.let(::formatNumber) ?: "",
     onCommit = { onCommit(parseAmount(it)) },
@@ -37,6 +32,6 @@ fun DoubleField(
     keyboardType = KeyboardType.Decimal,
     isValid = { it.isBlank() || parseAmount(it) != null },
     normalize = { s -> parseAmount(s)?.let(::formatNumber) ?: s.trim() },
-    modifier = modifier
+    modifier = modifier,
   )
 }

@@ -125,6 +125,18 @@
     "health.strengthModerate": "noticeable link",
     "health.strengthStrong": "strong link",
     "health.logSteps": "Log steps",
-    "health.stepsHint": "A manual entry replaces Health Connect steps for that day"
+    "health.stepsHint": "A manual entry replaces Health Connect steps for that day",
+    "health.medsActiveTitle": "Currently taking",
+    "health.medsInactiveTitle": "Paused and finished",
+    "health.statActive": "Active",
+    "health.statSupplements": "{n} supplements",
+    "health.statAdherence": "Adherence, 7 days",
+    "health.statAdherenceSub": "{taken} of {total} taken",
+    "health.courseDay": "Day {day} of {total}",
+    "health.courseUntil": "until {date}",
+    "health.courseFrom": "from {date}",
+    "health.courseFinished": "course finished",
+    "health.lastWeek": "Last 7 days",
+    "health.yesterday": "Yesterday"
   }
 }

@@ -12,8 +12,10 @@ import dev.akkraizen.berill.plugins.study.i18n.pluginI18n
 @Composable
 internal fun StudyStatistics(tasks: List<StudyTask>) {
   SectionCard(pluginI18n.text("study.stats.subjects")) {
-    CategoryChart(tasks.filter { it.normalizedStatus != SUBMITTED }
-      .groupBy { it.subject?.takeIf(String::isNotBlank) ?: StudyText.noSubject() }
-      .map { it.key to it.value.size.toDouble() }.sortedByDescending { it.second })
+    CategoryChart(
+      tasks.filter { it.normalizedStatus != SUBMITTED }
+        .groupBy { it.subject?.takeIf(String::isNotBlank) ?: StudyText.noSubject() }
+        .map { it.key to it.value.size.toDouble() }.sortedByDescending { it.second },
+    )
   }
 }

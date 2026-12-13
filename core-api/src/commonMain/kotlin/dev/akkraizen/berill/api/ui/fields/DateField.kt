@@ -11,16 +11,13 @@ import dev.akkraizen.berill.api.ui.toDateOrNull
 
 private fun normalizeDate(text: String): String = text.toDateOrNull()?.toString() ?: text.trim()
 
-private fun validDate(text: String): Boolean = text.isBlank() || (text.trim().length == 10 && text.toDateOrNull() != null)
+private fun validDate(text: String): Boolean =
+  text.isBlank() || (text.trim().length == 10 && text.toDateOrNull() != null)
 
 @Composable
-fun DateField(
-  value: String?,
-  onCommit: (String?) -> Unit,
-  label: String,
-  modifier: Modifier = Modifier
-) {
-  val state = rememberCommitState(value ?: "", ::normalizeDate) { if (validDate(it)) onCommit(it.toDateOrNull()?.toString()) }
+fun DateField(value: String?, onCommit: (String?) -> Unit, label: String, modifier: Modifier = Modifier) {
+  val state =
+    rememberCommitState(value ?: "", ::normalizeDate) { if (validDate(it)) onCommit(it.toDateOrNull()?.toString()) }
   BerillTextField(
     value = state.text,
     onValueChange = { state.text = it },
@@ -29,7 +26,7 @@ fun DateField(
     trailingIcon = { DatePickerButton(state.text) { state.text = it } },
     singleLine = true,
     isError = !validDate(state.text),
-    modifier = modifier.fillMaxWidth()
+    modifier = modifier.fillMaxWidth(),
   )
 }
 
@@ -41,7 +38,7 @@ fun TimeField(
   modifier: Modifier = Modifier,
   isError: Boolean = parseClock(value) == null,
   supportingText: String? = null,
-  onSubmit: (() -> Unit)? = null
+  onSubmit: (() -> Unit)? = null,
 ) {
   BerillTextField(
     value = value,
@@ -53,7 +50,7 @@ fun TimeField(
     isError = isError,
     supportingText = supportingText?.let { { Text(it) } },
     modifier = modifier.fillMaxWidth(),
-    onSubmit = onSubmit
+    onSubmit = onSubmit,
   )
 }
 
@@ -65,7 +62,7 @@ fun DateTextField(
   modifier: Modifier = Modifier,
   isError: Boolean = value.isNotBlank() && value.toDateOrNull() == null,
   placeholder: String = UiText.datePlaceholder(),
-  onSubmit: (() -> Unit)? = null
+  onSubmit: (() -> Unit)? = null,
 ) {
   BerillTextField(
     value = value,
@@ -76,6 +73,6 @@ fun DateTextField(
     singleLine = true,
     isError = isError,
     modifier = modifier.fillMaxWidth(),
-    onSubmit = onSubmit
+    onSubmit = onSubmit,
   )
 }

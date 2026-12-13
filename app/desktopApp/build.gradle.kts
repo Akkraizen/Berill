@@ -1,8 +1,8 @@
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
-import java.util.UUID
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.UUID
 
 plugins {
   alias(libs.plugins.kotlinJvm)
@@ -17,6 +17,7 @@ dependencies {
   implementation(compose.desktop.currentOs)
   implementation(libs.kotlinx.coroutinesSwing)
   implementation(libs.jna)
+  implementation(libs.jna.platform)
   testImplementation(project(":plugins:recipes"))
   testImplementation(project(":plugins:workouts"))
   testImplementation(project(":plugins:health"))
@@ -39,7 +40,7 @@ compose.desktop {
         TargetFormat.Dmg,
         TargetFormat.Deb,
         TargetFormat.Rpm,
-        TargetFormat.AppImage
+        TargetFormat.AppImage,
       )
       packageName = "Berill"
       packageVersion = rootProject.extra["appVersionName"] as String
@@ -75,11 +76,10 @@ compose.desktop {
   }
 }
 
-
 tasks.withType<Test>().configureEach {
   systemProperty(
     "berill.uiEvidenceDir",
-    layout.buildDirectory.dir("test-evidence").get().asFile.absolutePath
+    layout.buildDirectory.dir("test-evidence").get().asFile.absolutePath,
   )
 }
 

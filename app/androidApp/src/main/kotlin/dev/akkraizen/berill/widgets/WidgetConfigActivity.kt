@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.BerillApplication
 import dev.akkraizen.berill.api.i18n.I18n
@@ -69,7 +69,9 @@ class WidgetConfigActivity : ComponentActivity() {
     setContent {
       BerillTheme(appearance) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          ConfigScreen(fixedKey, onDone = { key, choice -> finishWith(appWidgetId, key, choice) }, onCancel = { finish() })
+          ConfigScreen(fixedKey, onDone = { key, choice ->
+            finishWith(appWidgetId, key, choice)
+          }, onCancel = { finish() })
         }
       }
     }
@@ -108,7 +110,8 @@ private fun ConfigScreen(fixedKey: String?, onDone: (String, String?) -> Unit, o
     if (entry == null) {
       optional = false
       choices = emptyList()
-      if (fixedKey == null) selected = null
+      if (fixedKey == null)
+        selected = null
       return@LaunchedEffect
     }
     val provider = entry.provider
@@ -120,7 +123,10 @@ private fun ConfigScreen(fixedKey: String?, onDone: (String, String?) -> Unit, o
     choices = withContext(Dispatchers.IO) { hub.choices(key) }
   }
   BackHandler {
-    if (selected != null && fixedKey == null) selected = null else onCancel()
+    if (selected != null && fixedKey == null)
+      selected = null
+    else
+      onCancel()
   }
 
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
@@ -131,28 +137,40 @@ private fun ConfigScreen(fixedKey: String?, onDone: (String, String?) -> Unit, o
         Text(
           if (selected == null) WidgetText.pickerHint() else WidgetText.pickerChoose(),
           style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      if (selected != null && fixedKey == null) TextButton(onClick = { selected = null }) { Text(WidgetText.pickerBack()) }
+      if (selected != null && fixedKey == null)
+        TextButton(onClick = { selected = null }) { Text(WidgetText.pickerBack()) }
     }
     val key = selected
     when {
       key == null -> {
         val list = entries
-        if (list == null) Loading()
-        else if (list.isEmpty()) Hint(WidgetText.pickerEmpty())
-        else
-          OptionList(list.map { Option(it.key, it.title, listOf(it.owner, it.description).filter { s -> s.isNotBlank() }.joinToString(" · ")) }) {
-            selected = it
-          }
+        if (list == null) {
+          Loading()
+        } else if (list.isEmpty()) {
+          Hint(WidgetText.pickerEmpty())
+        } else {
+          val options =
+            list.map { entry ->
+              val description =
+                listOf(entry.owner, entry.description).filter { it.isNotBlank() }.joinToString(" · ")
+              Option(entry.key, entry.title, description)
+            }
+          OptionList(options) { selected = it }
+        }
       }
+
       choices == null -> Loading()
+
       else -> {
         val options = (if (optional) listOf(Option(ANY, WidgetText.pickerAny(), null)) else emptyList()) +
           choices.orEmpty().map { Option(it.id, it.label, it.hint) }
-        if (options.isEmpty()) Hint(WidgetText.pickerNoChoices())
-        else OptionList(options) { id -> onDone(key, id.takeIf { it != ANY }) }
+        if (options.isEmpty())
+          Hint(WidgetText.pickerNoChoices())
+        else
+          OptionList(options) { id -> onDone(key, id.takeIf { it != ANY }) }
       }
     }
   }
@@ -168,7 +186,12 @@ private fun OptionList(options: List<Option>, onPick: (String) -> Unit) {
   val previews = remember {
     val installed = AppWidgetManager.getInstance(context).installedProviders
     WidgetCatalog.specs.mapNotNull { spec ->
-      val image = installed.firstOrNull { it.provider.packageName == context.packageName && it.provider.className == spec.receiver.name }?.previewImage ?: 0
+      val image =
+        installed.firstOrNull {
+          it.provider.packageName == context.packageName &&
+            it.provider.className == spec.receiver.name
+        }?.previewImage
+          ?: 0
       spec.key?.let { it to image }
     }.toMap()
   }
@@ -177,11 +200,12 @@ private fun OptionList(options: List<Option>, onPick: (String) -> Unit) {
       Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().clickable { onPick(option.id) }
+        modifier = Modifier.fillMaxWidth().clickable { onPick(option.id) },
       ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
           val preview = previews[option.id] ?: 0
-          if (preview != 0) Image(painterResource(preview), contentDescription = option.title, modifier = Modifier.fillMaxWidth())
+          if (preview != 0)
+            Image(painterResource(preview), contentDescription = option.title, modifier = Modifier.fillMaxWidth())
           Text(option.title, style = MaterialTheme.typography.titleMedium)
           option.hint?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -199,5 +223,10 @@ private fun Loading() {
 
 @Composable
 private fun Hint(text: String) {
-  Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+  Text(
+    text,
+    style = MaterialTheme.typography.bodyLarge,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(vertical = 24.dp),
+  )
 }

@@ -43,7 +43,7 @@ internal data class LiveTheme(
   val checkBorder: Color,
   val checkFill: Color,
   val checkMark: Color,
-  val callouts: Map<CalloutTone, Pair<Color, Color>>
+  val callouts: Map<CalloutTone, Pair<Color, Color>>,
 )
 
 internal class LiveResult(
@@ -51,7 +51,7 @@ internal class LiveResult(
   val mapping: OffsetMapping,
   val decorations: List<LiveDecoration>,
   val clicks: List<LiveClick>,
-  private val visible: IntArray
+  private val visible: IntArray,
 ) {
   fun toShown(original: Int): Int = visible[original.coerceIn(0, visible.size - 1)]
 }
@@ -63,7 +63,7 @@ internal class LiveHolder {
 internal class LiveTransformation(
   private val active: Set<Int>,
   private val theme: LiveTheme,
-  private val holder: LiveHolder
+  private val holder: LiveHolder,
 ) : VisualTransformation {
   override fun filter(text: AnnotatedString): TransformedText {
     val result = buildLivePreview(text.text, active, theme)
@@ -71,11 +71,10 @@ internal class LiveTransformation(
     return TransformedText(result.text, result.mapping)
   }
 
-  override fun equals(other: Any?): Boolean =
-    other is LiveTransformation &&
-      other.active == active &&
-      other.theme == theme &&
-      other.holder === holder
+  override fun equals(other: Any?): Boolean = other is LiveTransformation &&
+    other.active == active &&
+    other.theme == theme &&
+    other.holder === holder
 
   override fun hashCode(): Int = active.hashCode() * 31 + theme.hashCode()
 }
@@ -83,8 +82,10 @@ internal class LiveTransformation(
 internal fun activeLines(text: String, selectionMin: Int, selectionMax: Int): Set<Int> {
   fun lineAt(offset: Int): Int {
     var count = 0
-    for (k in 0 until offset.coerceIn(0, text.length))
-      if (text[k] == '\n') count++
+    for (k in 0 until offset.coerceIn(0, text.length)) {
+      if (text[k] == '\n')
+        count++
+    }
     return count
   }
   return (lineAt(selectionMin)..lineAt(selectionMax)).toSet()

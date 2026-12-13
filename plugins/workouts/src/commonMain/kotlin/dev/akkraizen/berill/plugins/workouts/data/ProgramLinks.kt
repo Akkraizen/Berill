@@ -11,9 +11,8 @@ internal fun Cycle.linkedPrograms(programs: List<Item<Program>>): Cycle {
   val updatedWeeks = weekPrograms.mapValues { (week, snapshot) ->
     val source = snapshot.findSource(programs) ?: return@mapValues snapshot
     val updated = ProgramWeek(source.value.title, source.value.days, source.id)
-    if (updated.days != snapshot.days) {
+    if (updated.days != snapshot.days)
       updatedOverrides = updatedOverrides.remapWeek(week, snapshot.days, updated.days)
-    }
     updated
   }
   return copy(weekPrograms = updatedWeeks, overrides = updatedOverrides)
@@ -26,7 +25,7 @@ private fun ProgramWeek.findSource(programs: List<Item<Program>>): Item<Program>
 private fun Map<String, ExerciseOverride>.remapWeek(
   week: Int,
   previousDays: List<WorkoutDay>,
-  updatedDays: List<WorkoutDay>
+  updatedDays: List<WorkoutDay>,
 ): Map<String, ExerciseOverride> {
   val weekOverrides = filterKeys { it.substringBefore(':') == week.toString() }
   val remapped = weekOverrides.mapNotNull { (key, value) ->
@@ -39,7 +38,7 @@ private fun remapExercise(
   key: String,
   week: Int,
   previousDays: List<WorkoutDay>,
-  updatedDays: List<WorkoutDay>
+  updatedDays: List<WorkoutDay>,
 ): String? {
   val indices = key.split(':').map { it.toIntOrNull() }
   val previousDayIndex = indices.getOrNull(1) ?: return null
@@ -89,7 +88,10 @@ internal fun saveProgram(ctx: PluginContext, id: String, value: Program) {
   val stored = ctx.data.collection(WorkoutsPlugin.CYCLES, Cycle.serializer())
   val changes = stored.all().mapNotNull { item ->
     val updated = item.value.linkedPrograms(previous).linkedPrograms(next)
-    if (updated == item.value) null else item.copy(value = updated)
+    if (updated == item.value)
+      null
+    else
+      item.copy(value = updated)
   }
   collection.save(id, value)
   changes.forEach { stored.save(it.id, it.value) }

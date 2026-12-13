@@ -54,7 +54,7 @@ object ServerDatabase {
         username = user
         this.password = password
         maximumPoolSize = 5
-      }
+      },
     )
     val db = ExposedDatabase.connect(dataSource)
     transaction(db) {
@@ -63,11 +63,10 @@ object ServerDatabase {
     return db
   }
 
-  fun fromEnv(): ExposedDatabase =
-    connect(
-      url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/berill",
-      user = System.getenv("DATABASE_USER") ?: "berill",
-      password = System.getenv("DATABASE_PASSWORD")
-        ?: throw IllegalStateException("No database password.")
-    )
+  fun fromEnv(): ExposedDatabase = connect(
+    url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/berill",
+    user = System.getenv("DATABASE_USER") ?: "berill",
+    password = System.getenv("DATABASE_PASSWORD")
+      ?: throw IllegalStateException("No database password."),
+  )
 }

@@ -16,14 +16,14 @@ import dev.akkraizen.berill.plugins.languages.data.Language
 internal fun LanguageBadge(language: Language) {
   Surface(
     color = MaterialTheme.colorScheme.secondaryContainer,
-    shape = MaterialTheme.shapes.small
+    shape = MaterialTheme.shapes.small,
   ) {
     Text(
       language.flag,
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,
       textAlign = TextAlign.Center,
-      modifier = Modifier.widthIn(min = 40.dp).padding(horizontal = 8.dp, vertical = 6.dp)
+      modifier = Modifier.widthIn(min = 40.dp).padding(horizontal = 8.dp, vertical = 6.dp),
     )
   }
 }

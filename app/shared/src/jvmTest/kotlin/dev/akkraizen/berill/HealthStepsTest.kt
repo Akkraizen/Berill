@@ -10,11 +10,11 @@ import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.plugins.health.HealthPlugin
 import dev.akkraizen.berill.plugins.health.data.ActivityDay
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class HealthStepsTest {
   private val core = run {

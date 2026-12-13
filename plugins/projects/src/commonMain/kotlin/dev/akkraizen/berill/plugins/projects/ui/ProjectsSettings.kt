@@ -10,7 +10,7 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.layout.ListLayoutSetting
-import dev.akkraizen.berill.api.ui.selection.ChoiceChips
+import dev.akkraizen.berill.api.ui.selection.ChoiceButtons
 import dev.akkraizen.berill.plugins.projects.data.BOARD_LAYOUT
 import dev.akkraizen.berill.plugins.projects.data.MilestoneStyle
 import dev.akkraizen.berill.plugins.projects.data.TASKS_LAYOUT
@@ -23,9 +23,15 @@ internal fun ProjectsSettings(ctx: PluginContext) {
   SectionCard(UiText.layoutChoose(), Icons.Outlined.GridView) {
     ListLayoutSetting(ctx, BOARD_LAYOUT, ProjectsText.settingBoard())
     ListLayoutSetting(ctx, TASKS_LAYOUT, ProjectsText.settingTasks())
-    Text(ProjectsText.settingLayoutHint(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      ProjectsText.settingLayoutHint(),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
   SectionCard(ProjectsText.milestoneStyle(), Icons.Outlined.Flag) {
-    ChoiceChips(MilestoneStyle.entries, rememberMilestoneStyle(ctx), ::milestoneStyleLabel, { setMilestoneStyle(ctx, it) }, icon = ::milestoneStyleIcon)
+    ChoiceButtons(MilestoneStyle.entries, rememberMilestoneStyle(ctx), ::milestoneStyleLabel, {
+      setMilestoneStyle(ctx, it)
+    }, icon = ::milestoneStyleIcon)
   }
 }

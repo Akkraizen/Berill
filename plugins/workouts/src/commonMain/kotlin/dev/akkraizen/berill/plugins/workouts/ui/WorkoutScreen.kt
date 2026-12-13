@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
+import dev.akkraizen.berill.api.Reminder
+import dev.akkraizen.berill.api.ReminderEvent
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dialogs.DeleteButton
@@ -46,6 +48,7 @@ import dev.akkraizen.berill.api.ui.layout.FieldsRow
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.rememberTimerSignal
+import dev.akkraizen.berill.api.widgets.WidgetAction
 import dev.akkraizen.berill.plugins.workouts.data.ExerciseMode
 import dev.akkraizen.berill.plugins.workouts.data.LoggedExercise
 import dev.akkraizen.berill.plugins.workouts.data.LoggedSet
@@ -99,9 +102,18 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
 
   LaunchedEffect(timer.value?.deadlineMillis, w.finished) {
     val deadline = timer.value?.deadlineMillis
-    if (deadline == null || w.finished) ctx.reminders.cancel("workout:$id")
-    else ctx.reminders.schedule(dev.akkraizen.berill.api.Reminder("workout:$id", WorkoutsText.title(), WorkoutsText.timerDone(), deadline,
-      dev.akkraizen.berill.api.widgets.WidgetAction.Open(pluginId = "workouts", route = "log:$id", page = "journal"), event = dev.akkraizen.berill.api.ReminderEvent.TIMER))
+    if (deadline == null || w.finished)
+      ctx.reminders.cancel("workout:$id")
+    else ctx.reminders.schedule(
+      Reminder(
+        "workout:$id",
+        WorkoutsText.title(),
+        WorkoutsText.timerDone(),
+        deadline,
+        WidgetAction.Open(pluginId = "workouts", route = "log:$id", page = "journal"),
+        event = ReminderEvent.TIMER,
+      ),
+    )
   }
   LaunchedEffect(timer.value, w.finished, w.exercises) {
     val active = timer.value ?: return@LaunchedEffect
@@ -110,18 +122,20 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
       timer.value = null
       return@LaunchedEffect
     }
-    if (active.deadlineMillis == null) return@LaunchedEffect
+    if (active.deadlineMillis == null)
+      return@LaunchedEffect
     while (true) {
       now = nowMillis()
       if (active.remaining(now) == 0L) {
         timer.value = null
         signal()
         timerMessage = if (active.resting) WorkoutsText.rest() + ": " + WorkoutsText.timerDone()
-          else ex.name + ": " + WorkoutsText.timerDone()
+        else ex.name + ": " + WorkoutsText.timerDone()
         val fresh = collection.get(id)
         if (fresh != null) {
           val completion = fresh.completeTimer(active, now)
-          if (completion.workout != fresh) collection.save(id, completion.workout)
+          if (completion.workout != fresh)
+            collection.save(id, completion.workout)
           timer.value = completion.next
         }
         return@LaunchedEffect
@@ -144,13 +158,23 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
     }
     item {
       timer.value?.let { active ->
-        WorkoutTimerPanel(active, now, w.exercises.getOrNull(active.exercise)?.name.orEmpty(),
+        WorkoutTimerPanel(
+          active,
+          now,
+          w.exercises.getOrNull(active.exercise)?.name.orEmpty(),
           totalSeconds = w.exercises.getOrNull(active.exercise)?.let { ex ->
-            if (active.resting) ex.restSeconds else ex.sets.getOrNull(active.set)?.durationSeconds
+            if (active.resting)
+              ex.restSeconds
+            else
+              ex.sets.getOrNull(active.set)?.durationSeconds
           } ?: 1,
           onPause = { timer.value = active.pause(nowMillis()) },
-          onResume = { now = nowMillis(); timer.value = active.resume(now) },
-          onStop = { timer.value = null })
+          onResume = {
+            now = nowMillis()
+            timer.value = active.resume(now)
+          },
+          onStop = { timer.value = null },
+        )
       }
       timerMessage?.let { TimerCompletionBanner(it) { timerMessage = null } }
     }
@@ -161,13 +185,13 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
           DateField(
             w.date,
             { v -> if (v != null) update { it.copy(date = v) } },
-            WorkoutsText.date()
+            WorkoutsText.date(),
           )
         }
         Text(
           listOf(WorkoutsText.setsDone(w.doneSets(), w.totalSets())(), WorkoutsText.tonnage(formatKg(w.tonnage()))())
             .joinToString(" · "),
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(
           enabled = w.exercises.any { exercise -> exercise.sets.any { !it.done } },
@@ -175,7 +199,7 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
             timer.value = null
             timerMessage = null
             update { it.markAllSetsDone() }
-          }
+          },
         ) {
           Ic(Icons.Outlined.CheckCircle, size = 18.dp)
           Spacer(Modifier.width(6.dp))
@@ -190,10 +214,14 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
             ctx = ctx,
             exercise = ex,
             onMarkAllDone = {
-              if (timer.value?.exercise == e) timer.value = null
+              if (timer.value?.exercise == e)
+                timer.value = null
               editExercise(e) { it.markAllSetsDone() }
             },
-            onMode = { mode -> timer.value = null; editExercise(e) { it.withMode(mode) } },
+            onMode = { mode ->
+              timer.value = null
+              editExercise(e) { it.withMode(mode) }
+            },
             onRest = { seconds -> editExercise(e) { it.copy(restSeconds = seconds) } },
             onTimer = { s ->
               val seconds = ex.sets.getOrNull(s)?.durationSeconds
@@ -204,9 +232,12 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
               }
             },
             timerEnabled = !w.finished && timer.value == null,
-            onRename = { v -> timer.value = null; editExercise(e) {
-              it.withName(v, catalog.visible.firstOrNull { entry -> entry.matches(v) }?.mode)
-            } },
+            onRename = { v ->
+              timer.value = null
+              editExercise(e) {
+                it.withName(v, catalog.visible.firstOrNull { entry -> entry.matches(v) }?.mode)
+              }
+            },
             onPick = { picking = e },
             onDelete = {
               timer.value = null
@@ -215,7 +246,8 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
               }
             },
             onSet = { s, change ->
-              if (timer.value?.exercise == e && timer.value?.set == s) timer.value = null
+              if (timer.value?.exercise == e && timer.value?.set == s)
+                timer.value = null
               editSet(e, s, change)
             },
             onAddSet = {
@@ -227,7 +259,7 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
             onRemoveSet = { s ->
               timer.value = null
               editExercise(e) { x -> x.copy(sets = x.sets.filterIndexed { i, _ -> i != s }) }
-            }
+            },
           )
         }
       }
@@ -239,7 +271,7 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
             update {
               it.copy(exercises = it.exercises + LoggedExercise(sets = listOf(LoggedSet())))
             }
-          }
+          },
         ) {
           Ic(BerillIcons.Add, size = 18.dp)
           Spacer(Modifier.width(6.dp))
@@ -270,7 +302,10 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
       timer.value = null
       if (e < 0)
         update {
-          it.copy(exercises = it.exercises + LoggedExercise(sets = listOf(LoggedSet())).withName(selected.name, selected.mode))
+          it.copy(
+            exercises =
+            it.exercises + LoggedExercise(sets = listOf(LoggedSet())).withName(selected.name, selected.mode),
+          )
         }
       else
         editExercise(e) { it.withName(selected.name, selected.mode) }
@@ -293,10 +328,14 @@ private fun LoggedExerciseCard(
   onDelete: () -> Unit,
   onSet: (Int, (LoggedSet) -> LoggedSet) -> Unit,
   onAddSet: () -> Unit,
-  onRemoveSet: (Int) -> Unit
+  onRemoveSet: (Int) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  Surface(color = colors.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+  Surface(
+    color = colors.surfaceContainerHigh,
+    shape = MaterialTheme.shapes.extraLarge,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         CommitTextField(exercise.name, onRename, WorkoutsText.exercise(), Modifier.weight(1f))
@@ -313,7 +352,7 @@ private fun LoggedExerciseCard(
             WorkoutsText.setsDone(done, exercise.sets.size)(),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant
+            color = colors.onSurfaceVariant,
           )
           TextButton(onClick = onMarkAllDone, enabled = done < exercise.sets.size) {
             Ic(Icons.Outlined.CheckCircle, size = 18.dp)
@@ -323,25 +362,28 @@ private fun LoggedExerciseCard(
         }
         ProgressLine(done.toFloat() / exercise.sets.size)
       }
-      if (exercise.durationPerSet) {
+      if (exercise.durationPerSet)
         DurationField(exercise.restSeconds, onRest, label = WorkoutsText.restDuration(), allowZero = true)
-      }
       exercise.sets.forEachIndexed { s, set ->
         key(s) {
           LoggedSetCard(
-            number = s + 1, set = set,
+            number = s + 1,
+            set = set,
             singleDuration = exercise.mode == ExerciseMode.DURATION,
             timerEnabled = timerEnabled,
             onChange = { change -> onSet(s, change) },
-            onTimer = { onTimer(s) }, onRemove = { onRemoveSet(s) }
+            onTimer = { onTimer(s) },
+            onRemove = { onRemoveSet(s) },
           )
         }
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
-        if (exercise.mode != ExerciseMode.DURATION) OutlinedButton(onClick = onAddSet) {
-          Ic(BerillIcons.Add, size = 18.dp)
-          Spacer(Modifier.width(6.dp))
-          Text(WorkoutsText.addSet())
+        if (exercise.mode != ExerciseMode.DURATION) {
+          OutlinedButton(onClick = onAddSet) {
+            Ic(BerillIcons.Add, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(WorkoutsText.addSet())
+          }
         }
         Spacer(Modifier.weight(1f))
 
@@ -354,7 +396,7 @@ private fun LoggedExerciseCard(
             WorkoutsText.bestSet(formatKg(best.first.weight!!), best.first.reps!!, formatKg(best.second))(),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
-            modifier = Modifier.weight(2f, fill = false)
+            modifier = Modifier.weight(2f, fill = false),
           )
           TextButton(onClick = { setMax(ctx, exercise.name, roundTo(best.second, 0.5)) }) {
             Text(WorkoutsText.saveAsMax())

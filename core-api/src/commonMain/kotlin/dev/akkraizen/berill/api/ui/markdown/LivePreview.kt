@@ -36,8 +36,10 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
   private fun line(li: Int) = text.substring(starts[li], lineEnd(li))
 
   private fun hide(from: Int, to: Int) {
-    for (k in from until to.coerceAtMost(n))
-      if (text[k] != '\n') hidden[k] = true
+    for (k in from until to.coerceAtMost(n)) {
+      if (text[k] != '\n')
+        hidden[k] = true
+    }
   }
 
   private fun span(style: SpanStyle, from: Int, to: Int) {
@@ -69,7 +71,9 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
       val t = l.trim()
       li = when {
         t.startsWith("```") || t.startsWith("~~~") -> codeBlock(li)
+
         QUOTE_L.containsMatchIn(l) -> quoteBlock(li)
+
         else -> {
           lineContent(li, starts[li], l)
           li + 1
@@ -83,8 +87,9 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
     val fence = line(first).trim().take(3)
     var last = first + 1
 
-    while (last < starts.size && !line(last).trim().startsWith(fence))
+    while (last < starts.size && !line(last).trim().startsWith(fence)) {
       last++
+    }
 
     val closed = last < starts.size
     val end = if (closed) last else starts.size - 1
@@ -94,14 +99,16 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
       val isFence = k == first || (closed && k == end)
       span(
         if (isFence)
-          (if (blockActive)
+          (
+          if (blockActive)
             theme.dim.merge(theme.codeText)
           else
-            theme.fence)
+            theme.fence
+          )
         else
           theme.codeText,
         starts[k],
-        lineEnd(k)
+        lineEnd(k),
       )
     }
     decorations += LiveDecoration.Block(starts[first], lineEnd(end), theme.codeBackground)
@@ -111,8 +118,9 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
   private fun quoteBlock(first: Int): Int {
     var last = first
 
-    while (last + 1 < starts.size && QUOTE_L.containsMatchIn(line(last + 1)))
+    while (last + 1 < starts.size && QUOTE_L.containsMatchIn(line(last + 1))) {
       last++
+    }
 
     var tone: CalloutTone? = null
 
@@ -172,7 +180,8 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
       val (spanStyle, paragraph) = theme.headings[level - 1]
       markup(base, base + m.value.length, isActive)
       span(spanStyle, base, base + l.length)
-      if (!quoted) paragraphs += Triple(paragraph, starts[li], lineEnd(li))
+      if (!quoted)
+        paragraphs += Triple(paragraph, starts[li], lineEnd(li))
       inline(l, m.value.length, l.length, base, isActive)
       return
     }
@@ -187,11 +196,10 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
     }
     if (TABLE_L.matches(l)) {
       span(theme.table, base, base + l.length)
-      if (TABLE_SEP_L.matches(l)) {
+      if (TABLE_SEP_L.matches(l))
         span(theme.dim, base, base + l.length)
-      } else {
+      else
         l.forEachIndexed { k, c -> if (c == '|') span(theme.dim, base + k, base + k + 1) }
-      }
       inline(l, 0, l.length, base, isActive)
       return
     }
@@ -199,7 +207,9 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
       val marker = base + m.groupValues[1].length
       val bullet = m.groupValues[2]
       if (bullet.length == 1 && !bullet[0].isDigit()) {
-        if (!isActive) replace[marker] = '•'
+        if (!isActive) {
+          replace[marker] = '•'
+        }
       } else {
         span(theme.dim, marker, marker + bullet.length)
       }
@@ -213,7 +223,8 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
         } else {
           span(theme.dim, box, box + 3)
         }
-        if (checked) span(theme.done, base + m.value.length, base + l.length)
+        if (checked)
+          span(theme.done, base + m.value.length, base + l.length)
       }
       inline(l, m.value.length, l.length, base, isActive)
       return
@@ -320,9 +331,11 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
     for (k in open until hi) {
       when (s[k]) {
         '[' -> depth++
+
         ']' -> {
           depth--
-          if (depth == 0) return k
+          if (depth == 0)
+            return k
         }
       }
     }
@@ -348,12 +361,14 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
       for ((style, a, z) in spans) {
         val ta = visible[a]
         val tz = visible[z.coerceAtMost(n)]
-        if (tz > ta) addStyle(style, ta, tz)
+        if (tz > ta)
+          addStyle(style, ta, tz)
       }
       for ((style, a, z) in paragraphs) {
         val ta = visible[a]
         val tz = visible[z.coerceAtMost(n)]
-        if (tz > ta) addStyle(style, ta, tz)
+        if (tz > ta)
+          addStyle(style, ta, tz)
       }
     }
     val mapping = object : OffsetMapping {
@@ -374,10 +389,13 @@ private class LiveBuilder(private val text: String, private val active: Set<Int>
 
 internal fun findEmphasis(s: String, i: Int, hi: Int = s.length): Pair<String, Int>? {
   for (d in EMPHASIS) {
-    if (!s.startsWith(d, i)) continue
+    if (!s.startsWith(d, i))
+      continue
     val from = i + d.length
-    if (from >= hi || s[from].isWhitespace()) continue
-    if (d[0] == '_' && i > 0 && s[i - 1].isLetterOrDigit()) continue
+    if (from >= hi || s[from].isWhitespace())
+      continue
+    if (d[0] == '_' && i > 0 && s[i - 1].isLetterOrDigit())
+      continue
     var close = s.indexOf(d, from)
     while (close in 0..(hi - d.length)) {
       val partOfDouble = d.length == 1 && s.startsWith(d + d, close)
@@ -385,10 +403,13 @@ internal fun findEmphasis(s: String, i: Int, hi: Int = s.length): Pair<String, I
         !s[close - 1].isWhitespace() &&
         !partOfDouble &&
         (d.length == 2 || s[close - 1] != d[0]) &&
-        (d[0] != '_' ||
-          close + d.length >= s.length ||
-          !s[close + d.length].isLetterOrDigit())
-      if (ok) return d to close
+        (
+          d[0] != '_' ||
+            close + d.length >= s.length ||
+            !s[close + d.length].isLetterOrDigit()
+          )
+      if (ok)
+        return d to close
       close = s.indexOf(d, close + if (partOfDouble) 2 else 1)
     }
   }

@@ -15,17 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
 @Composable
 fun rememberCommitState(
   value: String,
   normalize: (String) -> String = { it },
-  onCommit: (String) -> Unit
+  onCommit: (String) -> Unit,
 ): CommitState {
   val state = remember { CommitState(value) }
   val commit by rememberUpdatedState(onCommit)
@@ -68,7 +68,7 @@ fun CommitTextField(
   keyboardType: KeyboardType = KeyboardType.Text,
   isValid: (String) -> Boolean = { true },
   placeholder: String? = null,
-  normalize: (String) -> String = { it.trim() }
+  normalize: (String) -> String = { it.trim() },
 ) {
   val state = rememberCommitState(value, normalize) { if (isValid(it)) onCommit(it) }
   BerillTextField(
@@ -83,6 +83,6 @@ fun CommitTextField(
     minLines = if (singleLine) 1 else 3,
     isError = !isValid(state.text),
     keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-    modifier = modifier.fillMaxWidth()
+    modifier = modifier.fillMaxWidth(),
   )
 }

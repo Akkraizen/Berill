@@ -41,7 +41,8 @@ internal fun WorkoutStatistics(logs: List<WorkoutLog>) {
   SectionCard(pluginI18n.text("workouts.stats.title"), Icons.Outlined.Insights) {
     StatisticsPeriod(period) { period = it }
     ChoiceChips(labels.indices.toList(), metric, { labels[it] }, { metric = it })
-    if (metric >= 2) DropdownField(WorkoutsText.exercise(), names, selected, { it }, { exercise = it })
+    if (metric >= 2)
+      DropdownField(WorkoutsText.exercise(), names, selected, { it }, { exercise = it })
     Text(pluginI18n.text("workouts.stats.hint"))
     if (logs.none { it.finished } || (metric >= 2 && selected == null)) {
       EmptyHint(WorkoutsText.noLogs())
@@ -53,11 +54,13 @@ internal fun WorkoutStatistics(logs: List<WorkoutLog>) {
         listOf(ChartSeries(labels[metric], points.map { it.second })),
         positions = points.map { it.first.toEpochDays().toDouble() },
         kind = if (metric >= 2) ChartKind.Line else ChartKind.Bars,
-        valueLabel = { value -> when (metric) {
-          1, 2, 4 -> WorkoutsText.kgValue(formatKg(value))()
-          5 -> formatDuration(value.toInt())
-          else -> value.toInt().toString()
-        } }
+        valueLabel = { value ->
+          when (metric) {
+            1, 2, 4 -> WorkoutsText.kgValue(formatKg(value))()
+            5 -> formatDuration(value.toInt())
+            else -> value.toInt().toString()
+          }
+        },
       )
     }
   }

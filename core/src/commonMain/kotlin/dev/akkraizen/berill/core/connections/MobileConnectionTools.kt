@@ -24,7 +24,8 @@ internal fun MobileConnectionTools(core: BerillCore, showSearch: Boolean, unread
   val focus = LocalFocusManager.current
   fun pick(action: () -> Unit) { expanded = false; focus.clearFocus(force = true); action() }
   Row(verticalAlignment = Alignment.CenterVertically) {
-    if (showSearch) HeaderAction(Icons.Outlined.Search, ConnectionsText.searchTitle(), compact = false, emphasized = true) { core.connections.searchOpen.value = true }
+    if (showSearch)
+      HeaderAction(Icons.Outlined.Search, ConnectionsText.searchTitle(), compact = false, emphasized = true) { core.connections.searchOpen.value = true }
     Box(Modifier.padding(end = 4.dp)) {
       BadgedBox(badge = { if (unread > 0) Badge() }) {
         HeaderAction(Icons.Outlined.MoreVert, if (unread > 0) "${CoreText.menu()} · ${I18n.text("center.title")}: $unread" else CoreText.menu(), compact = false) { expanded = true }
@@ -33,7 +34,8 @@ internal fun MobileConnectionTools(core: BerillCore, showSearch: Boolean, unread
         DropdownMenuItem(text = {
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(I18n.text("center.title"), Modifier.weight(1f))
-            if (unread > 0) Badge { Text(unread.coerceAtMost(99).toString()) }
+            if (unread > 0)
+              Badge { Text(unread.coerceAtMost(99).toString()) }
           }
         }, leadingIcon = { Icon(Icons.Outlined.Notifications, null) }, onClick = { pick { core.notifications.open.value = true } })
         DropdownMenuItem(text = { Text(ConnectionsText.day()) }, leadingIcon = { Icon(Icons.Outlined.Today, null) }, onClick = { pick { core.connections.dayOpen.value = true } })
@@ -46,8 +48,10 @@ internal fun MobileConnectionTools(core: BerillCore, showSearch: Boolean, unread
               color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }, leadingIcon = {
-          if (state == SyncState.Syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-          else Icon(syncStatusIcon(state), null, tint = if (state is SyncState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+          if (state == SyncState.Syncing)
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+          else
+            Icon(syncStatusIcon(state), null, tint = if (state is SyncState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }, onClick = { pick { core.nav.openSettings("sync") } })
       }
     }

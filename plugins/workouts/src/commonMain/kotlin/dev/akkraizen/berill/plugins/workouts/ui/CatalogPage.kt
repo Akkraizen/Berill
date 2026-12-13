@@ -68,7 +68,7 @@ internal fun rememberCatalog(ctx: PluginContext): Catalog {
   val mine = custom.map { it.value.toCatalog(it.id) }
   return Catalog(
     visible = (builtins.filter { it.id !in hiddenSet } + mine).sortedBy { it.name.lowercase() },
-    hidden = builtins.filter { it.id in hiddenSet }.sortedBy { it.name.lowercase() }
+    hidden = builtins.filter { it.id in hiddenSet }.sortedBy { it.name.lowercase() },
   )
 }
 
@@ -124,7 +124,7 @@ private fun CatalogList(ctx: PluginContext) {
             modifier = Modifier.fillMaxWidth(),
             onSubmit = {
               found.singleOrNull()?.let { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + it.id) }
-            }
+            },
           )
         },
         actions = {
@@ -133,7 +133,7 @@ private fun CatalogList(ctx: PluginContext) {
             Spacer(Modifier.width(6.dp))
             Text(CatalogText.newExercise())
           }
-        }
+        },
       )
     }
     item {
@@ -141,7 +141,7 @@ private fun CatalogList(ctx: PluginContext) {
         listOf<String?>(null) + MUSCLES,
         muscle,
         { it?.let(CatalogText::muscleLabel) ?: CatalogText.allMuscles() },
-        { muscle = it }
+        { muscle = it },
       )
     }
     item {
@@ -149,10 +149,11 @@ private fun CatalogList(ctx: PluginContext) {
         listOf<String?>(null) + EQUIPMENT,
         equipment,
         { it?.let(CatalogText::equipmentLabel) ?: CatalogText.anyEquipment() },
-        { equipment = it }
+        { equipment = it },
       )
     }
-    if (groups.isEmpty()) item { EmptyHint(CatalogText.nothing()) }
+    if (groups.isEmpty())
+      item { EmptyHint(CatalogText.nothing()) }
     groups.forEach { (m, list) ->
       item(key = "group-$m") {
         SectionCard(
@@ -161,9 +162,9 @@ private fun CatalogList(ctx: PluginContext) {
             Text(
               CatalogText.count(list.size),
               style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-          }
+          },
         ) {
           list.forEach { ex ->
             CatalogRow(ex, images.of(ex)) { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + ex.id) }
@@ -204,7 +205,7 @@ private fun CatalogList(ctx: PluginContext) {
         val id = ctx.data.newId()
         customExercises(ctx).save(id, ex.copy(createdAt = nowMillis()))
         creating = false
-      }
+      },
     )
   }
 }
@@ -215,7 +216,7 @@ internal fun CatalogRow(ex: CatalogExercise, image: DbExercise?, onClick: () -> 
     Modifier.fillMaxWidth()
       .interactive(MaterialTheme.shapes.small, bleed = 6.dp, onClick = onClick),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp)
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     ExerciseThumb(image)
     Text(ex.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -223,12 +224,12 @@ internal fun CatalogRow(ex: CatalogExercise, image: DbExercise?, onClick: () -> 
       Text(
         CatalogText.custom(),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.tertiary
+        color = MaterialTheme.colorScheme.tertiary,
       )
     Text(
       CatalogText.equipmentLabel(ex.equipment),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
 }

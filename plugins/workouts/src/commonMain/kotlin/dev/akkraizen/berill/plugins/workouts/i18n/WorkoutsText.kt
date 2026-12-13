@@ -37,14 +37,11 @@ internal object WorkoutsText {
   val notes = pluginI18n.tr("workouts.notes")
   val noWeight = pluginI18n.tr("workouts.noWeight")
 
-  fun days(n: Int) =
-    pluginI18n.plural("workouts.days", n)
+  fun days(n: Int) = pluginI18n.plural("workouts.days", n)
 
-  fun exercises(n: Int) =
-    pluginI18n.plural("workouts.exercises", n)
+  fun exercises(n: Int) = pluginI18n.plural("workouts.exercises", n)
 
-  fun weeks(n: Int) =
-    pluginI18n.plural("workouts.weeks", n)
+  fun weeks(n: Int) = pluginI18n.plural("workouts.weeks", n)
 
   val exercise = pluginI18n.tr("workouts.exercise")
   val exerciseType = pluginI18n.tr("workouts.exerciseType")
@@ -132,10 +129,30 @@ internal object WorkoutsText {
   val weekNext = pluginI18n.tr("workouts.weekNext")
   val currentWeek = pluginI18n.tr("workouts.currentWeek")
   val deloadWeek = pluginI18n.tr("workouts.deloadWeek")
+  val planFact = pluginI18n.tr("workouts.planFact")
+  val dayDone = pluginI18n.tr("workouts.dayDone")
+  val dayStarted = pluginI18n.tr("workouts.dayStarted")
+  val dayMissed = pluginI18n.tr("workouts.dayMissed")
+  val open = pluginI18n.tr("workouts.open")
+
+  fun cycleDone(done: Int, total: Int) = pluginI18n.tr("workouts.cycleDone", "done" to done, "total" to total)
+
+  fun weekWorkouts(done: Int, total: Int) = pluginI18n.tr("workouts.weekWorkouts", "done" to done, "total" to total)
+
+  fun weekSets(done: Int, total: Int) = pluginI18n.tr("workouts.weekSets", "done" to done, "total" to total)
+
+  fun tonnageOf(done: String, total: String) = pluginI18n.tr("workouts.tonnageOf", "done" to done, "total" to total)
+
+  fun weekMissed(n: Int) = pluginI18n.tr("workouts.weekMissed", "n" to n)
+
   val noMax = pluginI18n.tr("workouts.noMax")
   val overridden = pluginI18n.tr("workouts.overridden")
 
-  fun overrideTitle(exercise: String, week: Int) = pluginI18n.tr("workouts.overrideTitle", "exercise" to exercise, "week" to week)
+  fun overrideTitle(exercise: String, week: Int) = pluginI18n.tr(
+    "workouts.overrideTitle",
+    "exercise" to exercise,
+    "week" to week,
+  )
 
   val overrideHint = pluginI18n.tr("workouts.overrideHint")
   val resetOverride = pluginI18n.tr("workouts.resetOverride")
@@ -167,11 +184,8 @@ internal object WorkoutsText {
   val setDone = pluginI18n.tr("workouts.setDone")
   val markAll = pluginI18n.tr("workouts.markAll")
 
-  fun bestSet(
-    weight: String,
-    reps: Int,
-    e1rm: String
-  ) = pluginI18n.tr("workouts.bestSet", "weight" to weight, "reps" to reps, "e1rm" to e1rm)
+  fun bestSet(weight: String, reps: Int, e1rm: String) =
+    pluginI18n.tr("workouts.bestSet", "weight" to weight, "reps" to reps, "e1rm" to e1rm)
 
   val saveAsMax = pluginI18n.tr("workouts.saveAsMax")
   val thisWeek = pluginI18n.tr("workouts.thisWeek")
@@ -179,13 +193,14 @@ internal object WorkoutsText {
   val workoutsStat = pluginI18n.tr("workouts.workoutsStat")
   val lastWorkout = pluginI18n.tr("workouts.lastWorkout")
 
-  fun fromCycle(
-    cycle: String,
-    week: Int,
-    day: String
-  ) = pluginI18n.tr("workouts.fromCycle", "cycle" to cycle, "week" to week, "day" to day)
+  fun fromCycle(cycle: String, week: Int, day: String) =
+    pluginI18n.tr("workouts.fromCycle", "cycle" to cycle, "week" to week, "day" to day)
 
-  fun fromProgram(program: String, day: String) = pluginI18n.tr("workouts.fromProgram", "program" to program, "day" to day)
+  fun fromProgram(program: String, day: String) = pluginI18n.tr(
+    "workouts.fromProgram",
+    "program" to program,
+    "day" to day,
+  )
 
   val oneRepMax = pluginI18n.tr("workouts.oneRepMax")
   val oneRepMaxHint = pluginI18n.tr("workouts.oneRepMaxHint")
@@ -231,5 +246,6 @@ internal object WorkoutsText {
   val widgetRestIdle = pluginI18n.tr("workouts.widget.restIdle")
   val widgetStop = pluginI18n.tr("workouts.widget.stop")
 
-  fun widgetProgress(done: Int, total: Int) = pluginI18n.tr("workouts.widget.progress", "done" to done, "total" to total)
+  fun widgetProgress(done: Int, total: Int) =
+    pluginI18n.tr("workouts.widget.progress", "done" to done, "total" to total)
 }

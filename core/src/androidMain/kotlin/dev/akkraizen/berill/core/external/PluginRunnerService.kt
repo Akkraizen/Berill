@@ -31,7 +31,7 @@ class PluginRunnerService : Service() {
       Handler(thread.looper) { msg ->
         handle(msg)
         true
-      }
+      },
     )
   }
 
@@ -69,14 +69,14 @@ class PluginRunnerService : Service() {
         require(bytes.isNotEmpty()) { "no classes.dex" }
         val loader = InMemoryDexClassLoader(
           ByteBuffer.wrap(bytes),
-          FilteringClassLoader(ExternalPlugin::class.java.classLoader!!)
+          FilteringClassLoader(ExternalPlugin::class.java.classLoader!!),
         )
         val cls = loader.loadClass(load.entry)
         require(ExternalPlugin::class.java.isAssignableFrom(cls)) {
           "${load.entry} is not an ExternalPlugin"
         }
         cls.getDeclaredConstructor().newInstance() as ExternalPlugin
-      }
+      },
     )
   }
 }

@@ -47,7 +47,7 @@ private val Light = lightColorScheme(
   surfaceContainer = Color(0xFFEBEFE6),
   surfaceContainerHigh = Color(0xFFE6E9E0),
   surfaceContainerHighest = Color(0xFFE0E4DB),
-  outlineVariant = Color(0xFFC2C9BD)
+  outlineVariant = Color(0xFFC2C9BD),
 )
 
 private val Dark = darkColorScheme(
@@ -74,7 +74,7 @@ private val Dark = darkColorScheme(
   surfaceContainer = Color(0xFF1C211B),
   surfaceContainerHigh = Color(0xFF272B25),
   surfaceContainerHighest = Color(0xFF323630),
-  outlineVariant = Color(0xFF424940)
+  outlineVariant = Color(0xFF424940),
 )
 
 val BerillShapes = Shapes(
@@ -82,7 +82,7 @@ val BerillShapes = Shapes(
   small = RoundedCornerShape(8.dp),
   medium = RoundedCornerShape(12.dp),
   large = RoundedCornerShape(16.dp),
-  extraLarge = RoundedCornerShape(20.dp)
+  extraLarge = RoundedCornerShape(20.dp),
 )
 
 private val Base = Typography()
@@ -92,11 +92,12 @@ private val BerillTypography = Base.copy(
   headlineSmall = Base.headlineSmall.copy(fontWeight = FontWeight.Bold),
   titleLarge = Base.titleLarge.copy(fontWeight = FontWeight.Bold),
   titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-  labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+  labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
 )
 
 fun widgetColorSchemes(appearance: Appearance): Pair<ColorScheme, ColorScheme>? {
-  if (appearance.accent == Appearance.ACCENT_DYNAMIC) return null
+  if (appearance.accent == Appearance.ACCENT_DYNAMIC)
+    return null
   val seed = parseHexColor(appearance.accent)
   val light = seed?.let { dynamicColorScheme(seedColor = it, isDark = false, style = PaletteStyle.TonalSpot) } ?: Light
   val dark = seed?.let { dynamicColorScheme(seedColor = it, isDark = true, style = PaletteStyle.TonalSpot) } ?: Dark
@@ -119,6 +120,7 @@ fun BerillTheme(appearance: Appearance = Appearance(), content: @Composable () -
   val seed = parseHexColor(appearance.accent)
   val scheme = when {
     dynamic != null -> dynamic
+
     seed != null ->
       remember(seed, dark) {
         dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
@@ -131,7 +133,7 @@ fun BerillTheme(appearance: Appearance = Appearance(), content: @Composable () -
     motionScheme = MotionScheme.expressive(),
     shapes = BerillShapes,
     typography = BerillTypography,
-    content = content
+    content = content,
   )
 }
 
@@ -177,6 +179,6 @@ private fun animateColorScheme(target: ColorScheme): ColorScheme {
     surfaceContainerHigh = animate(target.surfaceContainerHigh),
     surfaceContainerHighest = animate(target.surfaceContainerHighest),
     surfaceContainerLow = animate(target.surfaceContainerLow),
-    surfaceContainerLowest = animate(target.surfaceContainerLowest)
+    surfaceContainerLowest = animate(target.surfaceContainerLowest),
   )
 }

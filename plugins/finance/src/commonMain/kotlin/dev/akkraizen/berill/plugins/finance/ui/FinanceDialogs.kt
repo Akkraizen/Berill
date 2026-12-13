@@ -31,6 +31,7 @@ import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.finance.data.Account
 import dev.akkraizen.berill.plugins.finance.data.KINDS
 import dev.akkraizen.berill.plugins.finance.data.Operation
+import dev.akkraizen.berill.plugins.finance.data.OperationKind
 import dev.akkraizen.berill.plugins.finance.data.firstFor
 import dev.akkraizen.berill.plugins.finance.data.kindIcon
 import dev.akkraizen.berill.plugins.finance.data.kindLabel
@@ -41,11 +42,11 @@ import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
 @Composable
 internal fun EditOperationDialog(
   initial: Operation,
-  categories: Map<dev.akkraizen.berill.plugins.finance.data.OperationKind, List<String>>,
+  categories: Map<OperationKind, List<String>>,
   accounts: List<String>,
   onDismiss: () -> Unit,
   onSave: (Operation) -> Unit,
-  onDelete: (() -> Unit)?
+  onDelete: (() -> Unit)?,
 ) {
   var kind by remember { mutableStateOf(initial.kind) }
   var amount by remember { mutableStateOf(if (initial.amount == 0.0) "" else formatPlain(initial.amount)) }
@@ -67,8 +68,8 @@ internal fun EditOperationDialog(
         category,
         if (mayHaveAccount(kind, category)) account else null,
         date.toDateOrNull().toString(),
-        comment.trim().ifEmpty { null }
-      )
+        comment.trim().ifEmpty { null },
+      ),
     )
   }
 
@@ -85,22 +86,23 @@ internal fun EditOperationDialog(
           icon = ::kindIcon,
           onSelect = {
             kind = it
-            if (category !in categories[it].orEmpty()) category = categories.firstFor(it)
-          }
+            if (category !in categories[it].orEmpty())
+              category = categories.firstFor(it)
+          },
         )
         BerillTextField(
           amount,
           { amount = it },
           label = { Text(FinanceText.amount(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         DropdownField(
           FinanceText.category(),
           categories[kind].orEmpty(),
           category,
           { FinanceText.categoryLabel(it) },
-          { category = it }
+          { category = it },
         )
         if (mayHaveAccount(kind, category)) {
           val options = if (needsAccount(kind)) accounts else listOf(NO_ACCOUNT) + accounts
@@ -109,20 +111,20 @@ internal fun EditOperationDialog(
             options,
             account?.takeIf { it in options } ?: if (needsAccount(kind)) null else NO_ACCOUNT,
             { it },
-            { account = it.takeIf { a -> a != NO_ACCOUNT } }
+            { account = it.takeIf { a -> a != NO_ACCOUNT } },
           )
         }
         DateTextField(
           date,
           { date = it },
           FinanceText.date(),
-          isError = date.toDateOrNull() == null
+          isError = date.toDateOrNull() == null,
         )
         BerillTextField(
           comment,
           { comment = it },
           label = { Text(FinanceText.comment(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         if (onDelete != null)
           TextButton(onClick = { askDelete = true }) {
@@ -135,14 +137,14 @@ internal fun EditOperationDialog(
     confirmButton = {
       TextButton(enabled = valid, onClick = confirm) { Text(FinanceText.save()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(FinanceText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(FinanceText.cancel()) } },
   )
   if (askDelete && onDelete != null)
     ConfirmDialog(
       FinanceText.deleteOperationQuestion(),
       FinanceText.deleteOperationText(),
       onConfirm = onDelete,
-      onDismiss = { askDelete = false }
+      onDismiss = { askDelete = false },
     )
 }
 
@@ -151,7 +153,7 @@ internal fun AccountDialog(
   initial: Account,
   onDismiss: () -> Unit,
   onSave: (Account) -> Unit,
-  onDelete: (() -> Unit)?
+  onDelete: (() -> Unit)?,
 ) {
   var title by remember { mutableStateOf(initial.title) }
   var bank by remember { mutableStateOf(initial.bank ?: "") }
@@ -166,8 +168,8 @@ internal fun AccountDialog(
         bank = bank.trim().ifEmpty { null },
         initialBalance = parseAmount(start) ?: 0.0,
         goal = parseAmount(goal),
-        rate = parseAmount(rate)
-      )
+        rate = parseAmount(rate),
+      ),
     )
   }
 
@@ -181,13 +183,13 @@ internal fun AccountDialog(
           title,
           { title = it },
           label = { Text(FinanceText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         BerillTextField(
           bank,
           { bank = it },
           label = { Text(FinanceText.bank(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          singleLine = true
+          singleLine = true,
         )
         BerillTextField(
           start,
@@ -196,25 +198,25 @@ internal fun AccountDialog(
             Text(
               FinanceText.initialBalance(),
               maxLines = 1,
-              overflow = TextOverflow.Ellipsis
+              overflow = TextOverflow.Ellipsis,
             )
           },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         BerillTextField(
           goal,
           { goal = it },
           label = { Text(FinanceText.goal(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         BerillTextField(
           rate,
           { rate = it },
           label = { Text(FinanceText.rate(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         if (onDelete != null)
           TextButton(onClick = { askDelete = true }) {
@@ -227,13 +229,13 @@ internal fun AccountDialog(
     confirmButton = {
       TextButton(enabled = title.isNotBlank(), onClick = confirm) { Text(FinanceText.save()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(FinanceText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(FinanceText.cancel()) } },
   )
   if (askDelete && onDelete != null)
     ConfirmDialog(
       FinanceText.deleteAccountQuestion(),
       FinanceText.deleteAccountText(),
       onConfirm = onDelete,
-      onDismiss = { askDelete = false }
+      onDismiss = { askDelete = false },
     )
 }

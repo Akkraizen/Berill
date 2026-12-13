@@ -1,4 +1,3 @@
-import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
@@ -11,6 +10,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.androidApplication) apply false
@@ -22,6 +22,35 @@ plugins {
   alias(libs.plugins.ktor) apply false
   alias(libs.plugins.kotlinSerialization) apply false
   alias(libs.plugins.sqldelight) apply false
+  alias(libs.plugins.spotless)
+}
+
+// Kept in step with .editorconfig, which IDEs read; Spotless needs the rules passed explicitly.
+val ktlintRules =
+  mapOf(
+    "indent_size" to 2,
+    "max_line_length" to 120,
+    "ktlint_code_style" to "intellij_idea",
+    "ktlint_standard_multiline-if-else" to "disabled",
+    "ktlint_standard_no-wildcard-imports" to "disabled",
+    "ktlint_function_naming_ignore_when_annotated_with" to "Composable",
+  )
+
+// One code style for the whole repository: `./gradlew spotlessApply` formats, `spotlessCheck` verifies.
+spotless {
+  kotlin {
+    target("**/src/**/*.kt")
+    targetExclude("**/build/**")
+    ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintRules)
+    // Only what ktlint can fix itself is enforced; the rest (e.g. long string literals) is left to review.
+    suppressLintsFor { step = "ktlint" }
+  }
+  kotlinGradle {
+    target("*.gradle.kts", "*/*.gradle.kts", "*/*/*.gradle.kts")
+    targetExclude("**/build/**")
+    ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintRules)
+    suppressLintsFor { step = "ktlint" }
+  }
 }
 
 val releaseVersion = Properties().apply {
@@ -29,7 +58,9 @@ val releaseVersion = Properties().apply {
 }
 val appVersionName = releaseVersion.getProperty("versionName")
 val appVersionCode = releaseVersion.getProperty("versionCode")?.toIntOrNull()
-require(appVersionName != null && Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)").matches(appVersionName)) {
+require(
+  appVersionName != null && Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)").matches(appVersionName),
+) {
   "versionName must be MAJOR.MINOR.PATCH in version.properties"
 }
 val versionParts = appVersionName.split('.').map { it.toLong() }
@@ -82,15 +113,17 @@ abstract class GenerateLocaleCatalog : DefaultTask() {
     fun literal(text: String): String = buildString {
       append('"')
       text.forEach { char ->
-        append(when (char) {
-          '\\' -> "\\\\"
-          '"' -> "\\\""
-          '$' -> "\\\$"
-          '\n' -> "\\n"
-          '\r' -> "\\r"
-          '\t' -> "\\t"
-          else -> char.toString()
-        })
+        append(
+          when (char) {
+            '\\' -> "\\\\"
+            '"' -> "\\\""
+            '$' -> "\\\$"
+            '\n' -> "\\n"
+            '\r' -> "\\r"
+            '\t' -> "\\t"
+            else -> char.toString()
+          },
+        )
       }
       append('"')
     }
@@ -102,10 +135,10 @@ abstract class GenerateLocaleCatalog : DefaultTask() {
         .joinToString(", ", "listOf(", ").joinToString(\"\")", transform = ::literal)
     }
     target.writeText(
-        "package berill.generated.localization\n\n" +
+      "package berill.generated.localization\n\n" +
         "internal object $name {\n  val files: List<String> = listOf(\n" +
         files.joinToString(",\n") { "    $it" } + "\n  )\n}\n",
-      Charsets.UTF_8
+      Charsets.UTF_8,
     )
   }
 }
@@ -152,6 +185,8 @@ tasks.register("verifySourceLocalization") {
         if (cyrillic.containsMatchIn(line)) "${file.relativeTo(repositoryRoot)}:${index + 1}" else null
       }
     }
-    check(violations.isEmpty()) { "Hardcoded Cyrillic must be moved to localization resources:\n${violations.joinToString("\n")}" }
+    check(violations.isEmpty()) {
+      "Hardcoded Cyrillic must be moved to localization resources:\n${violations.joinToString("\n")}"
+    }
   }
 }

@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.widgets
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -20,9 +21,11 @@ class WidgetActionCallback : ActionCallback {
 
 class WidgetRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
-    val appWidgetId = inputData.getInt(APP_WIDGET_ID, android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
-    if (appWidgetId == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) WidgetHost.refreshAll(applicationContext)
-    else WidgetHost.refreshOne(applicationContext, appWidgetId)
+    val appWidgetId = inputData.getInt(APP_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID)
+      WidgetHost.refreshAll(applicationContext)
+    else
+      WidgetHost.refreshOne(applicationContext, appWidgetId)
     return Result.success()
   }
 

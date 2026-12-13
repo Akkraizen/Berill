@@ -29,7 +29,7 @@ object PluginSourceRules {
       "opening links — use rememberOpenLink() from core-api",
     Regex("""\bLocalClipboard(Manager)?\b""") to "clipboard access",
     Regex("""\bnewSingleThreadContext\b|\bnewFixedThreadPoolContext\b""") to
-      "custom thread pools"
+      "custom thread pools",
   )
 
   fun check(text: String): List<Pair<Int, String>> {
@@ -39,7 +39,8 @@ object PluginSourceRules {
       var line = raw
       if (inBlockComment) {
         val end = line.indexOf("*/")
-        if (end < 0) return@forEachIndexed
+        if (end < 0)
+          return@forEachIndexed
         line = line.substring(end + 2)
         inBlockComment = false
       }
@@ -50,7 +51,8 @@ object PluginSourceRules {
       }
       line = line.substringBefore("//").replace(Regex(""""(\\.|[^"\\])*""""), "\"\"")
       forbidden.forEach { (rule, why) ->
-        if (rule.containsMatchIn(line)) problems += (i + 1) to why
+        if (rule.containsMatchIn(line))
+          problems += (i + 1) to why
       }
     }
     return problems
@@ -100,7 +102,7 @@ abstract class VerifyPluginSourcesTask : DefaultTask() {
     if (problems.isNotEmpty()) {
       throw GradleException(
         "Plugin `${pluginName.get()}` violates isolation rules:\n" +
-          problems.joinToString("\t\n")
+          problems.joinToString("\t\n"),
       )
     }
   }

@@ -40,7 +40,7 @@ internal fun AssignProgramDialog(
   weekCount: Int,
   currentWeek: Int,
   onDismiss: () -> Unit,
-  onApply: (String, Program, Set<Int>) -> Unit
+  onApply: (String, Program, Set<Int>) -> Unit,
 ) {
   val collection = remember(ctx) { programs(ctx) }
   val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
@@ -55,18 +55,20 @@ internal fun AssignProgramDialog(
     text = {
       Column(
         Modifier.fillMaxWidth().heightIn(max = 480.dp).mouseScrollable(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(WorkoutsText.assignHint(), style = MaterialTheme.typography.bodySmall)
-        if (all.isEmpty()) EmptyHint(WorkoutsText.noPrograms())
-        else if (available.isEmpty()) EmptyHint(WorkoutsText.dayLimit())
+        if (all.isEmpty())
+          EmptyHint(WorkoutsText.noPrograms())
+        else if (available.isEmpty())
+          EmptyHint(WorkoutsText.dayLimit())
         else {
           Text(WorkoutsText.chooseProgram(), style = MaterialTheme.typography.titleSmall)
           ChoiceChips(
             available.map { it.id },
             programId,
             { id -> available.first { it.id == id }.value.title.ifBlank { WorkoutsText.pageProgram() } },
-            { programId = it }
+            { programId = it },
           )
           Text(WorkoutsText.chooseWeeks(), style = MaterialTheme.typography.titleSmall)
           for (week in 1..weekCount) {
@@ -76,9 +78,9 @@ internal fun AssignProgramDialog(
                 role = Role.Checkbox,
                 onValueChange = { checked ->
                   selectedWeeks = if (checked) selectedWeeks + week else selectedWeeks - week
-                }
+                },
               ),
-              verticalAlignment = Alignment.CenterVertically
+              verticalAlignment = Alignment.CenterVertically,
             ) {
               Checkbox(colors = pastelCheckboxColors(), checked = week in selectedWeeks, onCheckedChange = null)
               Text(WorkoutsText.week(week)())
@@ -92,6 +94,6 @@ internal fun AssignProgramDialog(
         program?.let { selected -> programId?.let { onApply(it, selected, validWeeks) } }
       }) { Text(WorkoutsText.applyProgram()) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(WorkoutsText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(WorkoutsText.cancel()) } },
   )
 }

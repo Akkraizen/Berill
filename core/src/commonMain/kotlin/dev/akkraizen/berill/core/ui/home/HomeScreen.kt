@@ -7,61 +7,73 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import dev.akkraizen.berill.api.ui.layout.reorderable
-import dev.akkraizen.berill.api.ui.layout.columnDraggable
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.zIndex
-import dev.akkraizen.berill.api.i18n.I18n
-import dev.akkraizen.berill.api.ui.UiText
-import dev.akkraizen.berill.api.ui.interaction.dragAnywhere
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import dev.akkraizen.berill.api.QuickAction
-import dev.akkraizen.berill.api.BerillPlugin
-import dev.akkraizen.berill.core.connections.FailureOperation
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.QuickAction
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.DAYS_FULL
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.interaction.BerillChip
+import dev.akkraizen.berill.api.ui.interaction.dragAnywhere
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.layout.CardColumns
+import dev.akkraizen.berill.api.ui.layout.ColumnDragState
+import dev.akkraizen.berill.api.ui.layout.QuickEntryFeedback
+import dev.akkraizen.berill.api.ui.layout.ReorderState
+import dev.akkraizen.berill.api.ui.layout.columnDraggable
+import dev.akkraizen.berill.api.ui.layout.reorderable
+import dev.akkraizen.berill.api.ui.state.LocalQuickEntries
+import dev.akkraizen.berill.api.ui.state.QuickEntries
 import dev.akkraizen.berill.core.BerillCore
+import dev.akkraizen.berill.core.connections.FailureOperation
 import dev.akkraizen.berill.core.nav.Tab
 import dev.akkraizen.berill.core.notes.displayTitle
 import dev.akkraizen.berill.core.plugin.PluginScope
-import dev.akkraizen.berill.core.update.UpdateCheck
+import dev.akkraizen.berill.core.preferences.mergeOrder
+import dev.akkraizen.berill.core.preferences.orderedKeys
 import dev.akkraizen.berill.core.ui.CoreText
 import dev.akkraizen.berill.core.ui.settings.HomeUpdateBanner
+import dev.akkraizen.berill.core.update.UpdateCheck
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.datetime.TimeZone
@@ -70,7 +82,7 @@ import kotlinx.datetime.toLocalDateTime
 @OptIn(ExperimentalTime::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun HomeScreen(core: BerillCore, editing: Boolean = false) {
-  val entries = remember(core) { dev.akkraizen.berill.api.ui.state.QuickEntries(core.store::meta, core.store::setMeta, performUndo = { undo ->
+  val entries = remember(core) { QuickEntries(core.store::meta, core.store::setMeta, performUndo = { undo ->
     val previous = core.store.pendingDeletions.value.toSet()
     try { undo() } finally {
       core.store.dismissDeletions(core.store.pendingDeletions.value.filterNot { it in previous })
@@ -78,7 +90,7 @@ internal fun HomeScreen(core: BerillCore, editing: Boolean = false) {
   }) {
     core.connections.errors.report(FailureOperation.COMMAND, it)
   } }
-  androidx.compose.runtime.CompositionLocalProvider(dev.akkraizen.berill.api.ui.state.LocalQuickEntries provides entries) {
+  CompositionLocalProvider(LocalQuickEntries provides entries) {
     HomeContent(core, editing)
   }
 }
@@ -89,8 +101,9 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
   var quickPopup by remember { mutableStateOf<Pair<BerillPlugin, QuickAction>?>(null) }
   var notePopup by remember { mutableStateOf(false) }
   val enabled by core.plugins.enabled.collectAsState()
-  androidx.compose.runtime.LaunchedEffect(enabled) {
-    if (quickPopup?.first?.id?.let { id -> enabled.none { it.id == id } } == true) quickPopup = null
+  LaunchedEffect(enabled) {
+    if (quickPopup?.first?.id?.let { id -> enabled.none { it.id == id } } == true)
+      quickPopup = null
   }
   val preferences by core.homePreferences.state.collectAsState()
   val update by core.updates.state.collectAsState()
@@ -113,30 +126,33 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
     else -> CoreText.goodNight()
   }
 
-  val cardDrag = remember { dev.akkraizen.berill.api.ui.layout.ColumnDragState() }
-  val actionReorder = remember { dev.akkraizen.berill.api.ui.layout.ReorderState() }
+  val cardDrag = remember { ColumnDragState() }
+  val actionReorder = remember { ReorderState() }
   fun prefs() = core.homePreferences.state.value
-  val actionKeys = dev.akkraizen.berill.core.preferences.orderedKeys(listOf("core/new-note") + actions.map { (p, a) -> "${p.id}/${a.id}" }, preferences.actionOrder).filterNot { it in preferences.hiddenActions }
-  val keys = dev.akkraizen.berill.core.preferences.orderedKeys(listOf("core/today", "core/notes") + cards.map { (p, card) -> "${p.id}/${card.id}" }, if ("core/today" in preferences.cardOrder) preferences.cardOrder else listOf("core/today") + preferences.cardOrder).filterNot { it in preferences.hiddenCards }
-  val latestActions by androidx.compose.runtime.rememberUpdatedState(actionKeys)
-  val latestCards by androidx.compose.runtime.rememberUpdatedState(keys)
+  val actionKeys = orderedKeys(listOf("core/new-note") + actions.map { (p, a) -> "${p.id}/${a.id}" }, preferences.actionOrder).filterNot { it in preferences.hiddenActions }
+  val keys = orderedKeys(listOf("core/today", "core/notes") + cards.map { (p, card) -> "${p.id}/${card.id}" }, if ("core/today" in preferences.cardOrder) preferences.cardOrder else listOf("core/today") + preferences.cardOrder).filterNot { it in preferences.hiddenCards }
+  val latestActions by rememberUpdatedState(actionKeys)
+  val latestCards by rememberUpdatedState(keys)
 
   Column(Modifier.fillMaxWidth()) {
-  if (editing) HiddenBar(core, enabled)
+  if (editing)
+    HiddenBar(core, enabled)
   Box(Modifier.fillMaxWidth()) {
-  androidx.compose.foundation.lazy.LazyColumn(
+  LazyColumn(
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp)
   ) {
-    if (preferences.greeting) item(key = "core/greeting") {
-      EditableFrame(editing, onHide = { core.homePreferences.set(prefs().copy(greeting = false)) }) {
-        Column(Modifier.fillMaxWidth()) {
-          Text(greeting, style = MaterialTheme.typography.displaySmall)
-          Text(
-            CoreText.homeDate(now.date.dayMonth(), DAYS_FULL[now.dayOfWeek.ordinal])(),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
+    if (preferences.greeting) {
+      item(key = "core/greeting") {
+        EditableFrame(editing, onHide = { core.homePreferences.set(prefs().copy(greeting = false)) }) {
+          Column(Modifier.fillMaxWidth()) {
+            Text(greeting, style = MaterialTheme.typography.displaySmall)
+            Text(
+              CoreText.homeDate(now.date.dayMonth(), DAYS_FULL[now.dayOfWeek.ordinal])(),
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
         }
       }
     }
@@ -146,14 +162,14 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
       }
     item(key = "core/actions") {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        actionKeys.forEach { actionKey -> androidx.compose.runtime.key(actionKey) {
+        actionKeys.forEach { actionKey -> key(actionKey) {
           val action = actions.firstOrNull { (p, a) -> "${p.id}/${a.id}" == actionKey }
           if (editing) {
             val label = if (actionKey == "core/new-note") CoreText.newNote() else action?.second?.label?.invoke() ?: actionKey
             val icon = if (actionKey == "core/new-note") BerillIcons.Add else action?.second?.icon ?: BerillIcons.Add
             EditableChip(
               label, icon,
-              Modifier.reorderable(actionReorder, actionKey, { latestActions }) { order -> core.homePreferences.set(prefs().let { it.copy(actionOrder = dev.akkraizen.berill.core.preferences.mergeOrder(it.actionOrder, order)) }) },
+              Modifier.reorderable(actionReorder, actionKey, { latestActions }) { order -> core.homePreferences.set(prefs().let { it.copy(actionOrder = mergeOrder(it.actionOrder, order)) }) },
               onHide = { core.homePreferences.set(prefs().let { it.copy(hiddenActions = it.hiddenActions + actionKey) }) }
             )
           } else if (actionKey == "core/new-note") BerillChip(onClick = { notePopup = true }, label = { Text(CoreText.newNote()) }, leadingIcon = { Ic(BerillIcons.Add, size = 18.dp) })
@@ -166,19 +182,21 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
     item(key = "core/cards") {
       val fullWidth: (String) -> Boolean = { it == "core/today" }
       val columnOf: (String, Int) -> Int? = { cardKey, count -> preferences.cardColumns[count.toString()]?.get(cardKey) }
-      dev.akkraizen.berill.api.ui.layout.CardColumns(
+      CardColumns(
         keys,
         fullWidth = fullWidth,
         columnOf = columnOf,
         drag = cardDrag
       ) { cardKey ->
         val modifier = if (editing) Modifier.columnDraggable(cardDrag, cardKey, { latestCards }, fullWidth, columnOf) { order, columns, count ->
-          core.homePreferences.set(prefs().let { it.copy(cardOrder = dev.akkraizen.berill.core.preferences.mergeOrder(it.cardOrder, order), cardColumns = it.cardColumns + (count.toString() to columns)) })
+          core.homePreferences.set(prefs().let { it.copy(cardOrder = mergeOrder(it.cardOrder, order), cardColumns = it.cardColumns + (count.toString() to columns)) })
         } else Modifier
         Box(modifier) {
           EditableFrame(editing, onHide = { core.homePreferences.set(prefs().let { it.copy(hiddenCards = it.hiddenCards + cardKey) }) }) {
-            if (cardKey == "core/today") TodayCard(core, editing)
-            else if (cardKey == "core/notes") RecentNotesCard(core, editing)
+            if (cardKey == "core/today")
+              TodayCard(core, editing)
+            else if (cardKey == "core/notes")
+              RecentNotesCard(core, editing)
             else cards.firstOrNull { (p, card) -> "${p.id}/${card.id}" == cardKey }?.let { (p, card) ->
               HomeCardFrame(icon = p.icon, title = card.title(), editing = editing, onOpen = { core.nav.openSection(p.id) }) {
                 PluginScope(p) { card.content() }
@@ -189,10 +207,12 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
       }
     }
   }
-  if (!notePopup && quickPopup == null && !editing) dev.akkraizen.berill.api.ui.layout.QuickEntryFeedback(Modifier.align(Alignment.BottomCenter))
+  if (!notePopup && quickPopup == null && !editing)
+    QuickEntryFeedback(Modifier.align(Alignment.BottomCenter))
   }
   }
-  if (notePopup) QuickNoteDialog(core) { notePopup = false }
+  if (notePopup)
+    QuickNoteDialog(core) { notePopup = false }
   quickPopup?.takeIf { (plugin, _) -> enabled.any { it.id == plugin.id } }?.let { (plugin, action) ->
     PluginScope(plugin) {
       action.popup?.invoke({ quickPopup = null }, { error -> core.connections.errors.report(FailureOperation.COMMAND, error) })
@@ -215,7 +235,10 @@ private fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = f
       ) {
         Ic(icon, tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (!editing) Ic(BerillIcons.Next, tint = MaterialTheme.colorScheme.primary) else Spacer(Modifier.width(32.dp))
+        if (!editing)
+          Ic(BerillIcons.Next, tint = MaterialTheme.colorScheme.primary)
+        else
+          Spacer(Modifier.width(32.dp))
       }
       content()
     }
@@ -245,7 +268,8 @@ private fun RecentNotesCard(core: BerillCore, editing: Boolean = false) {
 
 @Composable
 private fun EditableFrame(editing: Boolean, onHide: () -> Unit, content: @Composable () -> Unit) {
-  if (!editing) return content()
+  if (!editing)
+    return content()
   Box {
     content()
     Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
@@ -288,7 +312,8 @@ private fun HiddenBar(core: BerillCore, enabled: List<BerillPlugin>) {
     if (!prefs.greeting || hiddenCards.isNotEmpty() || hiddenActions.isNotEmpty())
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(I18n.text("workspace.hidden"), style = MaterialTheme.typography.labelLarge)
-        if (!prefs.greeting) RestoreChip(I18n.text("workspace.greeting")) { core.homePreferences.set(core.homePreferences.state.value.copy(greeting = true)) }
+        if (!prefs.greeting)
+          RestoreChip(I18n.text("workspace.greeting")) { core.homePreferences.set(core.homePreferences.state.value.copy(greeting = true)) }
         hiddenCards.forEach { (key, name) -> RestoreChip(name) { core.homePreferences.state.value.let { core.homePreferences.set(it.copy(hiddenCards = it.hiddenCards - key)) } } }
         hiddenActions.forEach { (key, name) -> RestoreChip(name) { core.homePreferences.state.value.let { core.homePreferences.set(it.copy(hiddenActions = it.hiddenActions - key)) } } }
       }

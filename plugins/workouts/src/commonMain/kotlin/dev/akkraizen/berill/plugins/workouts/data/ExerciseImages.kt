@@ -26,7 +26,7 @@ data class DbExercise(
   val name: String,
   val images: List<String>,
   val equipment: String?,
-  val instructions: List<String>
+  val instructions: List<String>,
 ) {
 
   val urls: List<String>
@@ -57,8 +57,10 @@ internal object ExerciseDb {
 
   fun ensureLoaded(ctx: PluginContext, retry: Boolean = false) {
     val s = _state.value
-    if (s is ExerciseDbState.Loading || s is ExerciseDbState.Ready) return
-    if (s is ExerciseDbState.Failed && !retry) return
+    if (s is ExerciseDbState.Loading || s is ExerciseDbState.Ready)
+      return
+    if (s is ExerciseDbState.Failed && !retry)
+      return
     _state.value = ExerciseDbState.Loading
     ctx.scope.launch {
       _state.value = try {
@@ -78,13 +80,14 @@ internal object ExerciseDb {
   private fun parse(e: JsonElement): DbExercise? {
     val id = e.str("id") ?: return null
     val images = e.strings("images").filter { it.isNotBlank() && !it.contains("..") }
-    if (images.isEmpty()) return null
+    if (images.isEmpty())
+      return null
     return DbExercise(
       id,
       e.str("name") ?: id,
       images,
       e.str("equipment"),
-      e.strings("instructions")
+      e.strings("instructions"),
     )
   }
 }
@@ -151,7 +154,7 @@ private val HINTS: Map<String, List<String>> = mapOf(
   "rowing" to listOf("Rowing, Stationary"),
   "running" to listOf("Running, Treadmill", "Jogging, Treadmill"),
   "burpee" to listOf("Burpee", "Burpees"),
-  "farmers_walk" to listOf("Farmer's Walk", "Farmers Walk")
+  "farmers_walk" to listOf("Farmer's Walk", "Farmers Walk"),
 )
 
 private val EQUIPMENT_WORDS = mapOf(
@@ -160,15 +163,14 @@ private val EQUIPMENT_WORDS = mapOf(
   EQ_MACHINE to "machine",
   EQ_CABLE to "cable",
   EQ_BODYWEIGHT to "body",
-  EQ_KETTLEBELL to "kettlebell"
+  EQ_KETTLEBELL to "kettlebell",
 )
 
-private fun tokens(s: String): Set<String> =
-  s.lowercase()
-    .split(Regex("[^a-z0-9]+"))
-    .filter { it.length > 1 }
-    .map { it.removeSuffix("s") }
-    .toSet()
+private fun tokens(s: String): Set<String> = s.lowercase()
+  .split(Regex("[^a-z0-9]+"))
+  .filter { it.length > 1 }
+  .map { it.removeSuffix("s") }
+  .toSet()
 
 internal fun ExerciseDbState.Ready.imageFor(ex: CatalogExercise, overrides: Map<String, String>): DbExercise? {
   overrides[ex.id]?.let { chosen ->
@@ -186,7 +188,8 @@ internal fun ExerciseDbState.Ready.imageFor(ex: CatalogExercise, overrides: Map<
   }
 
   val wanted = tokens(ex.englishName)
-  if (wanted.isEmpty()) return null
+  if (wanted.isEmpty())
+    return null
   val equipment = EQUIPMENT_WORDS[ex.equipment]
   return all.map { e ->
     val t = tokens(e.name)
@@ -204,15 +207,15 @@ internal fun ExerciseDbState.Ready.imageFor(ex: CatalogExercise, overrides: Map<
 
 internal fun ExerciseDbState.Ready.search(query: String, limit: Int = 60): List<DbExercise> {
   val words = query.lowercase().split(' ').filter { it.isNotBlank() }
-  if (words.isEmpty()) return all.take(limit)
+  if (words.isEmpty())
+    return all.take(limit)
   return all.filter { e -> words.all { w -> e.name.lowercase().contains(w) } }.take(limit)
 }
 
-internal fun readImageOverrides(value: JsonElement?): Map<String, String> =
-  (value as? JsonObject)
-    ?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }
-    ?.toMap()
-    .orEmpty()
+internal fun readImageOverrides(value: JsonElement?): Map<String, String> = (value as? JsonObject)
+  ?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }
+  ?.toMap()
+  .orEmpty()
 
 internal fun setExerciseImage(ctx: PluginContext, exerciseId: String, dbId: String?) {
   val current = readImageOverrides(ctx.settings.get(EXERCISE_IMAGES_KEY))

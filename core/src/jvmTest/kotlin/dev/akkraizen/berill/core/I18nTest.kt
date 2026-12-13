@@ -150,7 +150,7 @@ class I18nTest {
       "searchEmptyHint" to ("Попробуйте другое слово или название" to "Try another word or title"),
       "searchNavigate" to ("выбрать" to "select"),
       "searchOpen" to ("открыть" to "open"),
-      "clearSearch" to ("Очистить поиск" to "Clear search")
+      "clearSearch" to ("Очистить поиск" to "Clear search"),
     )
     expected.forEach { (suffix, text) ->
       val translation = Tr("connections.$suffix")
@@ -192,7 +192,7 @@ class I18nTest {
       version = "1.0",
       name = title,
       entry = "com.example.CountersPlugin",
-      pages = listOf(ManifestPage("main", title))
+      pages = listOf(ManifestPage("main", title)),
     )
     assertTrue(manifest.problems().isEmpty())
     assertEquals(manifest, Json.decodeFromString<PluginManifest>(Json.encodeToString(manifest)))

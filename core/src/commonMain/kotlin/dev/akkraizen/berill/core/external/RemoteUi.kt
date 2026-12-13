@@ -43,7 +43,9 @@ internal fun RemotePage(client: ExternalPluginClient, ctx: PluginContext, pageId
     item { ToastBanner(client) }
     when (val s = state) {
       RemoteState.Loading -> item { LoadingHint() }
+
       is RemoteState.Failed -> item { FailureCard(s.message) { client.retry() } }
+
       is RemoteState.Ready -> {
         s.error?.let { e -> item { ErrorNote(e) } }
         s.nodes.forEachIndexed { i, node ->
@@ -61,7 +63,9 @@ internal fun RemoteContent(client: ExternalPluginClient, target: Target) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     when (val s = state) {
       RemoteState.Loading -> LoadingHint()
+
       is RemoteState.Failed -> FailureCard(s.message) { client.retry() }
+
       is RemoteState.Ready -> {
         s.error?.let { ErrorNote(it) }
         RemoteNodes(s.nodes) { a, v -> client.event(target, a, v) }
@@ -86,13 +90,14 @@ private fun ToastBanner(client: ExternalPluginClient) {
     val t = toast ?: return@LaunchedEffect
     visible = t
     delay(3000)
-    if (visible == t) visible = null
+    if (visible == t)
+      visible = null
   }
   visible?.let { (_, text) ->
     Surface(
       shape = MaterialTheme.shapes.medium,
       color = MaterialTheme.colorScheme.inverseSurface,
-      contentColor = MaterialTheme.colorScheme.inverseOnSurface
+      contentColor = MaterialTheme.colorScheme.inverseOnSurface,
     ) {
       Text(text, modifier = Modifier.fillMaxWidth().padding(12.dp))
     }

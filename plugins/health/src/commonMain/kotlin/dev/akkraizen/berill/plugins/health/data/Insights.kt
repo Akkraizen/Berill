@@ -7,7 +7,13 @@ enum class InsightFactor { SLEEP, STEPS }
 
 enum class InsightMetric { WELLBEING, MOOD, ENERGY }
 
-data class InsightDay(val sleepMinutes: Long?, val steps: Long?, val wellbeing: Int?, val mood: Int?, val energy: Int?) {
+data class InsightDay(
+  val sleepMinutes: Long?,
+  val steps: Long?,
+  val wellbeing: Int?,
+  val mood: Int?,
+  val energy: Int?,
+) {
   fun factor(factor: InsightFactor): Double? = when (factor) {
     InsightFactor.SLEEP -> sleepMinutes?.toDouble()
     InsightFactor.STEPS -> steps?.toDouble()
@@ -28,7 +34,7 @@ data class Insight(
   val below: Double,
   val aboveDays: Int,
   val belowDays: Int,
-  val correlation: Double?
+  val correlation: Double?,
 ) {
   val difference: Double get() = above - below
 }
@@ -43,13 +49,27 @@ fun insights(days: List<InsightDay>, sleepGoal: Int, stepsGoal: Int): List<Insig
       val pairs = days.mapNotNull { day -> day.factor(factor)?.let { f -> day.metric(metric)?.let { m -> f to m } } }
       val high = pairs.filter { it.first >= threshold }.map { it.second }
       val low = pairs.filter { it.first < threshold }.map { it.second }
-      if (high.size < MIN_GROUP_DAYS || low.size < MIN_GROUP_DAYS) return@mapNotNull null
-      Insight(factor, metric, threshold, high.average(), low.average(), high.size, low.size, pearson(pairs).takeIf { pairs.size >= MIN_CORRELATION_DAYS })
+      if (high.size < MIN_GROUP_DAYS || low.size < MIN_GROUP_DAYS)
+        return@mapNotNull null
+      Insight(
+        factor,
+        metric,
+        threshold,
+        high.average(),
+        low.average(),
+        high.size,
+        low.size,
+        pearson(pairs).takeIf {
+          pairs.size >=
+            MIN_CORRELATION_DAYS
+        },
+      )
     }
   }.sortedByDescending { abs(it.difference) }
 
 fun pearson(pairs: List<Pair<Double, Double>>): Double? {
-  if (pairs.size < 2) return null
+  if (pairs.size < 2)
+    return null
   val mx = pairs.map { it.first }.average()
   val my = pairs.map { it.second }.average()
   var sxy = 0.0
@@ -60,7 +80,8 @@ fun pearson(pairs: List<Pair<Double, Double>>): Double? {
     sxx += (x - mx) * (x - mx)
     syy += (y - my) * (y - my)
   }
-  if (sxx == 0.0 || syy == 0.0) return null
+  if (sxx == 0.0 || syy == 0.0)
+    return null
   return sxy / sqrt(sxx * syy)
 }
 

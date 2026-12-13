@@ -39,7 +39,7 @@ internal fun AccountRow(account: Account, balance: Double, onClick: () -> Unit) 
     Modifier.fillMaxWidth()
       .interactive(MaterialTheme.shapes.medium, bleed = 8.dp, onClick = onClick)
       .padding(vertical = 6.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp)
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
@@ -49,13 +49,13 @@ internal fun AccountRow(account: Account, balance: Double, onClick: () -> Unit) 
           Text(
             meta,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
       }
       Text(
         formatRub(balance),
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
       )
     }
     val goal = account.goal
@@ -65,7 +65,7 @@ internal fun AccountRow(account: Account, balance: Double, onClick: () -> Unit) 
       Text(
         FinanceText.ofGoal(pct, formatRub(goal))(),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -78,7 +78,7 @@ internal fun CategoryBar(category: String, sum: Double, fraction: Float) {
       Text(
         FinanceText.categoryLabel(category),
         modifier = Modifier.weight(1f),
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyMedium,
       )
       Text(formatRub(sum), style = MaterialTheme.typography.bodyMedium)
     }
@@ -86,13 +86,13 @@ internal fun CategoryBar(category: String, sum: Double, fraction: Float) {
       Modifier.fillMaxWidth()
         .height(8.dp)
         .clip(RoundedCornerShape(4.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
       Box(
         Modifier.fillMaxHeight()
           .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
           .clip(RoundedCornerShape(4.dp))
-          .background(MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
+          .background(MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
       )
     }
   }
@@ -103,30 +103,30 @@ internal fun OperationRow(op: Operation, onClick: () -> Unit) {
   Row(
     Modifier.fillMaxWidth().interactive(bleed = 8.dp, onClick = onClick).padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp)
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Text(
       op.date.toDateOrNull()?.ddMM() ?: op.date,
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.width(44.dp)
+      modifier = Modifier.width(44.dp),
     )
     Ic(kindIcon(op.kind), tint = kindTone(op.kind).color())
     Text(
       listOfNotNull(
         op.category?.let(FinanceText::categoryLabel) ?: kindLabel(op.kind),
         op.account,
-        op.comment
+        op.comment,
       )
         .joinToString(" · "),
       modifier = Modifier.weight(1f),
       maxLines = 2,
-      overflow = TextOverflow.Ellipsis
+      overflow = TextOverflow.Ellipsis,
     )
     Text(
       formatRub(op.signedForWallet, signed = true),
       color = kindTone(op.kind).color(),
-      style = MaterialTheme.typography.titleSmall
+      style = MaterialTheme.typography.titleSmall,
     )
   }
 }

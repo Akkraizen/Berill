@@ -1,5 +1,7 @@
 package dev.akkraizen.berill.plugins.planner.data
 
+import dev.akkraizen.berill.api.HttpException
+import dev.akkraizen.berill.api.HttpFailureKind
 import dev.akkraizen.berill.api.HttpRequest
 import dev.akkraizen.berill.api.HttpResponse
 import dev.akkraizen.berill.api.Item
@@ -8,14 +10,15 @@ import dev.akkraizen.berill.api.arr
 import dev.akkraizen.berill.api.formBody
 import dev.akkraizen.berill.api.int
 import dev.akkraizen.berill.api.obj
-import dev.akkraizen.berill.api.string
 import dev.akkraizen.berill.api.str
-import dev.akkraizen.berill.api.strings
+import dev.akkraizen.berill.api.string
 import dev.akkraizen.berill.api.stringList
+import dev.akkraizen.berill.api.strings
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.plusDays
-import dev.akkraizen.berill.api.ui.today
+import dev.akkraizen.berill.api.ui.search.networkErrorText
 import dev.akkraizen.berill.api.ui.toDateOrNull
+import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.urlEncode
 import dev.akkraizen.berill.plugins.planner.PlannerPlugin
 import kotlin.time.Instant
@@ -75,7 +78,7 @@ data class GoogleSyncState(val running: Boolean = false, val lastSync: Long? = n
 
 data class GoogleSignInState(val running: Boolean = false, val error: String? = null)
 
-class GoogleApiException(status: Int, message: String) : dev.akkraizen.berill.api.HttpException(status, message)
+class GoogleApiException(status: Int, message: String) : HttpException(status, message)
 
 private val json = Json { ignoreUnknownKeys = true }
 private val calendarsSerializer = ListSerializer(GoogleCalendarInfo.serializer())
@@ -115,8 +118,11 @@ fun recurrenceLines(event: CalendarEvent, zone: TimeZone): List<String> {
     else -> "WEEKLY"
   }
   val parts = mutableListOf("FREQ=$freq")
-  if (rule.interval > 1) parts += "INTERVAL=${rule.interval}"
-  if (rule.freq == WEEKLY) parts += "BYDAY=" + rule.weekdays(first).joinToString(",") { WEEKDAY_CODES[it - 1] }
+  if (rule.interval > 1) {
+    parts += "INTERVAL=${rule.interval}"
+  }
+  if (rule.freq == WEEKLY)
+    parts += "BYDAY=" + rule.weekdays(first).joinToString(",") { WEEKDAY_CODES[it - 1] }
   rule.untilDate?.let { until ->
     parts += if (event.allDay)
       "UNTIL=${compact(until)}"
@@ -152,7 +158,8 @@ fun parseRecurrence(lines: List<String>): Pair<Repeat?, List<String>> {
           else -> return null to emptyList()
         }
         val days = fields["BYDAY"]?.split(',')?.mapNotNull { code -> WEEKDAY_CODES.indexOf(code.trim()).takeIf { it >= 0 }?.plus(1) }
-        if (freq != WEEKLY && fields["BYDAY"] != null) return null to emptyList()
+        if (freq != WEEKLY && fields["BYDAY"] != null)
+          return null to emptyList()
         repeat = Repeat(freq, fields["INTERVAL"]?.toIntOrNull() ?: 1, days.orEmpty(), fields["UNTIL"]?.let(::expand)?.toString())
       }
       line.startsWith("EXDATE") ->
@@ -164,7 +171,8 @@ fun parseRecurrence(lines: List<String>): Pair<Repeat?, List<String>> {
 
 fun eventFromGoogle(source: JsonElement, calendarId: String, zone: TimeZone): CalendarEvent? {
   val id = source.str("id") ?: return null
-  if (source.str("status") == "cancelled") return null
+  if (source.str("status") == "cancelled")
+    return null
   val start = source.obj("start") ?: return null
   val end = source.obj("end")
   val title = source.str("summary").orEmpty()
@@ -206,7 +214,8 @@ fun eventFromGoogle(source: JsonElement, calendarId: String, zone: TimeZone): Ca
 
 fun googleBody(event: CalendarEvent, zone: TimeZone, id: String?): JsonObject =
   buildJsonObject {
-    if (id != null) put("id", id)
+    if (id != null)
+      put("id", id)
     put("summary", event.title)
     put("location", event.location)
     put("description", event.notes)
@@ -222,19 +231,22 @@ fun googleBody(event: CalendarEvent, zone: TimeZone, id: String?): JsonObject =
         "start",
         buildJsonObject {
           put("dateTime", s.toInstant(zone).toString())
-          if (event.recurring) put("timeZone", zone.id)
+          if (event.recurring)
+            put("timeZone", zone.id)
         }
       )
       put(
         "end",
         buildJsonObject {
           put("dateTime", e.toInstant(zone).toString())
-          if (event.recurring) put("timeZone", zone.id)
+          if (event.recurring)
+            put("timeZone", zone.id)
         }
       )
     }
     val instance = event.googleId?.contains('_') == true
-    if (!instance) put("recurrence", JsonArray(recurrenceLines(event, zone).map(::JsonPrimitive)))
+    if (!instance)
+      put("recurrence", JsonArray(recurrenceLines(event, zone).map(::JsonPrimitive)))
     if (event.isBirthday)
       put(
         "extendedProperties",
@@ -283,7 +295,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
 
   fun selected(): List<String> {
     val chosen = ctx.settings.stringList(GOOGLE_SELECTED)
-    if (chosen != null) return chosen
+    if (chosen != null)
+      return chosen
     return calendars().filter { it.primary }.map { it.id }
   }
 
@@ -300,7 +313,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
   fun setDefault(id: String) = ctx.settings.set(GOOGLE_DEFAULT, JsonPrimitive(id))
 
   fun startSignIn(open: (String) -> Unit) {
-    if (signInJob?.isActive == true) return
+    if (signInJob?.isActive == true)
+      return
     _signIn.value = GoogleSignInState(running = true)
     signInJob = ctx.scope.launch {
       try {
@@ -310,7 +324,7 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         _signIn.value = GoogleSignInState()
         throw e
       } catch (e: Exception) {
-        _signIn.value = GoogleSignInState(error = dev.akkraizen.berill.api.ui.search.networkErrorText(e))
+        _signIn.value = GoogleSignInState(error = networkErrorText(e))
       }
     }
   }
@@ -344,7 +358,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
       )
     }
     params["error"]?.let { throw GoogleApiException(0, it) }
-    if (params["state"] != state) throw GoogleApiException(0, "state mismatch")
+    if (params["state"] != state)
+      throw GoogleApiException(0, "state mismatch")
     val code = params["code"] ?: throw GoogleApiException(0, "no code")
     val tokens = token(
       mapOf(
@@ -361,7 +376,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
     storeAccess(tokens)
     val list = loadCalendars()
     ctx.secrets.set(ACCOUNT, list.firstOrNull { it.primary }?.id)
-    if (ctx.settings.stringList(GOOGLE_SELECTED) == null) setSelected(list.filter { it.primary }.map { it.id })
+    if (ctx.settings.stringList(GOOGLE_SELECTED) == null)
+      setSelected(list.filter { it.primary }.map { it.id })
     sync()
   }
 
@@ -380,10 +396,11 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
     val body = runCatching { Json.parseToJsonElement(r.body) }.getOrNull()
     if (!r.ok) {
       val error = body.str("error") ?: "HTTP ${r.status}"
-      if (error == "invalid_grant") listOf(REFRESH_TOKEN, ACCESS_TOKEN, ACCESS_EXPIRES).forEach { ctx.secrets.set(it, null) }
+      if (error == "invalid_grant")
+        listOf(REFRESH_TOKEN, ACCESS_TOKEN, ACCESS_EXPIRES).forEach { ctx.secrets.set(it, null) }
       throw GoogleApiException(r.status, error)
     }
-    return body ?: throw dev.akkraizen.berill.api.HttpException(r.status, kind = dev.akkraizen.berill.api.HttpFailureKind.INVALID_RESPONSE)
+    return body ?: throw HttpException(r.status, kind = HttpFailureKind.INVALID_RESPONSE)
   }
 
   private fun storeAccess(tokens: JsonElement) {
@@ -395,7 +412,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
   private suspend fun accessToken(force: Boolean = false): String {
     val current = ctx.secrets.get(ACCESS_TOKEN)
     val expires = ctx.secrets.get(ACCESS_EXPIRES)?.toLongOrNull() ?: 0
-    if (!force && current != null && expires - 60_000 > nowMillis()) return current
+    if (!force && current != null && expires - 60_000 > nowMillis())
+      return current
     val refresh = ctx.secrets.get(REFRESH_TOKEN) ?: throw GoogleApiException(401, "not signed in")
     val tokens = token(
       mapOf(
@@ -431,7 +449,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
 
   suspend fun loadCalendars(): List<GoogleCalendarInfo> {
     val r = api("GET", "$API/users/me/calendarList?maxResults=250")
-    if (!r.ok) fail(r)
+    if (!r.ok)
+      fail(r)
     val list = Json.parseToJsonElement(r.body).arr("items").mapNotNull { item ->
       val id = item.str("id") ?: return@mapNotNull null
       val role = item.str("accessRole")
@@ -449,7 +468,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
   }
 
   fun scheduleSync(delayMillis: Long = 1500) {
-    if (!isConnected()) return
+    if (!isConnected())
+      return
     scheduled?.cancel()
     scheduled = ctx.scope.launch {
       delay(delayMillis)
@@ -461,16 +481,18 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
   suspend fun syncSafely() {
     try { sync() }
     catch (e: CancellationException) { throw e }
-    catch (e: Exception) { _state.value = _state.value.copy(running = false, error = dev.akkraizen.berill.api.ui.search.networkErrorText(e)) }
+    catch (e: Exception) { _state.value = _state.value.copy(running = false, error = networkErrorText(e)) }
   }
 
   suspend fun sync() {
-    if (!isConnected()) return
+    if (!isConnected())
+      return
     mutex.withLock {
       _state.value = _state.value.copy(running = true, error = null)
       try {
         val zone = TimeZone.currentSystemDefault()
-        if (calendars().isEmpty()) loadCalendars()
+        if (calendars().isEmpty())
+          loadCalendars()
         push(zone)
         pull(zone)
         _state.value = GoogleSyncState(lastSync = nowMillis())
@@ -478,7 +500,7 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         _state.value = _state.value.copy(running = false, error = null)
         throw e
       } catch (e: Exception) {
-        _state.value = _state.value.copy(running = false, error = dev.akkraizen.berill.api.ui.search.networkErrorText(e))
+        _state.value = _state.value.copy(running = false, error = networkErrorText(e))
         throw e
       }
     }
@@ -503,7 +525,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
       if (e.deleted) {
         if (cal != null && gid != null) {
           val r = api("DELETE", eventUrl(cal, gid))
-          if (!r.ok && r.status != 404 && r.status != 410) fail(r)
+          if (!r.ok && r.status != 404 && r.status != 410)
+            fail(r)
         }
         events.delete(item.id)
         continue
@@ -512,10 +535,10 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         val target = cal ?: fallback ?: continue
         val newId = googleEventIdFor(item.id)
         var r = api("POST", eventsUrl(target), googleBody(e, zone, newId))
-        if (r.status == 409 && newId != null) {
+        if (r.status == 409 && newId != null)
           r = api("PUT", eventUrl(target, newId), googleBody(e, zone, null).plusStatus())
-        }
-        if (!r.ok) fail(r)
+        if (!r.ok)
+          fail(r)
         val created = Json.parseToJsonElement(r.body)
         saveSynced(item.id, e) { it.copy(calendarId = target, googleId = created.str("id"), etag = created.str("etag")) }
         continue
@@ -525,7 +548,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         r.ok -> saveSynced(item.id, e) { it.copy(etag = Json.parseToJsonElement(r.body).str("etag")) }
         r.status == 412 -> {
           val remote = api("GET", eventUrl(cal, gid))
-          if (!remote.ok) fail(remote)
+          if (!remote.ok)
+            fail(remote)
           eventFromGoogle(Json.parseToJsonElement(remote.body), cal, zone)?.let { events.save(item.id, it) } ?: events.delete(item.id)
         }
         r.status == 404 || r.status == 410 -> events.delete(item.id)
@@ -548,7 +572,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
       )
       page?.let { query["pageToken"] = it }
       val r = api("GET", eventsUrl(calendarId) + "?" + formBody(query))
-      if (!r.ok) fail(r)
+      if (!r.ok)
+        fail(r)
       val body = Json.parseToJsonElement(r.body)
       out += body.arr("items")
       page = body.str("nextPageToken")
@@ -579,8 +604,10 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         val id = existing?.id ?: docIdForGoogle(cal, gid)
         seen += id
         val current = existing?.value ?: events.get(id)
-        if (current != null && current.dirty) continue
-        if (current != null && current.etag == remote.etag && !current.deleted) continue
+        if (current != null && current.dirty)
+          continue
+        if (current != null && current.etag == remote.etag && !current.deleted)
+          continue
         events.save(id, remote)
       }
       local
@@ -606,7 +633,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
         events.delete(item.id)
         continue
       }
-      if (!r.ok) fail(r)
+      if (!r.ok)
+        fail(r)
       val remote = eventFromGoogle(Json.parseToJsonElement(r.body), calendarId, zone)
       val current = events.get(item.id) ?: continue
       when {

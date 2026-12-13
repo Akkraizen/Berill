@@ -4,8 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.runtime.Composable
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.core.plugin.CollectionRegistry
 import dev.akkraizen.berill.protocol.Collections

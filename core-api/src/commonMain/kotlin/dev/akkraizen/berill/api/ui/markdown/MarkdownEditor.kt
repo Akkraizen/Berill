@@ -1,21 +1,13 @@
 package dev.akkraizen.berill.api.ui.markdown
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
-import dev.akkraizen.berill.api.ui.selection.pastelCheckboxColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,32 +16,45 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import dev.akkraizen.berill.api.ui.interaction.LocalShortcuts
-import dev.akkraizen.berill.api.ui.interaction.ShortcutAction
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.akkraizen.berill.api.ui.interaction.LocalShortcuts
+import dev.akkraizen.berill.api.ui.interaction.ShortcutAction
+import dev.akkraizen.berill.api.ui.interaction.ShortcutProfile
 import dev.akkraizen.berill.api.ui.interaction.trackTextInput
 import dev.akkraizen.berill.api.ui.navigation.rememberOpenLink
+import dev.akkraizen.berill.api.ui.selection.pastelCheckboxColors
 
 @Composable
 fun MarkdownEditor(
@@ -59,28 +64,13 @@ fun MarkdownEditor(
   placeholder: String = "",
   textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
   onWikiLink: ((String) -> Unit)? = null,
-  lineNumbers: Boolean = false
+  lineNumbers: Boolean = false,
 ) {
-  val numberMeasurer = rememberTextMeasurer()
-  val density = LocalDensity.current
-  val numberStyle = textStyle.copy(fontFamily = FontFamily.Monospace)
-  val logicalLineCount = value.count { it == '\n' } + 1
-  val gutterWidth = with(density) { numberMeasurer.measure(logicalLineCount.toString(), style = numberStyle).size.width.toDp() + 16.dp }
-  val viewport = remember { mutableStateOf(0f to Float.POSITIVE_INFINITY) }
   var field by remember { mutableStateOf(TextFieldValue(value)) }
-  val current = if (field.text == value)
-    field
-  else
-    TextFieldValue(
-      value,
-      TextRange(field.selection.start.coerceIn(0, value.length), field.selection.end.coerceIn(0, value.length))
-    )
+  val current = if (field.text == value) field else field.withText(value)
   var focused by remember { mutableStateOf(false) }
   val theme = rememberLiveTheme()
-  val active = if (focused)
-    activeLines(current.text, current.selection.min, current.selection.max)
-  else
-    emptySet()
+  val active = if (focused) activeLines(current.text, current.selection.min, current.selection.max) else emptySet()
   val holder = remember { LiveHolder() }
   val transformation = remember(active, theme) { LiveTransformation(active, theme, holder) }
   val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -90,15 +80,15 @@ fun MarkdownEditor(
 
   fun commit(next: TextFieldValue) {
     field = next
-    if (next.text != value) onValueChange(next.text)
+    if (next.text != value)
+      onValueChange(next.text)
   }
 
   val onAction by rememberUpdatedState { action: LiveAction ->
     when (action) {
       is LiveAction.Url -> openLink(action.url)
       is LiveAction.Wiki -> onWikiLink?.invoke(action.page)
-      is LiveAction.Task ->
-        commit(current.copy(text = toggleMarkdownTask(current.text, action.line)))
+      is LiveAction.Task -> commit(current.copy(text = toggleMarkdownTask(current.text, action.line)))
     }
     Unit
   }
@@ -113,83 +103,114 @@ fun MarkdownEditor(
     modifier = modifier
       .trackTextInput()
       .onFocusChanged { focused = it.isFocused || it.hasFocus }
-      .onPreviewKeyEvent { e ->
-        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        val ctrl = e.isCtrlPressed || e.isMetaPressed
-        when {
-          e.key == Key.Tab && !ctrl -> {
-            commit(MarkdownEditing.indent(current, outdent = e.isShiftPressed))
-            true
-          }
-
-          shortcuts.matches(ShortcutAction.BOLD, e) -> {
-            commit(MarkdownEditing.wrap(current, "**"))
-            true
-          }
-
-          shortcuts.matches(ShortcutAction.ITALIC, e) -> {
-            commit(MarkdownEditing.wrap(current, "*"))
-            true
-          }
-
-          else -> false
-        }
+      .onPreviewKeyEvent { event ->
+        val edit = markdownKeyEdit(event, current, shortcuts)
+        if (edit != null)
+          commit(edit)
+        edit != null
       },
     decorationBox = { inner ->
       Row(Modifier.height(IntrinsicSize.Min)) {
-        if (lineNumbers) Canvas(Modifier.width(gutterWidth).fillMaxHeight().onGloballyPositioned { coordinates ->
-          val visible = coordinates.boundsInWindow()
-          val origin = coordinates.positionInWindow().y
-          viewport.value = (visible.top - origin).coerceAtLeast(0f) to (visible.bottom - origin).coerceAtLeast(0f)
-        }) {
-          val result = layout.value
-          val live = holder.result
-          if (result != null && live != null) {
-            var offset = 0
-            value.split('\n').forEachIndexed { index, line ->
-              val shown = live.mapping.originalToTransformed(offset).coerceIn(0, result.layoutInput.text.length)
-              val row = result.getLineForOffset(shown)
-              if (result.getLineBottom(row) >= viewport.value.first && result.getLineTop(row) <= viewport.value.second) {
-                val label = numberMeasurer.measure((index + 1).toString(), style = numberStyle.copy(color = colors.onSurfaceVariant))
-                drawText(label, topLeft = Offset(size.width - label.size.width - 8.dp.toPx(), result.getLineBaseline(row) - label.firstBaseline))
-              }
-              offset += line.length + 1
-            }
-          }
+        if (lineNumbers)
+          LineNumberGutter(value, layout, holder, textStyle)
+        Box(Modifier.weight(1f).livePreview(holder, layout, theme) { onAction(it) }) {
+          if (current.text.isEmpty())
+            Text(placeholder, style = textStyle.copy(color = colors.onSurfaceVariant.copy(alpha = 0.6f)))
+          inner()
         }
-      Box(Modifier.weight(1f).then(
-        Modifier.drawBehind {
-          val r = holder.result
-          val l = layout.value
-          if (r != null && l != null) drawLivePreview(r, l, theme)
-        }
-          .pointerInput(Unit) {
-            awaitPointerEventScope {
-              while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type != PointerEventType.Press) continue
-                val change = event.changes.firstOrNull() ?: continue
-                val r = holder.result ?: continue
-                val l = layout.value ?: continue
-                val action = hitLivePreview(r, l, change.position.x, change.position.y) ?: continue
-                change.consume()
-                onAction(action)
-                do {
-                  val rest = awaitPointerEvent(PointerEventPass.Initial)
-                  rest.changes.forEach { it.consume() }
-                } while (rest.changes.any { it.pressed })
-              }
-            }
-          }
-      )) {
-        if (current.text.isEmpty()) {
-          Text(placeholder, style = textStyle.copy(color = colors.onSurfaceVariant.copy(alpha = 0.6f)))
-        }
-        inner()
       }
-      }
-    }
+    },
   )
+}
+
+/** The same selection over [text], clamped to its length. */
+private fun TextFieldValue.withText(text: String): TextFieldValue =
+  TextFieldValue(text, TextRange(selection.start.coerceIn(0, text.length), selection.end.coerceIn(0, text.length)))
+
+/** The edit a key press makes: Tab indents, the bold and italic shortcuts wrap the selection. */
+private fun markdownKeyEdit(event: KeyEvent, value: TextFieldValue, shortcuts: ShortcutProfile): TextFieldValue? {
+  if (event.type != KeyEventType.KeyDown)
+    return null
+  val ctrl = event.isCtrlPressed || event.isMetaPressed
+  return when {
+    event.key == Key.Tab && !ctrl -> MarkdownEditing.indent(value, outdent = event.isShiftPressed)
+    shortcuts.matches(ShortcutAction.BOLD, event) -> MarkdownEditing.wrap(value, "**")
+    shortcuts.matches(ShortcutAction.ITALIC, event) -> MarkdownEditing.wrap(value, "*")
+    else -> null
+  }
+}
+
+private val GUTTER_PADDING = 16.dp
+
+/** Numbers of the visible logical lines, each beside the first row it wraps to. */
+@Composable
+private fun LineNumberGutter(text: String, layout: State<TextLayoutResult?>, holder: LiveHolder, textStyle: TextStyle) {
+  val measurer = rememberTextMeasurer()
+  val style = textStyle.copy(fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val lineCount = text.count { it == '\n' } + 1
+  val width = with(LocalDensity.current) { measurer.measure(lineCount.toString(), style = style).size.width.toDp() }
+  val viewport = remember { mutableStateOf(0f to Float.POSITIVE_INFINITY) }
+  Canvas(
+    Modifier.width(width + GUTTER_PADDING).fillMaxHeight().onGloballyPositioned { viewport.value = visibleRange(it) },
+  ) {
+    val result = layout.value ?: return@Canvas
+    val live = holder.result ?: return@Canvas
+    val (top, bottom) = viewport.value
+    var offset = 0
+    text.split('\n').forEachIndexed { index, line ->
+      val shown = live.mapping.originalToTransformed(offset).coerceIn(0, result.layoutInput.text.length)
+      offset += line.length + 1
+      val row = result.getLineForOffset(shown)
+      if (result.getLineBottom(row) < top || result.getLineTop(row) > bottom)
+        return@forEachIndexed
+      val label = measurer.measure((index + 1).toString(), style = style)
+      val labelLeft = size.width - label.size.width - 8.dp.toPx()
+      drawText(label, topLeft = Offset(labelLeft, result.getLineBaseline(row) - label.firstBaseline))
+    }
+  }
+}
+
+/** Vertical range of the element that is visible in the window, relative to its top. */
+private fun visibleRange(coordinates: LayoutCoordinates): Pair<Float, Float> {
+  val visible = coordinates.boundsInWindow()
+  val origin = coordinates.positionInWindow().y
+  return (visible.top - origin).coerceAtLeast(0f) to (visible.bottom - origin).coerceAtLeast(0f)
+}
+
+/** Draws the live preview behind the text and turns taps on links and checkboxes into [onAction]. */
+private fun Modifier.livePreview(
+  holder: LiveHolder,
+  layout: State<TextLayoutResult?>,
+  theme: LiveTheme,
+  onAction: (LiveAction) -> Unit,
+): Modifier = drawBehind {
+  val result = holder.result
+  val textLayout = layout.value
+  if (result != null && textLayout != null)
+    drawLivePreview(result, textLayout, theme)
+}.pointerInput(Unit) {
+  awaitPointerEventScope {
+    while (true) {
+      val event = awaitPointerEvent(PointerEventPass.Initial)
+      if (event.type != PointerEventType.Press)
+        continue
+      val change = event.changes.firstOrNull() ?: continue
+      val result = holder.result ?: continue
+      val textLayout = layout.value ?: continue
+      val action = hitLivePreview(result, textLayout, change.position.x, change.position.y) ?: continue
+      change.consume()
+      onAction(action)
+      consumeUntilReleased()
+    }
+  }
+}
+
+/** Swallows the rest of a gesture so the text field does not move the cursor under a tapped link. */
+private suspend fun AwaitPointerEventScope.consumeUntilReleased() {
+  do {
+    val rest = awaitPointerEvent(PointerEventPass.Initial)
+    rest.changes.forEach { it.consume() }
+  } while (rest.changes.any { it.pressed })
 }
 
 @Composable
@@ -205,7 +226,7 @@ private fun rememberLiveTheme(): LiveTheme {
       t.titleLarge,
       t.titleMedium,
       t.titleSmall,
-      t.titleSmall
+      t.titleSmall,
     )
     LiveTheme(
       md = md,
@@ -216,7 +237,7 @@ private fun rememberLiveTheme(): LiveTheme {
       },
       codeText = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
       fence =
-        SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = c.onSurfaceVariant.copy(alpha = 0.7f)),
+      SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = c.onSurfaceVariant.copy(alpha = 0.7f)),
       frontmatter = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = c.onSurfaceVariant),
       table = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
       done = SpanStyle(color = c.onSurfaceVariant, textDecoration = TextDecoration.LineThrough),
@@ -232,8 +253,8 @@ private fun rememberLiveTheme(): LiveTheme {
         CalloutTone.Info to (c.secondaryContainer.copy(alpha = 0.6f) to c.secondary),
         CalloutTone.Tip to (c.tertiaryContainer.copy(alpha = 0.6f) to c.tertiary),
         CalloutTone.Warning to (c.errorContainer.copy(alpha = 0.6f) to c.error),
-        CalloutTone.Quote to (c.surfaceContainerHigh to c.outline)
-      )
+        CalloutTone.Quote to (c.surfaceContainerHigh to c.outline),
+      ),
     )
   }
 }
@@ -243,7 +264,8 @@ object MarkdownEditing {
   private val QUOTE_PREFIX = Regex("""^[ \t]*>[ \t]?""")
 
   fun onInput(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-    if (new.composition != null || !old.selection.collapsed || !new.selection.collapsed) return new
+    if (new.composition != null || !old.selection.collapsed || !new.selection.collapsed)
+      return new
     val o = old.text
     val n = new.text
     val p = old.selection.start
@@ -254,8 +276,10 @@ object MarkdownEditing {
     if (inserted) {
       return when (val ch = n[p]) {
         '\n' -> newline(o, p) ?: new
+
         '[',
-        '(' -> {
+        '(',
+        -> {
           val next = o.getOrNull(p)
           if (next == null || next.isWhitespace() || next == ']' || next == ')') {
             val close = if (ch == '[') ']' else ')'
@@ -265,7 +289,8 @@ object MarkdownEditing {
         }
 
         ']',
-        ')' -> if (o.getOrNull(p) == ch) TextFieldValue(o, TextRange(p + 1)) else new
+        ')',
+        -> if (o.getOrNull(p) == ch) TextFieldValue(o, TextRange(p + 1)) else new
 
         else -> new
       }
@@ -291,10 +316,10 @@ object MarkdownEditing {
     val quote = if (list == null) QUOTE_PREFIX.find(line) else null
     val m = list ?: quote ?: return null
     val prefix = m.value.length
-    if (p < ls + prefix) return null
-    if (line.substring(prefix).isBlank()) {
+    if (p < ls + prefix)
+      return null
+    if (line.substring(prefix).isBlank())
       return TextFieldValue(o.substring(0, ls) + o.substring(le), TextRange(ls))
-    }
     val next = if (list != null) {
       val g = list.groupValues
       val marker = g[2].ifEmpty { "${(g[3].toLongOrNull() ?: 0) + 1}${g[4]}" }
@@ -313,13 +338,13 @@ object MarkdownEditing {
     val starts = mutableListOf(t.lastIndexOf('\n', a - 1) + 1)
     while (true) {
       val next = t.indexOf('\n', starts.last())
-      if (next < 0 || next + 1 > z || (next + 1 == z && z > a)) break
+      if (next < 0 || next + 1 > z || (next + 1 == z && z > a))
+        break
       starts += next + 1
     }
     val single = value.selection.collapsed && starts.size == 1
-    if (!outdent && single && LIST_PREFIX.find(t.substring(starts[0])) == null) {
+    if (!outdent && single && LIST_PREFIX.find(t.substring(starts[0])) == null)
       return TextFieldValue(t.substring(0, a) + "\t" + t.substring(a), TextRange(a + 1))
-    }
     val removed = starts.associateWith { s ->
       if (!outdent)
         0

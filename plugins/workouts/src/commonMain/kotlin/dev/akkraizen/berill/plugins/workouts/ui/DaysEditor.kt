@@ -50,10 +50,8 @@ import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 
 internal typealias DaysEdit = (List<WorkoutDay>) -> List<WorkoutDay>
 
-internal fun List<WorkoutDay>.editDay(
-  index: Int,
-  change: (WorkoutDay) -> WorkoutDay
-): List<WorkoutDay> = if (index !in indices) this else mapIndexed { i, d -> if (i == index) change(d) else d }
+internal fun List<WorkoutDay>.editDay(index: Int, change: (WorkoutDay) -> WorkoutDay): List<WorkoutDay> =
+  if (index !in indices) this else mapIndexed { i, d -> if (i == index) change(d) else d }
 
 internal fun List<WorkoutDay>.editExercise(day: Int, exercise: Int, change: (Exercise) -> Exercise): List<WorkoutDay> =
   editDay(day) { d ->
@@ -63,11 +61,10 @@ internal fun List<WorkoutDay>.editExercise(day: Int, exercise: Int, change: (Exe
       d.copy(exercises = d.exercises.mapIndexed { i, e -> if (i == exercise) change(e) else e })
   }
 
-private fun <T> List<T>.move(from: Int, to: Int): List<T> =
-  if (from !in indices || to !in indices)
-    this
-  else
-    toMutableList().also { it.add(to, it.removeAt(from)) }
+private fun <T> List<T>.move(from: Int, to: Int): List<T> = if (from !in indices || to !in indices)
+  this
+else
+  toMutableList().also { it.add(to, it.removeAt(from)) }
 
 @Composable
 internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode: Boolean, onEdit: (DaysEdit) -> Unit) {
@@ -80,7 +77,7 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
       Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
       ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -88,7 +85,7 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
               day.title,
               { t -> onEdit { it.editDay(d) { x -> x.copy(title = t) } } },
               WorkoutsText.dayName(),
-              Modifier.weight(1f)
+              Modifier.weight(1f),
             )
             IconButton(onClick = { onEdit { it.move(d, d - 1) } }, enabled = d > 0) {
               Ic(Icons.Outlined.KeyboardArrowUp)
@@ -100,7 +97,8 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
               Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
-          if (day.exercises.isEmpty()) EmptyHint(WorkoutsText.noExercises())
+          if (day.exercises.isEmpty())
+            EmptyHint(WorkoutsText.noExercises())
           day.exercises.forEachIndexed { e, ex ->
             key(e) {
               ExerciseEditor(
@@ -111,7 +109,7 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
                 e,
                 day.exercises.size,
                 onEdit,
-                onPick = { picking = d to e }
+                onPick = { picking = d to e },
               )
             }
           }
@@ -121,7 +119,7 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
                 onEdit {
                   it.editDay(d) { x -> x.copy(exercises = x.exercises + Exercise()) }
                 }
-              }
+              },
             ) {
               Ic(BerillIcons.Add, size = 18.dp)
               Spacer(Modifier.width(6.dp))
@@ -139,15 +137,14 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
   }
   OutlinedButton(
     enabled = days.size < MAX_PROGRAM_DAYS,
-    onClick = { onEdit { it.appendDay(WorkoutDay(WorkoutsText.dayTitle(it.size + 1)())) } }
+    onClick = { onEdit { it.appendDay(WorkoutDay(WorkoutsText.dayTitle(it.size + 1)())) } },
   ) {
     Ic(BerillIcons.Add, size = 18.dp)
     Spacer(Modifier.width(6.dp))
     Text(WorkoutsText.addDay())
   }
-  if (days.size >= MAX_PROGRAM_DAYS) {
+  if (days.size >= MAX_PROGRAM_DAYS)
     Text(WorkoutsText.dayLimit(), style = MaterialTheme.typography.bodySmall)
-  }
   picking?.let { (d, e) ->
     ExercisePickerDialog(ctx, onDismiss = { picking = null }) { selected ->
       onEdit { list ->
@@ -164,7 +161,7 @@ internal fun DaysEditor(ctx: PluginContext, days: List<WorkoutDay>, percentMode:
       title = WorkoutsText.deleteDayQuestion(days.getOrNull(d)?.title.orEmpty())(),
       text = WorkoutsText.deleteDayText(),
       onConfirm = { onEdit { list -> list.filterIndexed { i, _ -> i != d } } },
-      onDismiss = { deleting = null }
+      onDismiss = { deleting = null },
     )
   }
 }
@@ -178,26 +175,35 @@ private fun ExerciseEditor(
   e: Int,
   count: Int,
   onEdit: (DaysEdit) -> Unit,
-  onPick: () -> Unit
+  onPick: () -> Unit,
 ) {
   fun edit(change: (Exercise) -> Exercise) = onEdit { it.editExercise(d, e, change) }
-  Surface(Modifier.fillMaxWidth().animateContentSize(BerillMotion.spatial()),
-    color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+  Surface(
+    Modifier.fillMaxWidth().animateContentSize(BerillMotion.spatial()),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    shape = MaterialTheme.shapes.large,
+  ) {
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        CommitTextField(ex.name, { v -> edit { it.withName(v, catalog.visible.firstOrNull { entry -> entry.matches(v) }?.mode) } }, WorkoutsText.exercise(), Modifier.weight(1f))
+        CommitTextField(ex.name, { v ->
+          edit { it.withName(v, catalog.visible.firstOrNull { entry -> entry.matches(v) }?.mode) }
+        }, WorkoutsText.exercise(), Modifier.weight(1f))
         IconButton(onClick = onPick) {
           Ic(Icons.Outlined.MenuBook, size = 20.dp, tint = MaterialTheme.colorScheme.primary)
         }
       }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(WorkoutsText.exerciseType(), style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(
+          WorkoutsText.exerciseType(),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
         IconButton(
           onClick = {
             onEdit { it.editDay(d) { x -> x.copy(exercises = x.exercises.move(e, e - 1)) } }
           },
-          enabled = e > 0
+          enabled = e > 0,
         ) {
           Ic(Icons.Outlined.KeyboardArrowUp, size = 20.dp)
         }
@@ -205,7 +211,7 @@ private fun ExerciseEditor(
           onClick = {
             onEdit { it.editDay(d) { x -> x.copy(exercises = x.exercises.move(e, e + 1)) } }
           },
-          enabled = e < count - 1
+          enabled = e < count - 1,
         ) {
           Ic(Icons.Outlined.KeyboardArrowDown, size = 20.dp)
         }
@@ -216,62 +222,64 @@ private fun ExerciseEditor(
                 x.copy(exercises = x.exercises.filterIndexed { i, _ -> i != e })
               }
             }
-          }
+          },
         ) {
           Ic(BerillIcons.Close, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
       ExerciseModeChips(ex.mode) { mode -> edit { it.withMode(mode) } }
       if (ex.durationSeconds != null) {
-        if (ex.durationPerSet) {
+        if (ex.durationPerSet)
           IntField(ex.sets, { v -> edit { it.copy(sets = (v ?: 1).coerceIn(1, 50)) } }, WorkoutsText.sets())
-        }
         DurationField(ex.durationSeconds, { v -> edit { it.copy(durationSeconds = v) } })
         if (ex.durationPerSet) {
-          DurationField(ex.restSeconds, { v -> edit { it.copy(restSeconds = v) } },
-            label = WorkoutsText.restDuration(), allowZero = true)
+          DurationField(
+            ex.restSeconds,
+            { v -> edit { it.copy(restSeconds = v) } },
+            label = WorkoutsText.restDuration(),
+            allowZero = true,
+          )
         }
       } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IntField(
           ex.sets,
           { v -> edit { it.copy(sets = (v ?: 1).coerceIn(1, 50)) } },
           WorkoutsText.sets(),
-          Modifier.weight(1f)
+          Modifier.weight(1f),
         )
         CommitTextField(
           ex.reps,
           { v -> edit { it.copy(reps = v.ifBlank { "1" }) } },
           WorkoutsText.reps(),
-          Modifier.weight(1f)
+          Modifier.weight(1f),
         )
         if (percentMode && ex.percent != null) {
           DoubleField(
             ex.percent,
             { v -> edit { it.copy(percent = v?.coerceIn(1.0, 120.0)) } },
             WorkoutsText.percentOfMax(),
-            Modifier.weight(1f)
+            Modifier.weight(1f),
           )
         } else {
           DoubleField(
             ex.weight,
             { v -> edit { it.copy(weight = v?.coerceAtLeast(0.0)) } },
             WorkoutsText.weightKg(),
-            Modifier.weight(1f)
+            Modifier.weight(1f),
           )
         }
       }
       if (percentMode && ex.durationSeconds == null) {
-
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           BerillChip(
             onClick = { edit { it.copy(percent = null) } },
             selected = ex.percent == null,
-            label = { Text(WorkoutsText.byWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            label = { Text(WorkoutsText.byWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           )
           BerillChip(
             onClick = { edit { it.copy(percent = it.percent ?: 70.0, weight = null) } },
             selected = ex.percent != null,
-            label = { Text(WorkoutsText.byPercent(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            label = { Text(WorkoutsText.byPercent(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           )
         }
       }

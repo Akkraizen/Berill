@@ -168,7 +168,8 @@ internal class HealthMcp(private val ctx: PluginContext) : McpSource {
     }
     val time = args.mcpOptionalString("time")?.takeIf { it.isNotBlank() }?.let { parseClock(it)?.clockText() ?: throw McpException("Time must be HH:MM") }
     val candidates = doses(date).filter { it.medicationId == medication.id }
-    if (candidates.isEmpty()) throw McpException("${medication.value.name} is not scheduled on $date")
+    if (candidates.isEmpty())
+      throw McpException("${medication.value.name} is not scheduled on $date")
     val status = args.mcpString("status")
     val dose = when {
       time != null -> candidates.firstOrNull { it.time == time } ?: throw McpException("No dose at $time; scheduled: ${candidates.mapNotNull { it.time }}")

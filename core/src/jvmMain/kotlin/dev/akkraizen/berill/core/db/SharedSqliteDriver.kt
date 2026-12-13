@@ -24,7 +24,8 @@ class SharedSqliteDriver(url: String, properties: Properties) : JdbcDriver() {
   }
 
   override fun closeConnection(connection: Connection) {
-    if (lock.isHeldByCurrentThread) lock.unlock()
+    if (lock.isHeldByCurrentThread)
+      lock.unlock()
   }
 
   override fun Connection.beginTransaction() {
@@ -39,7 +40,11 @@ class SharedSqliteDriver(url: String, properties: Properties) : JdbcDriver() {
 
   override fun close() {
     lock.lock()
-    try { connection.close() } finally { lock.unlock() }
+    try {
+      connection.close()
+    } finally {
+      lock.unlock()
+    }
   }
 
   override fun addListener(vararg queryKeys: String, listener: Query.Listener) {

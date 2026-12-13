@@ -1,5 +1,12 @@
 package dev.akkraizen.berill.mcp
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.Writer
@@ -13,13 +20,6 @@ import java.time.Duration
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 data class BridgeTarget(val url: String, val token: String)
 
@@ -30,7 +30,7 @@ class McpBridge(
   private val log: (String) -> Unit = {},
   private val wakeUp: (() -> Unit)? = null,
   private val wakeUpTimeout: Duration = Duration.ofSeconds(30),
-  private val requestTimeout: Duration = Duration.ofMinutes(5)
+  private val requestTimeout: Duration = Duration.ofMinutes(5),
 ) {
   @Volatile private var http = newClient()
   private val lock = Any()
@@ -38,9 +38,13 @@ class McpBridge(
     Thread(task, "berill-mcp-request").apply { isDaemon = true }
   }
   private var current: BridgeTarget? = null
+
   @Volatile private var session: String? = null
+
   @Volatile private var protocolVersion: String? = null
+
   @Volatile private var eventSession: String? = null
+
   @Volatile private var eventInput: InputStream? = null
   private var initialize: String? = null
   private var initialized: String? = null
@@ -50,7 +54,8 @@ class McpBridge(
     try {
       while (true) {
         val line = input.readLine() ?: break
-        if (line.isBlank()) continue
+        if (line.isBlank())
+          continue
         dispatch(line)
       }
     } finally {
@@ -87,10 +92,12 @@ class McpBridge(
   }
 
   private fun forward(line: String, id: JsonElement?, method: String?) {
-    if (method == "notifications/initialized") synchronized(lock) { initialized = line }
+    if (method == "notifications/initialized")
+      synchronized(lock) { initialized = line }
     val endpoint = ready(method)
     if (endpoint == null) {
-      if (id != null) reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
+      if (id != null)
+        reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
       return
     }
     var used = session
@@ -105,7 +112,8 @@ class McpBridge(
         ready(method)
       }
       if (fresh == null) {
-        if (id != null) reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
+        if (id != null)
+          reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
         return
       }
       used = session
@@ -115,8 +123,10 @@ class McpBridge(
     if ((status == 404 || status == 401) && method != "initialize" && hasHandshake()) {
       log("Berill session was lost, reconnecting")
       val fresh = reconnect(used)
-      val resent = fresh != null && runCatching { send(fresh, line, forward = true) }.getOrNull()?.let { it < 400 } == true
-      if (!resent && id != null) reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
+      val resent =
+        fresh != null && runCatching { send(fresh, line, forward = true) }.getOrNull()?.let { it < 400 } == true
+      if (!resent && id != null)
+        reply(error(id, INTERNAL_ERROR, OFF_MESSAGE))
       return
     }
     if (result.isFailure) {
@@ -127,7 +137,14 @@ class McpBridge(
         // A connection broken under the client (for example by sleep) can leave it unusable; start clean.
         http = newClient()
       }
-      if (id != null) reply(error(id, INTERNAL_ERROR, "Connection lost. The outcome may be unknown; read the record before retrying a change."))
+      if (id != null)
+        reply(
+          error(
+            id,
+            INTERNAL_ERROR,
+            "Connection lost. The outcome may be unknown; read the record before retrying a change.",
+          ),
+        )
     } else if (status != null && status >= 400 && id != null) {
       reply(error(id, INTERNAL_ERROR, "Berill answered with HTTP $status"))
     }
@@ -135,22 +152,22 @@ class McpBridge(
 
   private fun hasHandshake(): Boolean = synchronized(lock) { initialize != null }
 
-  private fun ready(method: String?): BridgeTarget? =
-    synchronized(lock) {
-      val endpoint = resolve() ?: return null
-      if (method == "initialize" || session != null || initialize == null) return endpoint
-      handshake(endpoint)
-    }
+  private fun ready(method: String?): BridgeTarget? = synchronized(lock) {
+    val endpoint = resolve() ?: return null
+    if (method == "initialize" || session != null || initialize == null)
+      return endpoint
+    handshake(endpoint)
+  }
 
-  private fun reconnect(stale: String?): BridgeTarget? =
-    synchronized(lock) {
-      if (session != null && session != stale) return current
-      stopEvents()
-      current = null
-      session = null
-      val endpoint = resolve() ?: return null
-      handshake(endpoint)
-    }
+  private fun reconnect(stale: String?): BridgeTarget? = synchronized(lock) {
+    if (session != null && session != stale)
+      return current
+    stopEvents()
+    current = null
+    session = null
+    val endpoint = resolve() ?: return null
+    handshake(endpoint)
+  }
 
   private fun handshake(endpoint: BridgeTarget): BridgeTarget? {
     val hello = initialize ?: return endpoint
@@ -174,7 +191,8 @@ class McpBridge(
 
   private fun wake(): BridgeTarget? {
     val start = wakeUp ?: return null
-    if (wokeUp) return null
+    if (wokeUp)
+      return null
     wokeUp = true
     log("Berill is not running, starting it in the background")
     runCatching(start).onFailure { log("Cannot start Berill: ${it.message}") }
@@ -209,22 +227,28 @@ class McpBridge(
         stream.forEach { raw ->
           when {
             raw.startsWith("data:") -> {
-              if (data.isNotEmpty()) data.append('\n')
+              if (data.isNotEmpty())
+                data.append('\n')
               data.append(raw.removePrefix("data:").removePrefix(" "))
             }
+
             raw.isEmpty() -> {
-              if (data.isNotEmpty()) accept(data.toString(), forward)
+              if (data.isNotEmpty())
+                accept(data.toString(), forward)
               data.clear()
             }
           }
         }
       }
-      if (data.isNotEmpty()) accept(data.toString(), forward)
+      if (data.isNotEmpty())
+        accept(data.toString(), forward)
     } else {
       val text = lines.use { it.toList().joinToString("\n") }.trim()
-      if (text.isNotEmpty()) accept(text, forward)
+      if (text.isNotEmpty())
+        accept(text, forward)
     }
-    if (body == initialized && response.statusCode() < 400) startEvents(endpoint)
+    if (body == initialized && response.statusCode() < 400)
+      startEvents(endpoint)
     return response.statusCode()
   }
 
@@ -232,7 +256,8 @@ class McpBridge(
     val response = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
     val result = response?.get("result") as? JsonObject
     (result?.get("protocolVersion") as? JsonPrimitive)?.content?.let { protocolVersion = it }
-    if (forward) reply(text)
+    if (forward)
+      reply(text)
   }
 
   private fun stopEvents() {
@@ -243,7 +268,8 @@ class McpBridge(
 
   private fun startEvents(endpoint: BridgeTarget) {
     val id = session ?: return
-    if (eventSession == id) return
+    if (eventSession == id)
+      return
     stopEvents()
     eventSession = id
     Thread {
@@ -261,7 +287,8 @@ class McpBridge(
           val data = StringBuilder()
           reader.forEachLine { line ->
             if (line.startsWith("data:")) {
-              if (data.isNotEmpty()) data.append('\n')
+              if (data.isNotEmpty())
+                data.append('\n')
               data.append(line.removePrefix("data:").removePrefix(" "))
             } else if (line.isEmpty() && data.isNotEmpty()) {
               accept(data.toString(), true)
@@ -270,7 +297,8 @@ class McpBridge(
           }
         }
       } catch (e: Exception) {
-        if (eventSession == id) log("Notification stream ended")
+        if (eventSession == id)
+          log("Notification stream ended")
       } finally {
         if (eventSession == id) {
           eventSession = null
@@ -297,7 +325,7 @@ class McpBridge(
           .apply { protocolVersion?.let { header(PROTOCOL_HEADER, it) } }
           .DELETE()
           .build(),
-        HttpResponse.BodyHandlers.discarding()
+        HttpResponse.BodyHandlers.discarding(),
       )
     }
   }
@@ -310,18 +338,17 @@ class McpBridge(
     }
   }
 
-  private fun error(id: JsonElement, code: Int, message: String): String =
-    buildJsonObject {
-      put("jsonrpc", "2.0")
-      put("id", id)
-      put(
-        "error",
-        buildJsonObject {
-          put("code", code)
-          put("message", message)
-        }
-      )
-    }.toString()
+  private fun error(id: JsonElement, code: Int, message: String): String = buildJsonObject {
+    put("jsonrpc", "2.0")
+    put("id", id)
+    put(
+      "error",
+      buildJsonObject {
+        put("code", code)
+        put("message", message)
+      },
+    )
+  }.toString()
 
   private fun notDelivered(e: Throwable): Boolean = e is ConnectException || e is HttpConnectTimeoutException
 

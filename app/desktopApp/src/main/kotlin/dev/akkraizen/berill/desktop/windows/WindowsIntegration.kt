@@ -15,9 +15,11 @@ internal class WindowsIntegration(dir: File, onHotkey: () -> Unit) : DesktopInte
   private val hotkeys = GlobalHotkey(onHotkey)
 
   override fun start() {
-    if (!isWindows) return
+    if (!isWindows)
+      return
     runCatching { autostart.refresh() }
-    if (isHotkeyEnabled()) hotkeys.start(HotkeyCombo.byLabel(hotkey()))
+    if (isHotkeyEnabled())
+      hotkeys.start(HotkeyCombo.byLabel(hotkey()))
   }
 
   override val autostartAvailable: Boolean = isWindows && autostart.available
@@ -25,7 +27,8 @@ internal class WindowsIntegration(dir: File, onHotkey: () -> Unit) : DesktopInte
   override fun isAutostartEnabled(): Boolean = isWindows && autostart.enabled()
 
   override fun setAutostart(enabled: Boolean): Boolean {
-    if (!autostartAvailable) return false
+    if (!autostartAvailable)
+      return false
     return autostart.set(enabled).also { AppLog.info(TAG, "autostart ${if (enabled) "on" else "off"}: $it") }
   }
 
@@ -38,7 +41,8 @@ internal class WindowsIntegration(dir: File, onHotkey: () -> Unit) : DesktopInte
   override fun isHotkeyActive(): Boolean = hotkeys.active != null
 
   override fun setHotkey(enabled: Boolean, combo: String): Boolean {
-    if (!isWindows) return false
+    if (!isWindows)
+      return false
     val selected = HotkeyCombo.byLabel(combo)
     prefs.setProperty(KEY_HOTKEY, enabled.toString())
     prefs.setProperty(KEY_COMBO, selected.label)

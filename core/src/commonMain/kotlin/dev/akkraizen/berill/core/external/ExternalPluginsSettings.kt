@@ -61,7 +61,7 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
   Text(
     ExternalText.sectionHint(),
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 
   if (core.external.loaded.isEmpty() && core.external.rejected.isEmpty())
@@ -75,12 +75,12 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
     Row(
       Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.tertiaryContainer,
-        modifier = Modifier.size(40.dp)
+        modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
           Ic(p.icon, tint = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -94,16 +94,16 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
             if (p.id in pendingChanges)
               ExternalText.restartNeeded()
             else
-              ExternalText.running()
+              ExternalText.running(),
           )
             .joinToString(" · "),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
           permissionsLine(p.manifest.permissions.network),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         status?.let {
           Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -113,7 +113,7 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
         Icon(
           BerillIcons.Delete,
           contentDescription = ExternalText.remove(),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -138,7 +138,7 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
         pendingBytes = file.bytes
         inspection = result
       }
-    }
+    },
   ) {
     Ic(Icons.Outlined.FileOpen, size = 18.dp)
     Text(ExternalText.installFromFile(), modifier = Modifier.padding(start = 6.dp))
@@ -165,7 +165,7 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
           }
           pendingChanges = runCatching { platform.pendingChanges() }.getOrDefault(emptySet())
         }
-      }
+      },
     )
   }
   removing?.let { p ->
@@ -176,17 +176,16 @@ internal fun ExternalPluginsSettings(core: BerillCore) {
         platform.uninstall(p.id)
         pendingChanges = runCatching { platform.pendingChanges() }.getOrDefault(emptySet())
       },
-      onDismiss = { removing = null }
+      onDismiss = { removing = null },
     )
   }
 }
 
 @Composable
-private fun permissionsLine(network: List<String>): String =
-  if (network.isEmpty())
-    ExternalText.noNetwork()
-  else
-    ExternalText.network(network.joinToString(", "))()
+private fun permissionsLine(network: List<String>): String = if (network.isEmpty())
+  ExternalText.noNetwork()
+else
+  ExternalText.network(network.joinToString(", "))()
 
 @Composable
 private fun InstallDialog(result: PackageInspection, onDismiss: () -> Unit, onInstall: () -> Unit) {
@@ -206,9 +205,10 @@ private fun InstallDialog(result: PackageInspection, onDismiss: () -> Unit, onIn
           Text(
             ExternalText.version(m.version, m.author)(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          if (m.description.get(I18n.language.code).isNotBlank()) Text(m.description.get(I18n.language.code))
+          if (m.description.get(I18n.language.code).isNotBlank())
+            Text(m.description.get(I18n.language.code))
         }
         if (ok && m != null) {
           Text(ExternalText.permissions(), style = MaterialTheme.typography.labelLarge)
@@ -218,7 +218,7 @@ private fun InstallDialog(result: PackageInspection, onDismiss: () -> Unit, onIn
           Text(
             ExternalText.sectionHint(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
         result.problems.forEach { Text("• $it", color = MaterialTheme.colorScheme.error) }
@@ -229,6 +229,6 @@ private fun InstallDialog(result: PackageInspection, onDismiss: () -> Unit, onIn
       TextButton(onClick = onDismiss) {
         Text(if (ok) ExternalText.cancel() else ExternalText.close())
       }
-    }
+    },
   )
 }

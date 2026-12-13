@@ -59,8 +59,13 @@ internal fun ExerciseMode.icon(): ImageVector = when (this) {
 @Composable
 internal fun ExerciseModeChips(mode: ExerciseMode, onChange: (ExerciseMode) -> Unit) {
   ChoiceChips(
-    ExerciseMode.entries.toList(), mode, WorkoutsText::modeLabel, onChange,
-    modifier = Modifier.fillMaxWidth(), icon = { it.icon() })
+    ExerciseMode.entries.toList(),
+    mode,
+    WorkoutsText::modeLabel,
+    onChange,
+    modifier = Modifier.fillMaxWidth(),
+    icon = { it.icon() },
+  )
 }
 
 @Composable
@@ -69,20 +74,23 @@ internal fun DurationField(
   onChange: (Int) -> Unit,
   modifier: Modifier = Modifier,
   label: String = WorkoutsText.durationInput(),
-  allowZero: Boolean = false
+  allowZero: Boolean = false,
 ) {
   fun valid(text: String) = parseDuration(text)?.let { allowZero || it > 0 } == true
   val state = rememberCommitState(
     formatDuration(seconds),
     normalize = { parseDuration(it)?.let(::formatDuration) ?: it.trim() },
-    onCommit = { if (valid(it)) parseDuration(it)?.let(onChange) })
+    onCommit = { if (valid(it)) parseDuration(it)?.let(onChange) },
+  )
   BerillTextField(
     state.text, { state.text = it }, modifier.fillMaxWidth(),
     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leadingIcon = { Ic(if (allowZero) Icons.Outlined.SelfImprovement else Icons.Outlined.Timer) },
     textStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-    isError = !valid(state.text), placeholder = { Text("0:45", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
-    shape = MaterialTheme.shapes.medium
+    isError = !valid(state.text), placeholder = {
+      Text("0:45", maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }, singleLine = true,
+    shape = MaterialTheme.shapes.medium,
   )
 }
 
@@ -99,19 +107,27 @@ internal class WorkoutTimerState(initial: WorkoutTimer? = null) {
       restore = { values ->
         WorkoutTimerState(
           if (values.isEmpty()) null else WorkoutTimer(
-            values[0] as Int, values[1] as Int, values[2] as Long,
-            (values[3] as Long).takeIf { it >= 0 }, values[4] as Boolean
-          )
+            values[0] as Int,
+            values[1] as Int,
+            values[2] as Long,
+            (values[3] as Long).takeIf { it >= 0 },
+            values[4] as Boolean,
+          ),
         )
-      }
+      },
     )
   }
 }
 
 @Composable
 internal fun WorkoutTimerPanel(
-  timer: WorkoutTimer, now: Long, exercise: String, totalSeconds: Int,
-  onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit
+  timer: WorkoutTimer,
+  now: Long,
+  exercise: String,
+  totalSeconds: Int,
+  onPause: () -> Unit,
+  onResume: () -> Unit,
+  onStop: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val paused = timer.deadlineMillis == null
@@ -119,56 +135,70 @@ internal fun WorkoutTimerPanel(
   val content = if (timer.resting) colors.onTertiaryContainer else colors.onPrimaryContainer
   val accent = if (timer.resting) colors.tertiary else colors.primary
   Surface(
-    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-    color = container, contentColor = content
+    Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.extraLarge,
+    color = container,
+    contentColor = content,
   ) {
     Column(
       Modifier.animateContentSize(BerillMotion.spatial()).padding(20.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp)
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Ic(
           if (timer.resting) Icons.Outlined.SelfImprovement else Icons.Outlined.Timer,
-          size = 24.dp
+          size = 24.dp,
         )
         Column(Modifier.weight(1f)) {
           Text(
             if (timer.resting) WorkoutsText.rest() else WorkoutsText.timer(),
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
           )
           Text(
-            exercise, style = MaterialTheme.typography.titleMedium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis
+            exercise,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
         }
         BerillChip(
-          onClick = null, selected = true,
-          label = { Text(if (paused) WorkoutsText.pauseTimer() else WorkoutsText.inProgress(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+          onClick = null,
+          selected = true,
+          label = {
+            Text(
+              if (paused) WorkoutsText.pauseTimer() else WorkoutsText.inProgress(),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
           leadingIcon = {
             Ic(
               if (paused) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-              size = 16.dp
+              size = 16.dp,
             )
-          })
+          },
+        )
       }
       Text(
         formatDuration(((timer.remaining(now) + 999) / 1000).toInt()),
-        style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+        style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
       )
       ProgressLine(
         timer.remaining(now).toFloat() / (totalSeconds.coerceAtLeast(1).toLong() * 1000),
-        color = accent
+        color = accent,
       )
-      if (!timer.resting) Text(
-        WorkoutsText.setNumber(timer.set + 1)(),
-        style = MaterialTheme.typography.labelLarge
-      )
+      if (!timer.resting) {
+        Text(
+          WorkoutsText.setNumber(timer.set + 1)(),
+          style = MaterialTheme.typography.labelLarge,
+        )
+      }
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         FilledTonalButton(onClick = if (paused) onResume else onPause) {
           Ic(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, size = 18.dp)
@@ -191,12 +221,12 @@ internal fun TimerCompletionBanner(message: String, onDismiss: () -> Unit) {
     Modifier.fillMaxWidth(),
     color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    shape = MaterialTheme.shapes.large
+    shape = MaterialTheme.shapes.large,
   ) {
     Row(
       Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp)
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Ic(Icons.Outlined.CheckCircle, size = 24.dp)
       Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

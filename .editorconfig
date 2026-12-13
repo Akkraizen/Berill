@@ -1,2 +1,9 @@
 [*.{kt,kts}]
 indent_size = 2
+max_line_length = 120
+ktlint_code_style = intellij_idea
+# A one-line `if` body goes on its own line without braces; braces only for several lines.
+ktlint_standard_multiline-if-else = disabled
+# Wildcard imports keep long import lists short (Clean Code, J1).
+ktlint_standard_no-wildcard-imports = disabled
+ktlint_function_naming_ignore_when_annotated_with = Composable

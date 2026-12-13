@@ -11,7 +11,8 @@ import kotlinx.serialization.json.intOrNull
 interface HttpAccess {
   suspend fun getJson(url: String, headers: Map<String, String> = emptyMap()): JsonElement
 
-  suspend fun send(request: HttpRequest): HttpResponse = throw UnsupportedOperationException("HTTP requests are not supported")
+  suspend fun send(request: HttpRequest): HttpResponse =
+    throw UnsupportedOperationException("HTTP requests are not supported")
 }
 
 class HttpRequest(
@@ -19,7 +20,7 @@ class HttpRequest(
   val url: String,
   val headers: Map<String, String> = emptyMap(),
   val body: String? = null,
-  val contentType: String? = null
+  val contentType: String? = null,
 )
 
 class HttpResponse(val status: Int, val body: String) {
@@ -27,37 +28,46 @@ class HttpResponse(val status: Int, val body: String) {
     get() = status in 200..299
 }
 
-fun formBody(fields: Map<String, String>): String = fields.entries.joinToString("&") { (k, v) -> "${k.urlEncode()}=${v.urlEncode()}" }
+fun formBody(fields: Map<String, String>): String = fields.entries.joinToString("&") { (k, v) ->
+  "${k.urlEncode()}=${v.urlEncode()}"
+}
 
 enum class HttpFailureKind { STATUS, NETWORK, TIMEOUT, INVALID_RESPONSE, INVALID_REQUEST }
 open class HttpException(val status: Int, message: String = "HTTP $status") : Exception(message) {
   var kind: HttpFailureKind = HttpFailureKind.STATUS
     private set
+
   // Keep the original constructor available to already compiled plugins.
-  constructor(status: Int, message: String = "HTTP $status", kind: HttpFailureKind) : this(status, message) { this.kind = kind }
+  constructor(
+    status: Int,
+    message: String = "HTTP $status",
+    kind: HttpFailureKind,
+  ) : this(status, message) {
+    this.kind =
+      kind
+  }
 }
 
-fun String.urlEncode(): String =
-  buildString {
-    for (b in this@urlEncode.encodeToByteArray()) {
-      val c = b.toInt() and 0xFF
-      val ch = c.toChar()
-      if (ch in 'A'..'Z' ||
-        ch in 'a'..'z' ||
-        ch in '0'..'9' ||
-        ch == '-' ||
-        ch == '_' ||
-        ch == '.' ||
-        ch == '~'
-      ) {
-        append(ch)
-      } else {
-        append('%')
-        append("0123456789ABCDEF"[c shr 4])
-        append("0123456789ABCDEF"[c and 0x0F])
-      }
+fun String.urlEncode(): String = buildString {
+  for (b in this@urlEncode.encodeToByteArray()) {
+    val c = b.toInt() and 0xFF
+    val ch = c.toChar()
+    if (ch in 'A'..'Z' ||
+      ch in 'a'..'z' ||
+      ch in '0'..'9' ||
+      ch == '-' ||
+      ch == '_' ||
+      ch == '.' ||
+      ch == '~'
+    ) {
+      append(ch)
+    } else {
+      append('%')
+      append("0123456789ABCDEF"[c shr 4])
+      append("0123456789ABCDEF"[c and 0x0F])
     }
   }
+}
 
 fun JsonElement?.obj(key: String): JsonObject? = (this as? JsonObject)?.get(key) as? JsonObject
 
@@ -68,31 +78,27 @@ fun JsonElement?.str(key: String): String? =
     it.isNotEmpty()
   }
 
-fun JsonElement?.int(key: String): Int? =
-  ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.let {
-    it.intOrNull ?: it.doubleOrNull?.toInt()
-  }
+fun JsonElement?.int(key: String): Int? = ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.let {
+  it.intOrNull ?: it.doubleOrNull?.toInt()
+}
 
-fun JsonElement?.double(key: String): Double? =
-  ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.let {
-    it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull()
-  }
+fun JsonElement?.double(key: String): Double? = ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.let {
+  it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull()
+}
 
 fun JsonElement?.list(): List<JsonElement> = (this as? JsonArray).orEmpty()
 
-fun JsonElement?.strings(key: String): List<String> =
-  arr(key).mapNotNull {
-    (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
-  }
+fun JsonElement?.strings(key: String): List<String> = arr(key).mapNotNull {
+  (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+}
 
-fun String.stripHtml(): String =
-  replace(Regex("<br\\s*/?>|</p>", RegexOption.IGNORE_CASE), "\n")
-    .replace(Regex("<[^>]+>"), "")
-    .replace("&quot;", "\"")
-    .replace("&amp;", "&")
-    .replace("&#39;", "'")
-    .replace("&nbsp;", " ")
-    .lines()
-    .joinToString("\n") { it.trim() }
-    .replace(Regex("\n{3,}"), "\n\n")
-    .trim()
+fun String.stripHtml(): String = replace(Regex("<br\\s*/?>|</p>", RegexOption.IGNORE_CASE), "\n")
+  .replace(Regex("<[^>]+>"), "")
+  .replace("&quot;", "\"")
+  .replace("&amp;", "&")
+  .replace("&#39;", "'")
+  .replace("&nbsp;", " ")
+  .lines()
+  .joinToString("\n") { it.trim() }
+  .replace(Regex("\n{3,}"), "\n\n")
+  .trim()

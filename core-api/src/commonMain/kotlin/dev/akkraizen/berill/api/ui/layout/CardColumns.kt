@@ -8,24 +8,23 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
-import dev.akkraizen.berill.api.ui.interaction.dragAnywhere
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Constraints
@@ -33,10 +32,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.zIndex
+import dev.akkraizen.berill.api.ui.interaction.dragAnywhere
 import kotlinx.coroutines.launch
 
 /** Column of every card for [columns] columns: the stored one when known, otherwise the next column in turn. */
-fun cardColumnAssignment(keys: List<String>, columns: Int, fullWidth: (String) -> Boolean, stored: Map<String, Int>): Map<String, Int> {
+fun cardColumnAssignment(
+  keys: List<String>,
+  columns: Int,
+  fullWidth: (String) -> Boolean,
+  stored: Map<String, Int>,
+): Map<String, Int> {
   val result = linkedMapOf<String, Int>()
   var run = 0
   for (key in keys) {
@@ -81,7 +87,7 @@ fun CardColumns(
   fullWidth: (String) -> Boolean = { false },
   columnOf: (key: String, columns: Int) -> Int? = { _, _ -> null },
   drag: ColumnDragState? = null,
-  card: @Composable (String) -> Unit
+  card: @Composable (String) -> Unit,
 ) {
   val shown = drag?.order?.filter { it in keys }?.let { it + keys.filter { k -> k !in it } } ?: keys
   Layout(
@@ -90,7 +96,7 @@ fun CardColumns(
       shown.forEach { k ->
         key(k) { Box(Modifier.layoutId(k).animatePlacement(drag?.dragging != k)) { card(k) } }
       }
-    }
+    },
   ) { measurables, constraints ->
     val gap = spacing.roundToPx()
     val width = constraints.maxWidth
@@ -138,10 +144,10 @@ fun Modifier.columnDraggable(
   order: () -> List<String>,
   fullWidth: (String) -> Boolean,
   columnOf: (key: String, columns: Int) -> Int?,
-  onDrop: (order: List<String>, columns: Map<String, Int>, count: Int) -> Unit
+  onDrop: (order: List<String>, columns: Map<String, Int>, count: Int) -> Unit,
 ): Modifier {
   val dragged = state.dragging == key
-  androidx.compose.runtime.DisposableEffect(state, key) {
+  DisposableEffect(state, key) {
     onDispose { if (state.dragging == key) state.dragging = null }
   }
   return this
@@ -163,7 +169,18 @@ fun Modifier.columnDraggable(
       onStart = { at ->
         val current = order()
         state.order = current
-        state.placement = cardColumnAssignment(current, state.columns, fullWidth, current.mapNotNull { k -> columnOf(k, state.columns)?.let { k to it } }.toMap())
+        state.placement =
+          cardColumnAssignment(
+            current,
+            state.columns,
+            fullWidth,
+            current.mapNotNull { k ->
+              columnOf(k, state.columns)?.let {
+                k to
+                  it
+              }
+            }.toMap(),
+          )
         state.dragging = key
         state.grab = at
         state.pointer = (state.bounds[key]?.topLeft ?: Offset.Zero) + at
@@ -178,14 +195,17 @@ fun Modifier.columnDraggable(
         val rest = current.filter { it != key }
         val next = rest.toMutableList().apply { add(before?.let { rest.indexOf(it) } ?: rest.size, key) }
         val nextPlacement = if (column == null) placement else placement + (key to column)
-        if (next != current) state.order = next
-        if (nextPlacement != placement) state.placement = nextPlacement
+        if (next != current)
+          state.order = next
+        if (nextPlacement != placement)
+          state.placement = nextPlacement
       },
       onEnd = {
         val finalOrder = state.order
         val finalPlacement = state.placement
         state.dragging = null
-        if (finalOrder != null && finalPlacement != null) onDrop(finalOrder, finalPlacement, state.columns)
+        if (finalOrder != null && finalPlacement != null)
+          onDrop(finalOrder, finalPlacement, state.columns)
         state.order = null
         state.placement = null
       },
@@ -193,7 +213,7 @@ fun Modifier.columnDraggable(
         state.dragging = null
         state.order = null
         state.placement = null
-      }
+      },
     )
 }
 
@@ -210,11 +230,14 @@ fun Modifier.animatePlacement(enabled: Boolean = true): Modifier {
       val goal = target ?: return@offset IntOffset.Zero
       val current = motion ?: Animatable(goal, IntOffset.VectorConverter).also { motion = it }
       if (!animated) {
-        if (current.targetValue != goal || current.value != goal) scope.launch { current.snapTo(goal) }
+        if (current.targetValue != goal || current.value != goal)
+          scope.launch { current.snapTo(goal) }
         return@offset IntOffset.Zero
       }
-      if (current.targetValue != goal) scope.launch {
-        current.animateTo(goal, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+      if (current.targetValue != goal) {
+        scope.launch {
+          current.animateTo(goal, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+        }
       }
       current.value - goal
     }

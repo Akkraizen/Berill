@@ -30,11 +30,11 @@ fun EditableList(
   onChange: (List<String>) -> Unit,
   placeholder: String,
   onReset: (() -> Unit)? = null,
-  draftKey: String? = null
+  draftKey: String? = null,
 ) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp)
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     items.forEach { item ->
       BerillChip(
@@ -47,11 +47,11 @@ fun EditableList(
               contentDescription = UiText.deleteItem(item)(),
               modifier = Modifier.size(18.dp).interactive(CircleShape, bleed = 4.dp) {
                 onChange(items - item)
-              }
+              },
             )
           }
         } else
-          null
+          null,
       )
     }
   }
@@ -59,7 +59,8 @@ fun EditableList(
   val value = text.trim()
   val canAdd = value.isNotEmpty() && items.none { it.equals(value, ignoreCase = true) }
   fun add() {
-    if (!canAdd) return
+    if (!canAdd)
+      return
     onChange(items + value)
     text = ""
   }
@@ -70,11 +71,12 @@ fun EditableList(
       placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
       singleLine = true,
       modifier = Modifier.weight(1f),
-      onSubmit = ::add
+      onSubmit = ::add,
     )
     IconButton(enabled = canAdd, onClick = ::add) {
       Icon(BerillIcons.Add, contentDescription = UiText.add())
     }
   }
-  if (onReset != null) TextButton(onClick = onReset) { Text(UiText.resetList()) }
+  if (onReset != null)
+    TextButton(onClick = onReset) { Text(UiText.resetList()) }
 }

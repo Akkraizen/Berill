@@ -8,6 +8,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.auth.Authentication
@@ -29,11 +30,11 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
-  if (args.firstOrNull() == "token") {
-    kotlin.system.exitProcess(status = runTokenCli(args.drop(1)))
-  }
+  if (args.firstOrNull() == "token")
+    exitProcess(status = runTokenCli(args.drop(1)))
 
   val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
   embeddedServer(factory = Netty, port = port, module = Application::module).start(wait = true)
@@ -46,9 +47,8 @@ fun Application.module() {
   val status = StatusRepository(db)
   val tokens: Map<String, String> = parseTokens()
 
-  if (tokens.isEmpty() && !tokenStore.hasActiveTokens()) {
+  if (tokens.isEmpty() && !tokenStore.hasActiveTokens())
     log.warn("No tokens are configured; sync requests will be rejected. Create a token with: token create <user>")
-  }
 
   install(CallLogging)
   install(ContentNegotiation) {
@@ -56,7 +56,7 @@ fun Application.module() {
       Json {
         ignoreUnknownKeys = true
         explicitNulls = false
-      }
+      },
     )
   }
   install(StatusPages) {
@@ -81,7 +81,7 @@ fun Application.module() {
   }
 
   val blobs = blobStoreFromEnv()
-  monitor.subscribe(io.ktor.server.application.ApplicationStopped) { blobs.close() }
+  monitor.subscribe(ApplicationStopped) { blobs.close() }
 
   routing {
     get("/health") { call.respondText("ok") }

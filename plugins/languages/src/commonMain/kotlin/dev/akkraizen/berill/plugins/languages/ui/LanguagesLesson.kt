@@ -24,7 +24,7 @@ import dev.akkraizen.berill.plugins.languages.i18n.LanguagesText
 internal fun LessonScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { lessons(ctx) }
   val lesson by
-  remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
   val l = lesson
     ?: run {
       EmptyHint(LanguagesText.lessonDeleted())
@@ -39,7 +39,7 @@ internal fun LessonScreen(ctx: PluginContext, id: String) {
     item {
       DetailHeader(
         l.title.ifBlank { LanguagesText.untitled() },
-        if (l.kind == RULE) RULE_ICON else LESSON_ICON
+        if (l.kind == RULE) RULE_ICON else LESSON_ICON,
       ) {
         DeleteButton(if (l.kind == RULE) LanguagesText.ruleNoun() else LanguagesText.lessonNoun()) {
           collection.delete(id)
@@ -52,12 +52,12 @@ internal fun LessonScreen(ctx: PluginContext, id: String) {
         CommitTextField(
           l.title,
           { v -> update { it.copy(title = v.trim()) } },
-          LanguagesText.name()
+          LanguagesText.name(),
         )
         DateField(
           l.date,
           { v -> update { it.copy(date = v) } },
-          LanguagesText.date()
+          LanguagesText.date(),
         )
       }
     }
@@ -66,7 +66,7 @@ internal fun LessonScreen(ctx: PluginContext, id: String) {
         BodyEditor(
           l.body ?: "",
           { v -> update { it.copy(body = v.ifBlank { null }) } },
-          LanguagesText.lessonNotes()
+          LanguagesText.lessonNotes(),
         )
       }
     }

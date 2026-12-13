@@ -19,6 +19,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,22 +65,24 @@ private const val LOCAL = ""
 private const val NO_REPEAT = ""
 private const val LEAP_YEAR = 2000
 
-private fun repeatLabel(freq: String): String =
-  when (freq) {
-    DAILY -> CalendarText.repeatDaily()
-    WEEKLY -> CalendarText.repeatWeekly()
-    MONTHLY -> CalendarText.repeatMonthly()
-    YEARLY -> CalendarText.repeatYearly()
-    else -> CalendarText.repeatNone()
-  }
+private fun repeatLabel(freq: String): String = when (freq) {
+  DAILY -> CalendarText.repeatDaily()
+  WEEKLY -> CalendarText.repeatWeekly()
+  MONTHLY -> CalendarText.repeatMonthly()
+  YEARLY -> CalendarText.repeatYearly()
+  else -> CalendarText.repeatNone()
+}
 
 internal fun parseDayMonth(text: String, year: Int?): LocalDate? {
   val parts = text.trim().split('.', '/', '-').filter { it.isNotBlank() }
-  if (parts.size != 2) return null
+  if (parts.size != 2)
+    return null
   val day = parts[0].toIntOrNull() ?: return null
   val month = parts[1].toIntOrNull() ?: return null
-  if (month !in 1..12 || day !in 1..31) return null
-  if (year != null && month == 2 && day == 29 && !isLeap(year)) return null
+  if (month !in 1..12 || day !in 1..31)
+    return null
+  if (year != null && month == 2 && day == 29 && !isLeap(year))
+    return null
   return runCatching { LocalDate(year ?: LEAP_YEAR, month, day) }.getOrNull()
 }
 
@@ -96,7 +99,7 @@ private fun Field(
   isError: Boolean = false,
   error: String? = null,
   number: Boolean = false,
-  trailing: (@Composable () -> Unit)? = null
+  trailing: (@Composable () -> Unit)? = null,
 ) {
   BerillTextField(
     value,
@@ -108,9 +111,150 @@ private fun Field(
     supportingText = error?.let { { Text(it) } },
     trailingIcon = trailing,
     keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-    modifier = modifier
+    modifier = modifier,
   )
 }
+
+/** Editable state of the event dialog with its validation; [toEvent] builds the saved event. */
+@Stable
+private class EventForm(private val initial: CalendarEvent, isNew: Boolean, defaultCalendar: String?) {
+  var birthday by mutableStateOf(initial.isBirthday)
+  var title by mutableStateOf(initial.title)
+  var allDay by mutableStateOf(initial.allDay)
+  var date by mutableStateOf(initial.date)
+  var endDate by mutableStateOf(initial.endDate ?: initial.date)
+  var start by mutableStateOf(initial.start ?: "09:00")
+  var end by mutableStateOf(initial.end ?: "10:00")
+  var location by mutableStateOf(initial.location)
+  var notes by mutableStateOf(initial.notes)
+  var dayMonth by mutableStateOf(if (initial.isBirthday) dayMonthText(initial.firstDay) else "")
+  var birthYear by mutableStateOf(initial.birthYear?.toString().orEmpty())
+  var freq by mutableStateOf(initial.repeat?.freq ?: NO_REPEAT)
+  var interval by mutableStateOf((initial.repeat?.interval ?: 1).toString())
+  var weekdays by mutableStateOf(
+    initial.repeat?.days?.toSet() ?: initial.firstDay?.let { setOf(it.weekdayIndex + 1) }.orEmpty(),
+  )
+  var until by mutableStateOf(initial.repeat?.until.orEmpty())
+  var calendar by mutableStateOf(initial.calendarId ?: if (isNew) defaultCalendar ?: LOCAL else LOCAL)
+
+  /** Events that came from Google Calendar stay in their calendar and keep their kind. */
+  val linked = initial.googleId != null
+
+  val startDay get() = date.toDateOrNull()
+  val lastDay get() = endDate.toDateOrNull()
+  val startTime get() = parseTime(start)
+  val endTime get() = parseTime(end)
+  val year get() = birthYear.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+  val birthDate get() = parseDayMonth(dayMonth, year)
+  val repeating get() = freq != NO_REPEAT
+  val intervalValue get() = interval.trim().toIntOrNull()
+  val untilDay get() = until.trim().takeIf { it.isNotEmpty() }?.toDateOrNull()
+
+  val yearValid get() = birthYear.isBlank() || (year?.let { it in 1900..today().year } == true)
+  val intervalValid get() = intervalValue?.let { it in REPEAT_INTERVALS } == true
+
+  /** False when the event would end before it starts. */
+  val ordered: Boolean
+    get() {
+      val first = startDay ?: return true
+      val last = lastDay ?: return true
+      if (allDay)
+        return last >= first
+      val from = startTime ?: return true
+      val to = endTime ?: return true
+      return LocalDateTime(last, to) > LocalDateTime(first, from)
+    }
+
+  val untilValid: Boolean
+    get() {
+      if (until.isBlank())
+        return true
+      val last = untilDay ?: return false
+      val first = startDay ?: return false
+      return last >= first
+    }
+
+  /** Highlights the end of a series only when it is unreadable or falls before the first day. */
+  val untilError: Boolean
+    get() {
+      if (until.isBlank())
+        return false
+      val last = untilDay ?: return true
+      val first = startDay ?: return false
+      return last < first
+    }
+
+  val valid: Boolean
+    get() {
+      if (title.isBlank())
+        return false
+      if (birthday)
+        return birthDate != null && yearValid
+      val timesValid = allDay || (startTime != null && endTime != null)
+      val repeatValid = !repeating || (intervalValid && untilValid)
+      return startDay != null && lastDay != null && timesValid && ordered && repeatValid
+    }
+
+  fun toggleWeekday(iso: Int) {
+    val next = if (iso in weekdays) weekdays - iso else weekdays + iso
+    if (next.isNotEmpty())
+      weekdays = next
+  }
+
+  /** Moves the end date along with the start while they were equal. */
+  fun changeStartDate(value: String) {
+    val endFollowsStart = endDate == date
+    date = value
+    if (endFollowsStart)
+      endDate = value
+  }
+
+  fun toEvent(): CalendarEvent {
+    val calendarId = if (linked) initial.calendarId else calendar.takeIf { it != LOCAL }
+    return if (birthday) toBirthday(calendarId) else toRegularEvent(calendarId)
+  }
+
+  private fun toBirthday(calendarId: String?) = initial.copy(
+    title = title.trim(),
+    date = birthDate.toString(),
+    endDate = null,
+    start = null,
+    end = null,
+    notes = notes.trim(),
+    calendarId = calendarId,
+    kind = BIRTHDAY,
+    birthYear = year,
+    repeat = Repeat(YEARLY),
+    exceptions = emptyList(),
+  )
+
+  private fun toRegularEvent(calendarId: String?): CalendarEvent {
+    val first = startDay!!
+    return initial.copy(
+      title = title.trim(),
+      date = first.toString(),
+      endDate = lastDay!!.takeIf { it != first }?.toString(),
+      start = if (allDay) null else startTime!!.hhmm(),
+      end = if (allDay) null else endTime!!.hhmm(),
+      location = location.trim(),
+      notes = notes.trim(),
+      calendarId = calendarId,
+      kind = null,
+      birthYear = null,
+      repeat = repeatRule(),
+      exceptions = if (repeating) initial.exceptions else emptyList(),
+    )
+  }
+
+  private fun repeatRule(): Repeat? {
+    if (!repeating)
+      return null
+    val days = if (freq == WEEKLY) weekdays.sorted() else emptyList()
+    return Repeat(freq, intervalValue ?: 1, days, untilDay?.toString())
+  }
+}
+
+private val REPEAT_INTERVALS = 1..99
 
 @Composable
 internal fun EventDialog(
@@ -122,276 +266,235 @@ internal fun EventDialog(
   onDismiss: () -> Unit,
   onSave: (CalendarEvent) -> Unit,
   onDelete: () -> Unit,
-  onSkip: () -> Unit
+  onSkip: () -> Unit,
 ) {
-  var birthday by remember { mutableStateOf(initial.isBirthday) }
-  var title by remember { mutableStateOf(initial.title) }
-  var allDay by remember { mutableStateOf(initial.allDay) }
-  var date by remember { mutableStateOf(initial.date) }
-  var endDate by remember { mutableStateOf(initial.endDate ?: initial.date) }
-  var start by remember { mutableStateOf(initial.start ?: "09:00") }
-  var end by remember { mutableStateOf(initial.end ?: "10:00") }
-  var location by remember { mutableStateOf(initial.location) }
-  var notes by remember { mutableStateOf(initial.notes) }
-  var dayMonth by remember { mutableStateOf(if (initial.isBirthday) dayMonthText(initial.firstDay) else "") }
-  var birthYear by remember { mutableStateOf(initial.birthYear?.toString().orEmpty()) }
-  var freq by remember { mutableStateOf(initial.repeat?.freq ?: NO_REPEAT) }
-  var interval by remember { mutableStateOf((initial.repeat?.interval ?: 1).toString()) }
-  var weekdays by remember {
-    mutableStateOf(initial.repeat?.days?.toSet() ?: initial.firstDay?.let { setOf(it.weekdayIndex + 1) }.orEmpty())
-  }
-  var until by remember { mutableStateOf(initial.repeat?.until.orEmpty()) }
-  val linked = initial.googleId != null
-  val writable = calendars.filter { it.writable }
-  var calendar by remember {
-    mutableStateOf(initial.calendarId ?: if (isNew) defaultCalendar ?: LOCAL else LOCAL)
-  }
+  val form = remember { EventForm(initial, isNew, defaultCalendar) }
   var askDelete by remember { mutableStateOf(false) }
-
-  val startDay = date.toDateOrNull()
-  val lastDay = endDate.toDateOrNull()
-  val startT = parseTime(start)
-  val endT = parseTime(end)
-  val ordered = when {
-    startDay == null || lastDay == null -> true
-    allDay -> lastDay >= startDay
-    startT == null || endT == null -> true
-    else -> LocalDateTime(lastDay, endT) > LocalDateTime(startDay, startT)
-  }
-  val year = birthYear.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-  val yearValid = birthYear.isBlank() || (year != null && year in 1900..today().year)
-  val birthDate = parseDayMonth(dayMonth, year)
-  val repeating = freq != NO_REPEAT
-  val intervalValue = interval.trim().toIntOrNull()
-  val untilDay = until.trim().takeIf { it.isNotEmpty() }?.toDateOrNull()
-  val repeatValid = !repeating || (
-    intervalValue != null && intervalValue in 1..99 &&
-      (until.isBlank() || (untilDay != null && startDay != null && untilDay >= startDay))
-    )
-  val valid = if (birthday)
-    title.isNotBlank() && birthDate != null && yearValid
-  else
-    title.isNotBlank() && startDay != null && lastDay != null &&
-      (allDay || (startT != null && endT != null)) && ordered && repeatValid
-
   val confirm = {
-    if (valid) {
-      val calendarId = if (linked) initial.calendarId else calendar.takeIf { it != LOCAL }
-      val event = if (birthday) {
-        initial.copy(
-          title = title.trim(),
-          date = birthDate.toString(),
-          endDate = null,
-          start = null,
-          end = null,
-          notes = notes.trim(),
-          calendarId = calendarId,
-          kind = BIRTHDAY,
-          birthYear = year,
-          repeat = Repeat(YEARLY),
-          exceptions = emptyList()
-        )
-      } else {
-        val d = startDay!!
-        initial.copy(
-          title = title.trim(),
-          date = d.toString(),
-          endDate = lastDay!!.takeIf { it != d }?.toString(),
-          start = if (allDay) null else startT!!.hhmm(),
-          end = if (allDay) null else endT!!.hhmm(),
-          location = location.trim(),
-          notes = notes.trim(),
-          calendarId = calendarId,
-          kind = null,
-          birthYear = null,
-          repeat = if (repeating)
-            Repeat(freq, intervalValue ?: 1, if (freq == WEEKLY) weekdays.sorted() else emptyList(), untilDay?.toString())
-          else
-            null,
-          exceptions = if (repeating) initial.exceptions else emptyList()
-        )
-      }
-      onSave(event)
-    }
+    if (form.valid)
+      onSave(form.toEvent())
   }
 
-  DialogKeys(onConfirm = confirm, confirmEnabled = valid, onDismiss = onDismiss)
+  DialogKeys(onConfirm = confirm, confirmEnabled = form.valid, onDismiss = onDismiss)
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = {
-      Text(
-        when {
-          isNew && birthday -> CalendarText.newBirthday()
-          isNew -> CalendarText.newEvent()
-          birthday -> CalendarText.birthday()
-          else -> CalendarText.event()
-        }
-      )
-    },
+    title = { Text(eventDialogTitle(isNew, form.birthday)) },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!linked)
+        if (!form.linked)
           ChoiceChips(
             listOf(false, true),
-            birthday,
+            form.birthday,
             { if (it) CalendarText.birthday() else CalendarText.event() },
-            { birthday = it },
-            icon = { if (it) Icons.Outlined.Cake else Icons.Outlined.Event }
+            { form.birthday = it },
+            icon = { if (it) Icons.Outlined.Cake else Icons.Outlined.Event },
           )
-        if (!isNew && initial.recurring && !birthday)
-          Text(CalendarText.seriesNote(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Field(title, { title = it }, if (birthday) CalendarText.name() else CalendarText.eventTitle())
-        if (birthday) {
-          FieldsRow {
-            Field(
-              dayMonth,
-              { dayMonth = it },
-              CalendarText.birthdayDate(),
-              placeholder = CalendarText.dayMonthPlaceholder(),
-              isError = dayMonth.isNotBlank() && birthDate == null,
-              trailing = {
-                DatePickerButton(birthDate?.let { if (year == null) null else it.toString() }) { picked ->
-                  val d = picked.toDateOrNull() ?: return@DatePickerButton
-                  dayMonth = dayMonthText(d)
-                  birthYear = d.year.toString()
-                }
-              }
-            )
-            Field(
-              birthYear,
-              { birthYear = it.filter(Char::isDigit).take(4) },
-              CalendarText.birthYear(),
-              placeholder = CalendarText.optional(),
-              isError = !yearValid,
-              number = true
-            )
-          }
+        if (!isNew && initial.recurring && !form.birthday)
+          Text(
+            CalendarText.seriesNote(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        Field(form.title, { form.title = it }, if (form.birthday) CalendarText.name() else CalendarText.eventTitle())
+        if (form.birthday) {
+          BirthdayFields(form)
         } else {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(CalendarText.allDay(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = allDay, onCheckedChange = { allDay = it })
-          }
-          FieldsRow(minItemWidth = 160.dp) {
-            DateTextField(
-              date,
-              {
-                val before = endDate == date
-                date = it
-                if (before) endDate = it
-              },
-              CalendarText.startDate(),
-              isError = startDay == null
-            )
-            DateTextField(endDate, { endDate = it }, CalendarText.endDate(), isError = lastDay == null || (!ordered && allDay))
-          }
-          if (!allDay)
-            FieldsRow(minItemWidth = 130.dp) {
-              TimeField(start, { start = it }, CalendarText.startTime())
-              TimeField(
-                end,
-                { end = it },
-                CalendarText.endTime(),
-                isError = endT == null || !ordered,
-                supportingText = if (!ordered) CalendarText.endBeforeStart() else null
-              )
-            }
-          DropdownField(
-            CalendarText.repeat(),
-            listOf(NO_REPEAT, DAILY, WEEKLY, MONTHLY, YEARLY),
-            freq,
-            ::repeatLabel,
-            { freq = it },
-            Modifier.fillMaxWidth()
-          )
-          if (repeating) {
-            if (freq == WEEKLY)
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DAYS_SHORT.forEachIndexed { i, name ->
-                  val iso = i + 1
-                  BerillChip(
-                    selected = iso in weekdays,
-                    onClick = {
-                      val next = if (iso in weekdays) weekdays - iso else weekdays + iso
-                      if (next.isNotEmpty()) weekdays = next
-                    },
-                    label = { Text(name) }
-                  )
-                }
-              }
-            FieldsRow(minItemWidth = 160.dp) {
-              Field(
-                interval,
-                { interval = it.filter(Char::isDigit).take(2) },
-                CalendarText.repeatEvery(),
-                isError = intervalValue == null || intervalValue !in 1..99,
-                number = true
-              )
-              DateTextField(
-                until,
-                { until = it },
-                CalendarText.repeatUntil(),
-                placeholder = CalendarText.optional(),
-                isError = until.isNotBlank() && (untilDay == null || (startDay != null && untilDay < startDay))
-              )
-            }
-          }
-          Field(location, { location = it }, CalendarText.location())
+          EventTimeFields(form)
+          RepeatFields(form)
+          Field(form.location, { form.location = it }, CalendarText.location())
         }
         BerillTextField(
-          notes,
-          { notes = it },
+          form.notes,
+          { form.notes = it },
           label = { Text(CalendarText.notes(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           minLines = 2,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
         )
-        if (linked) {
-          val name = calendars.firstOrNull { it.id == initial.calendarId }?.title ?: initial.calendarId.orEmpty()
-          Text(
-            "${CalendarText.calendar()}: $name",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
-        } else if (writable.isNotEmpty()) {
-          DropdownField(
-            CalendarText.calendar(),
-            listOf(LOCAL) + writable.map { it.id },
-            calendar,
-            { id -> if (id == LOCAL) CalendarText.onlyBerill() else writable.firstOrNull { it.id == id }?.title ?: id },
-            { calendar = it },
-            Modifier.fillMaxWidth()
-          )
-        }
+        CalendarField(form, initial, calendars)
         if (!isNew)
-          TextButton(onClick = { askDelete = true }) {
-            Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.width(6.dp))
-            Text(CalendarText.deleteEvent(), color = MaterialTheme.colorScheme.error)
-          }
+          DeleteEventButton(onClick = { askDelete = true })
       }
     },
-    confirmButton = { TextButton(enabled = valid, onClick = confirm) { Text(UiText.save()) } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } }
+    confirmButton = { TextButton(enabled = form.valid, onClick = confirm) { Text(UiText.save()) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } },
   )
   if (askDelete) {
-    if (initial.recurring && occurrence != null && !initial.isBirthday)
-      AlertDialog(
-        onDismissRequest = { askDelete = false },
-        title = { Text(CalendarText.deleteRepeatQuestion()) },
-        text = { Text(CalendarText.deleteEventText()) },
-        confirmButton = {
-          Column(horizontalAlignment = Alignment.End) {
-            TextButton(onClick = onSkip) { Text(CalendarText.deleteOccurrence(), color = MaterialTheme.colorScheme.error) }
-            TextButton(onClick = onDelete) { Text(CalendarText.deleteSeries(), color = MaterialTheme.colorScheme.error) }
-            TextButton(onClick = { askDelete = false }) { Text(UiText.cancel()) }
-          }
-        }
-      )
+    val onlyThisOccurrence = initial.recurring && occurrence != null && !initial.isBirthday
+    if (onlyThisOccurrence)
+      DeleteRepeatingEventDialog(onSkip, onDelete, onDismiss = { askDelete = false })
     else
       ConfirmDialog(
         CalendarText.deleteEventQuestion(),
         CalendarText.deleteEventText(),
         onConfirm = onDelete,
-        onDismiss = { askDelete = false }
+        onDismiss = { askDelete = false },
       )
   }
+}
+
+private fun eventDialogTitle(isNew: Boolean, birthday: Boolean): String = when {
+  isNew && birthday -> CalendarText.newBirthday()
+  isNew -> CalendarText.newEvent()
+  birthday -> CalendarText.birthday()
+  else -> CalendarText.event()
+}
+
+@Composable
+private fun BirthdayFields(form: EventForm) {
+  val birthDate = form.birthDate
+  FieldsRow {
+    Field(
+      form.dayMonth,
+      { form.dayMonth = it },
+      CalendarText.birthdayDate(),
+      placeholder = CalendarText.dayMonthPlaceholder(),
+      isError = form.dayMonth.isNotBlank() && birthDate == null,
+      trailing = {
+        val pickerValue = if (form.year == null) null else birthDate?.toString()
+        DatePickerButton(pickerValue) { picked ->
+          val day = picked.toDateOrNull() ?: return@DatePickerButton
+          form.dayMonth = dayMonthText(day)
+          form.birthYear = day.year.toString()
+        }
+      },
+    )
+    Field(
+      form.birthYear,
+      { form.birthYear = it.filter(Char::isDigit).take(4) },
+      CalendarText.birthYear(),
+      placeholder = CalendarText.optional(),
+      isError = !form.yearValid,
+      number = true,
+    )
+  }
+}
+
+@Composable
+private fun EventTimeFields(form: EventForm) {
+  val ordered = form.ordered
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(CalendarText.allDay(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Switch(checked = form.allDay, onCheckedChange = { form.allDay = it })
+  }
+  FieldsRow(minItemWidth = 160.dp) {
+    DateTextField(form.date, form::changeStartDate, CalendarText.startDate(), isError = form.startDay == null)
+    DateTextField(
+      form.endDate,
+      { form.endDate = it },
+      CalendarText.endDate(),
+      isError = form.lastDay == null || (!ordered && form.allDay),
+    )
+  }
+  if (form.allDay)
+    return
+  FieldsRow(minItemWidth = 130.dp) {
+    TimeField(form.start, { form.start = it }, CalendarText.startTime())
+    TimeField(
+      form.end,
+      { form.end = it },
+      CalendarText.endTime(),
+      isError = form.endTime == null || !ordered,
+      supportingText = if (!ordered) CalendarText.endBeforeStart() else null,
+    )
+  }
+}
+
+@Composable
+private fun RepeatFields(form: EventForm) {
+  DropdownField(
+    CalendarText.repeat(),
+    listOf(NO_REPEAT, DAILY, WEEKLY, MONTHLY, YEARLY),
+    form.freq,
+    ::repeatLabel,
+    { form.freq = it },
+    Modifier.fillMaxWidth(),
+  )
+  if (!form.repeating)
+    return
+  if (form.freq == WEEKLY)
+    WeekdayPicker(form.weekdays, form::toggleWeekday)
+  FieldsRow(minItemWidth = 160.dp) {
+    Field(
+      form.interval,
+      { form.interval = it.filter(Char::isDigit).take(2) },
+      CalendarText.repeatEvery(),
+      isError = !form.intervalValid,
+      number = true,
+    )
+    DateTextField(
+      form.until,
+      { form.until = it },
+      CalendarText.repeatUntil(),
+      placeholder = CalendarText.optional(),
+      isError = form.untilError,
+    )
+  }
+}
+
+/** Weekdays use ISO numbers: Monday is 1. */
+@Composable
+private fun WeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    DAYS_SHORT.forEachIndexed { index, name ->
+      val iso = index + 1
+      BerillChip(selected = iso in selected, onClick = { onToggle(iso) }, label = { Text(name) })
+    }
+  }
+}
+
+@Composable
+private fun CalendarField(form: EventForm, initial: CalendarEvent, calendars: List<GoogleCalendarInfo>) {
+  if (form.linked) {
+    val name = calendars.firstOrNull { it.id == initial.calendarId }?.title ?: initial.calendarId.orEmpty()
+    Text(
+      "${CalendarText.calendar()}: $name",
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    return
+  }
+  val writable = calendars.filter { it.writable }
+  if (writable.isEmpty())
+    return
+  DropdownField(
+    CalendarText.calendar(),
+    listOf(LOCAL) + writable.map { it.id },
+    form.calendar,
+    { id -> if (id == LOCAL) CalendarText.onlyBerill() else writable.firstOrNull { it.id == id }?.title ?: id },
+    { form.calendar = it },
+    Modifier.fillMaxWidth(),
+  )
+}
+
+@Composable
+private fun DeleteEventButton(onClick: () -> Unit) {
+  TextButton(onClick = onClick) {
+    Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.width(6.dp))
+    Text(CalendarText.deleteEvent(), color = MaterialTheme.colorScheme.error)
+  }
+}
+
+@Composable
+private fun DeleteRepeatingEventDialog(
+  onDeleteOccurrence: () -> Unit,
+  onDeleteSeries: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(CalendarText.deleteRepeatQuestion()) },
+    text = { Text(CalendarText.deleteEventText()) },
+    confirmButton = {
+      Column(horizontalAlignment = Alignment.End) {
+        TextButton(onClick = onDeleteOccurrence) {
+          Text(CalendarText.deleteOccurrence(), color = MaterialTheme.colorScheme.error)
+        }
+        TextButton(onClick = onDeleteSeries) {
+          Text(CalendarText.deleteSeries(), color = MaterialTheme.colorScheme.error)
+        }
+        TextButton(onClick = onDismiss) { Text(UiText.cancel()) }
+      }
+    },
+  )
 }

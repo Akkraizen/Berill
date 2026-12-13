@@ -48,7 +48,12 @@ import dev.akkraizen.berill.plugins.nutrition.data.water
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
 
 @Composable
-internal fun MealCard(meal: String, items: List<Item<FoodEntry>>, onAdd: () -> Unit, onEdit: (Item<FoodEntry>) -> Unit) {
+internal fun MealCard(
+  meal: String,
+  items: List<Item<FoodEntry>>,
+  onAdd: () -> Unit,
+  onEdit: (Item<FoodEntry>) -> Unit,
+) {
   val totals = items.map { it.value }.totals()
   SectionCard(
     NutritionText.mealLabel(meal),
@@ -57,19 +62,19 @@ internal fun MealCard(meal: String, items: List<Item<FoodEntry>>, onAdd: () -> U
         Text(
           NutritionText.kcalValue(totals.kcal.kcalText())(),
           style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary
+          color = MaterialTheme.colorScheme.primary,
         )
       }
       FilledTonalIconButton(onClick = onAdd) {
         Icon(BerillIcons.Add, contentDescription = NutritionText.addTo(NutritionText.mealLabel(meal))())
       }
-    }
+    },
   ) {
     if (items.isEmpty()) {
       Text(
         NutritionText.noFood(),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     items.forEach { item -> EntryRow(item.value) { onEdit(item) } }
@@ -82,7 +87,7 @@ private fun EntryRow(e: FoodEntry, onClick: () -> Unit) {
     Modifier.fillMaxWidth()
       .interactive(MaterialTheme.shapes.small, bleed = 6.dp, onClick = onClick),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Column(Modifier.weight(1f)) {
       Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -92,7 +97,7 @@ private fun EntryRow(e: FoodEntry, onClick: () -> Unit) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
       )
     }
     Text(e.kcal.kcalText(), style = MaterialTheme.typography.titleSmall)
@@ -104,7 +109,7 @@ internal fun EditEntryDialog(
   entry: FoodEntry,
   onDismiss: () -> Unit,
   onSave: (Double, String) -> Unit,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
 ) {
   var grams by remember { mutableStateOf(formatNum(entry.grams)) }
   var meal by remember { mutableStateOf(entry.meal) }
@@ -122,18 +127,18 @@ internal fun EditEntryDialog(
           label = { Text(NutritionText.grams(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
           isError = g == null,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
         )
         val portion = g ?: 0.0
         Text(
           "${NutritionText.kcalValue((entry.kcal100 * portion / 100).kcalText())()} · " +
             macroText(entry.protein100 * portion / 100, entry.fat100 * portion / 100, entry.carbs100 * portion / 100),
-          color = MaterialTheme.colorScheme.primary
+          color = MaterialTheme.colorScheme.primary,
         )
         Text(
           NutritionText.meal(),
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChoiceChips(MEALS, meal, { NutritionText.mealLabel(it) }, { meal = it })
       }
@@ -148,7 +153,7 @@ internal fun EditEntryDialog(
         }
         TextButton(onClick = onDismiss) { Text(NutritionText.cancel()) }
       }
-    }
+    },
   )
 }
 
@@ -172,16 +177,16 @@ internal fun WaterCard(ctx: PluginContext, day: String, prefs: NutritionPrefs) {
         Text(
           NutritionText.ofTarget(
             formatNum(ml / 1000.0, 2),
-            NutritionText.litersValue(formatNum(prefs.norm.waterMl / 1000.0, 2))()
+            NutritionText.litersValue(formatNum(prefs.norm.waterMl / 1000.0, 2))(),
           )(),
-          style = MaterialTheme.typography.titleMedium
+          style = MaterialTheme.typography.titleMedium,
         )
         Text(
           NutritionText.glasses(ml / glass) +
             " · " +
             NutritionText.mlValue(glass.toString())(),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
       FilledTonalIconButton(onClick = { change(glass) }) {
@@ -193,7 +198,7 @@ internal fun WaterCard(ctx: PluginContext, day: String, prefs: NutritionPrefs) {
     val drunk = ml / glass
     Row(
       Modifier.fillMaxWidth().padding(top = 2.dp),
-      horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+      horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
       repeat(total.coerceIn(1, 16)) { i ->
         Ic(
@@ -202,7 +207,7 @@ internal fun WaterCard(ctx: PluginContext, day: String, prefs: NutritionPrefs) {
           tint = if (i < drunk)
             MaterialTheme.colorScheme.primary
           else
-            MaterialTheme.colorScheme.outlineVariant
+            MaterialTheme.colorScheme.outlineVariant,
         )
       }
     }

@@ -24,14 +24,14 @@ fun ConfirmDialog(
   text: String,
   confirm: String = UiText.delete(),
   onConfirm: () -> Unit,
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
 ) {
   DialogKeys(
     onConfirm = {
       onConfirm()
       onDismiss()
     },
-    onDismiss = onDismiss
+    onDismiss = onDismiss,
   )
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -42,12 +42,12 @@ fun ConfirmDialog(
         onClick = {
           onConfirm()
           onDismiss()
-        }
+        },
       ) {
         Text(confirm)
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } },
   )
 }
 
@@ -64,6 +64,6 @@ fun DeleteButton(what: String, onDelete: () -> Unit) {
       UiText.deleteWhat(what)(),
       UiText.deleteEverywhere(),
       onConfirm = onDelete,
-      onDismiss = { ask = false }
+      onDismiss = { ask = false },
     )
 }

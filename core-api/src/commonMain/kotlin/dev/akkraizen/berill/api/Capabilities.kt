@@ -1,6 +1,7 @@
 package dev.akkraizen.berill.api
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlin.reflect.KClass
 
@@ -9,7 +10,7 @@ interface Capability
 interface CapabilityLookup {
   fun <T : Capability> all(type: KClass<T>): List<T>
 
-  fun <T : Capability> observe(type: KClass<T>): Flow<List<T>> = kotlinx.coroutines.flow.flowOf(all(type))
+  fun <T : Capability> observe(type: KClass<T>): Flow<List<T>> = flowOf(all(type))
 }
 
 inline fun <reified T : Capability> CapabilityLookup.all(): List<T> = all(T::class)
@@ -35,7 +36,7 @@ data class TodayItem(
   val done: Boolean? = null,
   val overdue: Boolean = false,
   val toggle: (() -> Unit)? = null,
-  val open: () -> Unit
+  val open: () -> Unit,
 )
 
 interface TodaySource : Capability {

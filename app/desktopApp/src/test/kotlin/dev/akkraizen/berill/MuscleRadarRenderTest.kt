@@ -1,12 +1,13 @@
 package dev.akkraizen.berill
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.sun.net.httpserver.HttpServer
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.core.BerillCore
@@ -15,19 +16,33 @@ import dev.akkraizen.berill.core.ui.shell.BerillShell
 import dev.akkraizen.berill.core.update.*
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.*
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
-import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import java.io.File
+import java.net.InetSocketAddress
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
 class MuscleRadarRenderTest {
   private suspend fun render(scene: ImageComposeScene, file: String) {
-    repeat(12) { delay(40); scene.render(System.nanoTime()).close() }
+    repeat(12) {
+      delay(40)
+      scene.render(System.nanoTime()).close()
+    }
     val image = scene.render(System.nanoTime())
-    try { val data = image.encodeToData()!!; try { File(System.getProperty("berill.uiEvidenceDir"), file).apply { parentFile.mkdirs(); writeBytes(data.bytes) } } finally { data.close() } } finally { image.close() }
+    try {
+      val data = image.encodeToData()!!
+      try {
+        File(System.getProperty("berill.uiEvidenceDir"), file).apply {
+          parentFile.mkdirs()
+          writeBytes(data.bytes)
+        }
+      } finally {
+        data.close()
+      }
+    } finally {
+      image.close()
+    }
   }
   private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
   private fun text(scene: ImageComposeScene) = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
@@ -44,11 +59,33 @@ class MuscleRadarRenderTest {
       val catalog = ctx.data.collection(WorkoutsPlugin.EXERCISES, CustomExercise.serializer())
       catalog.save("press", CustomExercise("Press", MUSCLE_CHEST))
       catalog.save("rows", CustomExercise("Rows", MUSCLE_BACK))
-      ctx.data.collection(WorkoutsPlugin.LOGS, WorkoutLog.serializer()).save("log", WorkoutLog(today().toString(), title = "Journal fixture", finished = true,
-        exercises = listOf(LoggedExercise("Press", List(4) { LoggedSet(40.0, 10, true) }), LoggedExercise("Rows", List(6) { LoggedSet(30.0, 12, true) }))))
-      ctx.data.collection(WorkoutsPlugin.PROGRAMS, Program.serializer()).save("weekly", Program("Weekly fixture", days = listOf(
-        WorkoutDay("A", listOf(Exercise("Press", sets = 5, reps = "10", weight = 40.0))),
-        WorkoutDay("B", listOf(Exercise("Rows", sets = 3, reps = "12", weight = 30.0))))))
+      ctx.data.collection(WorkoutsPlugin.LOGS, WorkoutLog.serializer()).save(
+        "log",
+        WorkoutLog(
+          today().toString(),
+          title = "Journal fixture",
+          finished = true,
+          exercises = listOf(
+            LoggedExercise(
+              "Press",
+              List(4) {
+                LoggedSet(40.0, 10, true)
+              },
+            ),
+            LoggedExercise("Rows", List(6) { LoggedSet(30.0, 12, true) }),
+          ),
+        ),
+      )
+      ctx.data.collection(WorkoutsPlugin.PROGRAMS, Program.serializer()).save(
+        "weekly",
+        Program(
+          "Weekly fixture",
+          days = listOf(
+            WorkoutDay("A", listOf(Exercise("Press", sets = 5, reps = "10", weight = 40.0))),
+            WorkoutDay("B", listOf(Exercise("Rows", sets = 3, reps = "12", weight = 30.0))),
+          ),
+        ),
+      )
       val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_JOURNAL }
       val scene = ImageComposeScene(width, 1000) {
         MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
@@ -60,7 +97,8 @@ class MuscleRadarRenderTest {
         assertTrue(text(scene).contains("Journal fixture"))
         fun selectTab(label: String) {
           val tab = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.first { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == label } && node.config.getOrNull(SemanticsActions.OnClick) != null
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == label } &&
+              node.config.getOrNull(SemanticsActions.OnClick) != null
           }
           assertNotNull(tab.config.getOrNull(SemanticsActions.OnClick)?.action).invoke()
         }
@@ -68,7 +106,10 @@ class MuscleRadarRenderTest {
         render(scene, "muscle-radar-$width.png")
         assertFalse(text(scene).contains("Journal fixture"))
         val chart = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.firstOrNull {
-          it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { value -> value.contains("Грудь") && value.contains("Спина") }
+          it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { value ->
+            value.contains("Грудь") &&
+              value.contains("Спина")
+          }
         }
         assertNotNull(chart, "Radar must expose group totals to accessibility")
         assertTrue(chart.boundsInRoot.left >= 0 && chart.boundsInRoot.right <= width)
@@ -86,8 +127,11 @@ class MuscleRadarRenderTest {
         selectTab("Статистика")
         render(scene, "muscle-program-restored-$width.png")
         assertTrue(descriptions().any { it.contains("1600 / 2000") })
-      } finally { scene.close(); scope.cancel(); driver.close() }
+      } finally {
+        scene.close()
+        scope.cancel()
+        driver.close()
+      }
     }
   }
-
 }

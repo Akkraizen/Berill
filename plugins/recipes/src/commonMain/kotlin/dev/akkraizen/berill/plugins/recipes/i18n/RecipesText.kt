@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.plugins.recipes.i18n
 
+import dev.akkraizen.berill.plugins.recipes.data.RecipeCategory
 import dev.akkraizen.berill.plugins.recipes.data.recipes
 
 internal object RecipesText {
@@ -10,19 +11,19 @@ internal object RecipesText {
   val description = pluginI18n.tr("recipes.description")
 
   private val categories = mapOf(
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.BREAKFAST to pluginI18n.tr("recipes.categories"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.SOUP to pluginI18n.tr("recipes.categories.2"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.MAIN to pluginI18n.tr("recipes.categories.3"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.SIDE to pluginI18n.tr("recipes.categories.4"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.SALAD to pluginI18n.tr("recipes.categories.5"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.SNACK to pluginI18n.tr("recipes.categories.6"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.BAKING to pluginI18n.tr("recipes.categories.7"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.DESSERT to pluginI18n.tr("recipes.categories.8"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.DRINK to pluginI18n.tr("recipes.categories.9"),
-    dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.SAUCE to pluginI18n.tr("recipes.categories.10")
+    RecipeCategory.BREAKFAST to pluginI18n.tr("recipes.categories"),
+    RecipeCategory.SOUP to pluginI18n.tr("recipes.categories.2"),
+    RecipeCategory.MAIN to pluginI18n.tr("recipes.categories.3"),
+    RecipeCategory.SIDE to pluginI18n.tr("recipes.categories.4"),
+    RecipeCategory.SALAD to pluginI18n.tr("recipes.categories.5"),
+    RecipeCategory.SNACK to pluginI18n.tr("recipes.categories.6"),
+    RecipeCategory.BAKING to pluginI18n.tr("recipes.categories.7"),
+    RecipeCategory.DESSERT to pluginI18n.tr("recipes.categories.8"),
+    RecipeCategory.DRINK to pluginI18n.tr("recipes.categories.9"),
+    RecipeCategory.SAUCE to pluginI18n.tr("recipes.categories.10"),
   )
 
-  fun categoryLabel(category: String): String = categories[dev.akkraizen.berill.plugins.recipes.data.RecipeCategory.parse(category)]?.invoke() ?: category
+  fun categoryLabel(category: String): String = categories[RecipeCategory.parse(category)]?.invoke() ?: category
 
   val searchPlaceholder = pluginI18n.tr("recipes.searchPlaceholder")
   val favorites = pluginI18n.tr("recipes.favorites")

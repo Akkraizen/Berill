@@ -10,6 +10,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PipedInputStream
@@ -18,13 +19,14 @@ import java.io.StringWriter
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.runBlocking
 
 class BridgeSessionExpiryTest {
-  private fun serverInstance(): Server =
-    Server(Implementation("t", "1"), ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true)))).apply {
-      addTool("echo", "echo", ToolSchema()) { CallToolResult(listOf(TextContent("pong"))) }
-    }
+  private fun serverInstance(): Server = Server(
+    Implementation("t", "1"),
+    ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true))),
+  ).apply {
+    addTool("echo", "echo", ToolSchema()) { CallToolResult(listOf(TextContent("pong"))) }
+  }
 
   @Test fun bridgeRecoversAfterServerExpiresIdleSession() {
     val protocol = serverInstance()
@@ -37,15 +39,29 @@ class BridgeSessionExpiryTest {
     val output = StringWriter()
     val logs = mutableListOf<String>()
     val bridge = Thread {
-      McpBridge({ BridgeTarget("http://127.0.0.1:$port/mcp", "t") }, input, output, log = { synchronized(logs) { logs += it } }).run()
+      McpBridge({ BridgeTarget("http://127.0.0.1:$port/mcp", "t") }, input, output, log = {
+        synchronized(logs) {
+          logs +=
+            it
+        }
+      }).run()
     }.apply { start() }
-    fun send(line: String) { pipe.write((line + "\n").toByteArray()); pipe.flush() }
+    fun send(line: String) {
+      pipe.write((line + "\n").toByteArray())
+      pipe.flush()
+    }
     fun waitFor(text: String) {
       val deadline = System.currentTimeMillis() + 15_000
-      while (text !in synchronized(output) { output.toString() } && System.currentTimeMillis() < deadline) Thread.sleep(50)
+      while (text !in synchronized(output) { output.toString() } &&
+        System.currentTimeMillis() < deadline
+      ) {
+        Thread.sleep(50)
+      }
     }
     try {
-      send("""{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}""")
+      send(
+        """{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}""",
+      )
       waitFor("\"id\":0")
       send("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
       send("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{}}}""")

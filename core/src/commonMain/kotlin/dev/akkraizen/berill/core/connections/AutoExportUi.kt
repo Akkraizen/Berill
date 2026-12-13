@@ -39,25 +39,57 @@ internal fun AutoExportSection(core: BerillCore) {
           }
         })
       }
-      Text(ConnectionsText.autoExportHint(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+      Text(
+        ConnectionsText.autoExportHint(),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+      )
       if (settings.enabled) {
-        settings.folder?.let { Text(ConnectionsText.autoExportFolder(core.files.folderLabel(it)), style = MaterialTheme.typography.bodyMedium) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          FilterChip(settings.intervalDays == 1, { core.autoExport.preferences.set(settings.copy(intervalDays = 1)) }, { Text(ConnectionsText.autoExportDaily()) })
-          FilterChip(settings.intervalDays == 7, { core.autoExport.preferences.set(settings.copy(intervalDays = 7)) }, { Text(ConnectionsText.autoExportWeekly()) })
+        settings.folder?.let {
+          Text(
+            ConnectionsText.autoExportFolder(core.files.folderLabel(it)),
+            style = MaterialTheme.typography.bodyMedium,
+          )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = { scope.launch { core.files.pickFolder()?.let { core.autoExport.preferences.set(settings.copy(folder = it)) } } }) {
-            Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(ConnectionsText.autoExportChoose())
+          FilterChip(settings.intervalDays == 1, {
+            core.autoExport.preferences.set(settings.copy(intervalDays = 1))
+          }, { Text(ConnectionsText.autoExportDaily()) })
+          FilterChip(settings.intervalDays == 7, {
+            core.autoExport.preferences.set(settings.copy(intervalDays = 7))
+          }, { Text(ConnectionsText.autoExportWeekly()) })
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(onClick = {
+            scope.launch {
+              core.files.pickFolder()?.let { core.autoExport.preferences.set(settings.copy(folder = it)) }
+            }
+          }) {
+            Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(ConnectionsText.autoExportChoose())
           }
-          FilledTonalButton(enabled = !busy, onClick = { scope.launch { core.autoExport.runNow() } }) { Text(ConnectionsText.autoExportNow()) }
+          FilledTonalButton(enabled = !busy, onClick = {
+            scope.launch { core.autoExport.runNow() }
+          }) { Text(ConnectionsText.autoExportNow()) }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy)
+          LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { last ->
           val time = localDateTime(last.at).let { "${it.date.ddMMyyyy()} ${it.hhmm()}" }
           val failure = last.failure
-          if (failure == null) Text(ConnectionsText.autoExportLast(time), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-          else Text(ConnectionsText.autoExportFailed(FeatureProblem(FailureOperation.EXPORT, failure).message()), style = MaterialTheme.typography.bodySmall, color = colors.error)
+          if (failure == null)
+            Text(
+              ConnectionsText.autoExportLast(time),
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.onSurfaceVariant,
+            )
+          else
+            Text(
+              ConnectionsText.autoExportFailed(FeatureProblem(FailureOperation.EXPORT, failure).message()),
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.error,
+            )
         }
       }
     }
@@ -75,15 +107,23 @@ internal fun AttachmentCacheSection(core: BerillCore) {
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.Outlined.Storage, null, tint = colors.primary)
-        Text(ConnectionsText.cacheUsage(ConnectionsText.megabytes((used ?: 0L) / MB), ConnectionsText.megabytes(limit / MB)),
-          Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Text(
+          ConnectionsText.cacheUsage(
+            ConnectionsText.megabytes((used ?: 0L) / MB),
+            ConnectionsText.megabytes(limit / MB),
+          ),
+          Modifier.weight(1f),
+          style = MaterialTheme.typography.labelLarge,
+        )
       }
       Text(ConnectionsText.cacheHint(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (option in LIMITS) FilterChip(limit == option, {
-          core.attachments.cacheLimitBytes = option
-          limit = option
-        }, { Text(ConnectionsText.megabytes(option / MB)) })
+        for (option in LIMITS) {
+          FilterChip(limit == option, {
+            core.attachments.cacheLimitBytes = option
+            limit = option
+          }, { Text(ConnectionsText.megabytes(option / MB)) })
+        }
       }
     }
   }

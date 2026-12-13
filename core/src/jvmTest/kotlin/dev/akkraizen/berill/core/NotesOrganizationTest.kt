@@ -14,6 +14,7 @@ import dev.akkraizen.berill.core.notes.noteTags
 import dev.akkraizen.berill.core.today.sortToday
 import dev.akkraizen.berill.protocol.HybridClock
 import kotlin.test.*
+import kotlinx.serialization.json.JsonPrimitive
 
 class NotesOrganizationTest {
   private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
@@ -47,10 +48,10 @@ class NotesOrganizationTest {
   }
 
   @Test fun trashIsPurgedAfterThirtyDays() {
-    store.put("notes", "old", mapOf("title" to kotlinx.serialization.json.JsonPrimitive("Old")))
+    store.put("notes", "old", mapOf("title" to JsonPrimitive("Old")))
     store.delete("notes", "old")
     now += 10L * 24 * 60 * 60 * 1000
-    store.put("notes", "fresh", mapOf("title" to kotlinx.serialization.json.JsonPrimitive("Fresh")))
+    store.put("notes", "fresh", mapOf("title" to JsonPrimitive("Fresh")))
     store.delete("notes", "fresh")
     assertEquals(0, store.purgeExpired(now))
     assertEquals(2, store.deletedRecords().size)

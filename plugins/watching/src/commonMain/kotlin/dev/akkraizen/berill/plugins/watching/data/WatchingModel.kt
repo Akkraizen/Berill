@@ -37,7 +37,7 @@ data class Title(
   val cover: String? = null,
   val url: String? = null,
   @SerialName("original_name") val originalName: String? = null,
-  val body: String? = null
+  val body: String? = null,
 ) {
   val normalizedStatus: WatchStatus
     get() = if (status in STATUSES) status else PLANNED
@@ -49,6 +49,7 @@ data class Title(
     val now = today().toString()
     return when (target) {
       WATCHING -> copy(status = target, started = started ?: now, finished = null)
+
       WATCHED ->
         copy(status = target, started = started ?: now, finished = finished ?: now, watched = episodes ?: watched)
 
@@ -67,4 +68,5 @@ data class Title(
   }
 }
 
-internal fun titles(ctx: PluginContext): DataCollection<Title> = ctx.data.collection(WatchingPlugin.TITLES, Title.serializer())
+internal fun titles(ctx: PluginContext): DataCollection<Title> =
+  ctx.data.collection(WatchingPlugin.TITLES, Title.serializer())

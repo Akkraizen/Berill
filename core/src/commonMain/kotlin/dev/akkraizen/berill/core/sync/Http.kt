@@ -11,8 +11,7 @@ internal val syncJson = Json {
   explicitNulls = false
 }
 
-internal fun createHttpClient(): HttpClient =
-  HttpClient {
-    install(ContentNegotiation) { json(syncJson) }
-    install(HttpTimeout) { requestTimeoutMillis = 30_000 }
-  }
+internal fun createHttpClient(): HttpClient = HttpClient {
+  install(ContentNegotiation) { json(syncJson) }
+  install(HttpTimeout) { requestTimeoutMillis = 30_000 }
+}

@@ -1,29 +1,46 @@
 package dev.akkraizen.berill.mcp
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import dev.akkraizen.berill.core.BerillCore
-import dev.akkraizen.berill.api.*
-import dev.akkraizen.berill.api.mcp.*
-import dev.akkraizen.berill.core.notes.Note
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Science
-import kotlinx.coroutines.delay
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.coroutines.flow.first
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import dev.akkraizen.berill.api.*
+import dev.akkraizen.berill.api.mcp.*
+import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.db.BerillDatabase
+import dev.akkraizen.berill.core.notes.Note
 import dev.akkraizen.berill.core.secure.MemoryVault
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.asSink
+import kotlinx.io.asSource
+import kotlinx.io.buffered
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.io.StringWriter
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -36,20 +53,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.io.asSink
-import kotlinx.io.asSource
-import kotlinx.io.buffered
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration
 
 class EmbeddedMcpTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -88,7 +92,7 @@ class EmbeddedMcpTest {
       McpBridge(
         target = { bridgeTarget(dir, vault) },
         input = BufferedReader(InputStreamReader(bridgeIn, Charsets.UTF_8)),
-        output = OutputStreamWriter(toClient, Charsets.UTF_8)
+        output = OutputStreamWriter(toClient, Charsets.UTF_8),
       ).run()
     }.apply {
       isDaemon = true
@@ -139,16 +143,25 @@ class EmbeddedMcpTest {
       val text = (client.callTool("search", mapOf("query" to "embedded")).content.single() as TextContent).text
       assertTrue("n1" in text, text)
       assertTrue("today" in names && "weekly_review" in names, names.toString())
-      val today = Json.parseToJsonElement((client.callTool("today", emptyMap()).content.single() as TextContent).text).jsonObject
+      val today = Json.parseToJsonElement(
+        (client.callTool("today", emptyMap()).content.single() as TextContent).text,
+      ).jsonObject
       assertTrue("items" in today, today.toString())
-      val week = Json.parseToJsonElement((client.callTool("weekly_review", mapOf("week_start" to "2026-11-02")).content.single() as TextContent).text).jsonObject
+      val week = Json.parseToJsonElement(
+        (client.callTool("weekly_review", mapOf("week_start" to "2026-11-02")).content.single() as TextContent).text,
+      ).jsonObject
       assertEquals("2026-11-08", week["weekEnd"]!!.jsonPrimitive.content)
       assertEquals(7, week["days"]!!.jsonArray.size)
     }
     mcp.setWritable(true)
     withBridge { client ->
       assertTrue("create_note" in client.listTools().tools.map { it.name })
-      val created = (client.callTool("create_note", mapOf("title" to "From Claude", "body" to "Hello")).content.single() as TextContent).text
+      val created = (
+        client.callTool(
+          "create_note",
+          mapOf("title" to "From Claude", "body" to "Hello"),
+        ).content.single() as TextContent
+        ).text
       val id = Json.parseToJsonElement(created).jsonObject["id"]!!.jsonPrimitive.content
       assertEquals("Hello", core.notes.get(id)?.body)
     }
@@ -165,23 +178,54 @@ class EmbeddedMcpTest {
       assertFalse("berill_demo_stamp" in names, names.toString())
       val invalid = client.callTool("berill_demo_count", emptyMap())
       assertTrue(invalid.isError == true)
-      assertEquals("INVALID_ARGUMENT", invalid.structuredContent?.get("error")?.jsonObject?.get("code")?.jsonPrimitive?.content)
+      assertEquals(
+        "INVALID_ARGUMENT",
+        invalid.structuredContent?.get("error")?.jsonObject?.get("code")?.jsonPrimitive?.content,
+      )
     }
     mcp.setWritable(true)
     withBridge { client ->
       assertTrue("berill_demo_stamp" in client.listTools().tools.map { it.name })
-      val created = client.callTool("berill_demo_edit", mapOf("action" to "create", "collection" to "demo_records", "fields" to mapOf("title" to "Plugin record", "body" to "Initial")))
+      val created = client.callTool(
+        "berill_demo_edit",
+        mapOf(
+          "action" to "create",
+          "collection" to "demo_records",
+          "fields" to mapOf("title" to "Plugin record", "body" to "Initial"),
+        ),
+      )
       assertFalse(created.isError == true, created.toString())
       val record = Json.parseToJsonElement((created.content.single() as TextContent).text).jsonObject
       val id = record.getValue("id").jsonPrimitive.content
-      val updated = client.callTool("update_record", mapOf("collection" to "demo_records", "id" to id, "fields" to mapOf("body" to "Edited"), "expected" to record.getValue("expected")))
+      val updated = client.callTool(
+        "update_record",
+        mapOf(
+          "collection" to "demo_records",
+          "id" to id,
+          "fields" to mapOf("body" to "Edited"),
+          "expected" to record.getValue("expected"),
+        ),
+      )
       assertFalse(updated.isError == true, updated.toString())
-      val stale = client.callTool("update_record", mapOf("collection" to "demo_records", "id" to id, "fields" to mapOf("body" to "Stale"), "expected" to record.getValue("expected")))
+      val stale = client.callTool(
+        "update_record",
+        mapOf(
+          "collection" to "demo_records",
+          "id" to id,
+          "fields" to mapOf("body" to "Stale"),
+          "expected" to record.getValue("expected"),
+        ),
+      )
       assertTrue(stale.isError == true)
       assertEquals("CONFLICT", stale.structuredContent?.get("error")?.jsonObject?.get("code")?.jsonPrimitive?.content)
       assertEquals("Edited", core.data.collection<Note>("demo_records").get(id)?.body)
       val counted = client.callTool("berill_demo_count", mapOf("prefix" to "Plugin"))
-      assertEquals(1, Json.parseToJsonElement((counted.content.single() as TextContent).text).jsonObject.getValue("count").jsonPrimitive.int)
+      assertEquals(
+        1,
+        Json.parseToJsonElement(
+          (counted.content.single() as TextContent).text,
+        ).jsonObject.getValue("count").jsonPrimitive.int,
+      )
       val stamped = client.callTool("berill_demo_stamp", mapOf("mark" to "!"))
       assertFalse(stamped.isError == true, stamped.toString())
       assertEquals("Edited!", core.data.collection<Note>("demo_records").get(id)?.body)
@@ -208,10 +252,10 @@ class EmbeddedMcpTest {
 
   @Test
   fun busyPreferredPortIsReclaimedInsteadOfStickingToTheFallback() {
-    val host = java.net.InetAddress.getByName(EmbeddedMcp.HOST)
-    var blocker = java.net.ServerSocket(0, 50, host)
+    val host = InetAddress.getByName(EmbeddedMcp.HOST)
+    var blocker = ServerSocket(0, 50, host)
     val preferred = blocker.localPort
-    val slow = kotlin.time.Duration.parse("1h")
+    val slow = Duration.parse("1h")
     // The default port was busy at startup, for example while a previous instance was still exiting.
     val first = EmbeddedMcp(core, dir, preferredPort = preferred, reclaimInterval = slow)
     first.setEnabled(true)
@@ -224,8 +268,8 @@ class EmbeddedMcpTest {
     assertEquals(EmbeddedMcp.urlFor(preferred), restarted.status.value.url)
     restarted.stop()
     // While running on a fallback, the server moves back once the default port is free.
-    blocker = java.net.ServerSocket(preferred, 50, host)
-    val running = EmbeddedMcp(core, dir, preferredPort = preferred, reclaimInterval = kotlin.time.Duration.parse("200ms"))
+    blocker = ServerSocket(preferred, 50, host)
+    val running = EmbeddedMcp(core, dir, preferredPort = preferred, reclaimInterval = Duration.parse("200ms"))
     try {
       running.start()
       assertTrue(running.status.value.url != EmbeddedMcp.urlFor(preferred), running.status.value.toString())
@@ -241,10 +285,10 @@ class EmbeddedMcpTest {
 
   @Test
   fun bridgeFollowsTheServerToAnotherPortWithoutFailingACall() {
-    val host = java.net.InetAddress.getByName(EmbeddedMcp.HOST)
-    val blocker = java.net.ServerSocket(0, 50, host)
+    val host = InetAddress.getByName(EmbeddedMcp.HOST)
+    val blocker = ServerSocket(0, 50, host)
     val preferred = blocker.localPort
-    val moving = EmbeddedMcp(core, dir, preferredPort = preferred, reclaimInterval = kotlin.time.Duration.parse("200ms"))
+    val moving = EmbeddedMcp(core, dir, preferredPort = preferred, reclaimInterval = Duration.parse("200ms"))
     try {
       moving.setEnabled(true)
       withBridge { client ->
@@ -264,9 +308,11 @@ class EmbeddedMcpTest {
   fun bridgeExplainsWhenBerillIsOff() {
     val toBridge = PipedOutputStream()
     val bridgeIn = PipedInputStream(toBridge, 1 shl 16)
-    val out = java.io.StringWriter()
+    val out = StringWriter()
     val bridge = Thread {
-      McpBridge(target = { bridgeTarget(dir, vault) }, input = BufferedReader(InputStreamReader(bridgeIn)), output = out).run()
+      McpBridge(target = {
+        bridgeTarget(dir, vault)
+      }, input = BufferedReader(InputStreamReader(bridgeIn)), output = out).run()
     }.apply { start() }
     toBridge.write("""{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}""".toByteArray())
     toBridge.write("\n".toByteArray())
@@ -281,13 +327,18 @@ class EmbeddedMcpTest {
   fun clientConfigsPointAtTheBridgeOrTheUrl() {
     mcp.setEnabled(true)
     assertTrue(mcp.desktopClientConfig().contains("Bearer ${mcp.token()}"))
-    assertTrue(mcp.claudeCodeCommand().startsWith("claude mcp add --scope user --transport http berill http://127.0.0.1:"))
+    assertTrue(
+      mcp.claudeCodeCommand().startsWith("claude mcp add --scope user --transport http berill http://127.0.0.1:"),
+    )
     assertEquals(McpClient.entries.map { it.id }, mcp.clientConfigs().map { it.id })
     assertTrue(mcp.clientConfigs().all { "Bearer ${mcp.token()}" in it.text })
     val bridged = EmbeddedMcp(core, dir, bridgeCommand = "C:\\Program Files\\Berill\\Berill.exe", preferredPort = 0)
     assertTrue(bridged.desktopClientConfig().contains("\"--mcp\""))
     assertFalse(bridged.desktopClientConfig().contains("Bearer"))
-    assertEquals("claude mcp add --scope user berill -- \"C:\\Program Files\\Berill\\Berill.exe\" --mcp", bridged.claudeCodeCommand())
+    assertEquals(
+      "claude mcp add --scope user berill -- \"C:\\Program Files\\Berill\\Berill.exe\" --mcp",
+      bridged.claudeCodeCommand(),
+    )
     assertTrue(bridged.clientConfigs().none { "Bearer" in it.text })
   }
 }
@@ -300,17 +351,27 @@ private object DemoMcpPlugin : BerillPlugin {
   override val collections = listOf("demo_records")
   override fun provides(ctx: PluginContext): List<Capability> = listOf(object : McpSource {
     override val pluginId = id
-    override val collections: List<McpCollection> = listOf(TypedMcpCollection(ctx, "demo_records", Note.serializer(), validate = { require(it.title.isNotBlank()) }))
+    override val collections: List<McpCollection> =
+      listOf(TypedMcpCollection(ctx, "demo_records", Note.serializer(), validate = { require(it.title.isNotBlank()) }))
     override val actions: List<McpAction> = listOf(
-      McpAction("count", "Counts records whose title starts with a prefix", mcpInput { string("prefix", "Title prefix", required = true) }, readOnly = true) { args ->
+      McpAction(
+        "count",
+        "Counts records whose title starts with a prefix",
+        mcpInput {
+          string("prefix", "Title prefix", required = true)
+        },
+        readOnly = true,
+      ) { args ->
         val prefix = args.mcpString("prefix")
-        buildJsonObject { put("count", ctx.data.collection<Note>("demo_records").all().count { it.value.title.startsWith(prefix) }) }
+        buildJsonObject {
+          put("count", ctx.data.collection<Note>("demo_records").all().count { it.value.title.startsWith(prefix) })
+        }
       },
       McpAction("stamp", "Appends a mark to every body", mcpInput { string("mark", "Mark", required = true) }) { args ->
         val records = ctx.data.collection<Note>("demo_records")
         records.all().forEach { records.save(it.id, it.value.copy(body = it.value.body + args.mcpString("mark"))) }
         buildJsonObject { put("stamped", records.all().size) }
-      }
+      },
     )
   })
 }

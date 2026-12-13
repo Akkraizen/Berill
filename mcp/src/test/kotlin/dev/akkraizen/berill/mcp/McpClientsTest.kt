@@ -1,14 +1,14 @@
 package dev.akkraizen.berill.mcp
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class McpClientsTest {
   private val stdio = McpLaunch.Stdio("C:\\Program Files\\Berill\\Berill.exe", listOf("--mcp"))
@@ -25,8 +25,10 @@ class McpClientsTest {
       listOf(stdio, http).forEach { launch ->
         val text = McpClients.render(client, "berill", launch)
         assertTrue(Json.parseToJsonElement(text) is JsonObject, "${client.id}: $text")
-        if (launch is McpLaunch.Http) assertTrue("Bearer secret" in text, "${client.id}: $text")
-        else assertTrue("Berill.exe" in text && "--mcp" in text, "${client.id}: $text")
+        if (launch is McpLaunch.Http)
+          assertTrue("Bearer secret" in text, "${client.id}: $text")
+        else
+          assertTrue("Berill.exe" in text && "--mcp" in text, "${client.id}: $text")
       }
     }
   }
@@ -51,14 +53,17 @@ class McpClientsTest {
 
   @Test
   fun commandLineAndTomlClientsAreQuoted() {
-    assertEquals("claude mcp add --scope user berill -- \"C:\\Program Files\\Berill\\Berill.exe\" --mcp", McpClients.render(McpClient.CLAUDE_CODE, "berill", stdio))
+    assertEquals(
+      "claude mcp add --scope user berill -- \"C:\\Program Files\\Berill\\Berill.exe\" --mcp",
+      McpClients.render(McpClient.CLAUDE_CODE, "berill", stdio),
+    )
     assertEquals(
       "[mcp_servers.berill]\ncommand = \"C:\\\\Program Files\\\\Berill\\\\Berill.exe\"\nargs = [\"--mcp\"]",
-      McpClients.render(McpClient.CODEX, "berill", stdio)
+      McpClients.render(McpClient.CODEX, "berill", stdio),
     )
     assertEquals(
       "[mcp_servers.berill]\nurl = \"http://127.0.0.1:39871/mcp\"\nhttp_headers = { \"Authorization\" = \"Bearer secret\" }",
-      McpClients.render(McpClient.CODEX, "berill", http)
+      McpClients.render(McpClient.CODEX, "berill", http),
     )
   }
 }

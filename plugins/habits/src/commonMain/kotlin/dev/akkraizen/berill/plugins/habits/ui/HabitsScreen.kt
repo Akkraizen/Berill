@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,9 +35,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.RawRecord
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.DAYS_SHORT
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
@@ -57,13 +60,11 @@ import dev.akkraizen.berill.api.ui.interaction.BerillChip
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
 import dev.akkraizen.berill.api.ui.interaction.interactive
-import dev.akkraizen.berill.api.ui.UiText
+import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.layout.TAB_RECORDS
 import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
 import dev.akkraizen.berill.api.ui.layout.TabsToolbar
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import dev.akkraizen.berill.api.ui.minusDays
 import dev.akkraizen.berill.api.ui.plusDays
 import dev.akkraizen.berill.api.ui.today
@@ -79,6 +80,25 @@ import dev.akkraizen.berill.plugins.habits.i18n.HabitsText
 import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val HABIT_CARD_MIN_WIDTH = 320.dp
+private const val MAX_HABIT_COLUMNS = 3
+
+/** Cards in as many equal columns as fit; the last row is padded so cards keep their width. */
+@Composable
+private fun <T> HabitGrid(items: List<T>, card: @Composable (T) -> Unit) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val columns = (maxWidth / HABIT_CARD_MIN_WIDTH).toInt().coerceIn(1, MAX_HABIT_COLUMNS)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      items.chunked(columns).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          row.forEach { item -> Box(Modifier.weight(1f)) { card(item) } }
+          repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 internal fun HabitsScreen(data: HabitsData, statistics: Boolean = false) {
   var tab by rememberSaveable { mutableIntStateOf(if (statistics) TAB_STATISTICS else TAB_RECORDS) }
@@ -93,7 +113,10 @@ internal fun HabitsScreen(data: HabitsData, statistics: Boolean = false) {
     })
     saved.SaveableStateProvider(tab) {
       Box(Modifier.weight(1f)) {
-        if (tab == TAB_STATISTICS) HabitsStatsScreen(data) else HabitsDay(data)
+        if (tab == TAB_STATISTICS)
+          HabitsStatsScreen(data)
+        else
+          HabitsDay(data)
       }
     }
   }
@@ -126,15 +149,16 @@ private fun HabitsDay(data: HabitsData) {
               HabitsText.today()
             else
               "${DAYS_SHORT[date.weekdayIndex]}, ${date.dayMonth()}",
-            style = MaterialTheme.typography.displaySmall
+            style = MaterialTheme.typography.displaySmall,
           )
           Text(
             HabitsText.doneOf(done, active.size)(),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        if (offset != 0) TextButton(onClick = { offset = 0 }) { Text(HabitsText.today()) }
+        if (offset != 0)
+          TextButton(onClick = { offset = 0 }) { Text(HabitsText.today()) }
         IconButton(onClick = { offset++ }, enabled = offset < 0) {
           Icon(BerillIcons.Next, contentDescription = HabitsText.nextDay())
         }
@@ -144,36 +168,25 @@ private fun HabitsDay(data: HabitsData) {
       LinearWavyProgressIndicator(
         progress = { if (active.isEmpty()) 0f else done / active.size.toFloat() },
         modifier = Modifier.fillMaxWidth(),
-        stopSize = 0.dp
+        stopSize = 0.dp,
       )
     }
     item {
-      BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = (maxWidth / 320.dp).toInt().coerceIn(1, 3)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          active.chunked(cols).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              row.forEach { h ->
-                val value = record.valueOf(h.id)
-                Box(Modifier.weight(1f)) {
-                  HabitCard(
-                    h.value,
-                    habitIcon(h.id, h.value),
-                    value,
-                    onToggle = { data.toggle(h.id, h.value, date, value) },
-                    onLongPress = { editingValue = h }
-                  )
-                }
-              }
-              repeat(cols - row.size) { Box(Modifier.weight(1f)) }
-            }
-          }
-        }
+      HabitGrid(active) { h ->
+        val value = record.valueOf(h.id)
+        HabitCard(
+          h.value,
+          habitIcon(h.id, h.value),
+          value,
+          onToggle = { data.toggle(h.id, h.value, date, value) },
+          onLongPress = { editingValue = h },
+        )
       }
     }
     item { WeekStrip(date, active, byDate) }
     item {
-      if (active.isEmpty()) EmptyHint(HabitsText.noHabitsAddFirst())
+      if (active.isEmpty())
+        EmptyHint(HabitsText.noHabitsAddFirst())
       FilledTonalButton(onClick = { adding = true }) {
         Ic(BerillIcons.Add, size = 18.dp)
         Spacer(Modifier.width(8.dp))
@@ -191,7 +204,7 @@ private fun HabitsDay(data: HabitsData) {
       onSave = {
         data.setValue(h.id, date, it)
         editingValue = null
-      }
+      },
     )
   }
   if (adding)
@@ -214,7 +227,7 @@ private fun HabitsDay(data: HabitsData) {
         data.defs.save(id, def.copy(order = (defs.maxOfOrNull { it.value.order } ?: 0) + 1))
         adding = false
       },
-      onDelete = null
+      onDelete = null,
     )
 }
 
@@ -235,12 +248,12 @@ internal fun HabitsTodayCard(data: HabitsData) {
   LinearWavyProgressIndicator(
     progress = { done / active.size.toFloat() },
     modifier = Modifier.fillMaxWidth(),
-        stopSize = 0.dp
+    stopSize = 0.dp,
   )
-  dev.akkraizen.berill.api.ui.layout.BoundedList {
+  BoundedList {
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       active.forEach { h ->
         val value = record.valueOf(h.id)
@@ -248,7 +261,7 @@ internal fun HabitsTodayCard(data: HabitsData) {
           selected = value >= h.value.defaultDuration,
           onClick = { data.toggle(h.id, h.value, now, value) },
           label = { Text(h.value.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          leadingIcon = { Ic(habitIcon(h.id, h.value), size = 18.dp) }
+          leadingIcon = { Ic(habitIcon(h.id, h.value), size = 18.dp) },
         )
       }
     }
@@ -256,41 +269,35 @@ internal fun HabitsTodayCard(data: HabitsData) {
 }
 
 @Composable
-private fun HabitCard(
-  def: HabitDef,
-  icon: ImageVector,
-  value: Int,
-  onToggle: () -> Unit,
-  onLongPress: () -> Unit
-) {
+private fun HabitCard(def: HabitDef, icon: ImageVector, value: Int, onToggle: () -> Unit, onLongPress: () -> Unit) {
   val done = value >= def.defaultDuration
 
   val corner by
-  animateDpAsState(
-    if (done) 6.dp else 16.dp,
-    animationSpec = spring(
-      dampingRatio = Spring.DampingRatioMediumBouncy,
-      stiffness = Spring.StiffnessLow
+    animateDpAsState(
+      if (done) 6.dp else 16.dp,
+      animationSpec = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessLow,
+      ),
     )
-  )
   val bg by
-  animateColorAsState(
-    if (done)
-      MaterialTheme.colorScheme.primary
-    else
-      MaterialTheme.colorScheme.surfaceContainerHigh
-  )
+    animateColorAsState(
+      if (done)
+        MaterialTheme.colorScheme.primary
+      else
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
   val fg = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
   Surface(
     shape = RoundedCornerShape(corner),
     color = bg,
     modifier = Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(corner))
-      .interactive(RoundedCornerShape(corner), onLongClick = onLongPress, onClick = onToggle)
+      .interactive(RoundedCornerShape(corner), onLongClick = onLongPress, onClick = onToggle),
   ) {
     Row(
       Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-      verticalAlignment = Alignment.CenterVertically
+      verticalAlignment = Alignment.CenterVertically,
     ) {
       Ic(icon, size = 28.dp, tint = fg)
       Spacer(Modifier.size(14.dp))
@@ -299,28 +306,26 @@ private fun HabitCard(
         Text(
           when {
             done -> HabitsText.cardDone(formatAmount(def.unit, value))()
+
             value > 0 ->
               HabitsText.cardProgress(
                 formatAmount(def.unit, value),
-                formatAmount(def.unit, def.defaultDuration)
+                formatAmount(def.unit, def.defaultDuration),
               )()
 
             else -> HabitsText.cardNorm(formatAmount(def.unit, def.defaultDuration))()
           },
-          color = fg.copy(alpha = 0.75f)
+          color = fg.copy(alpha = 0.75f),
         )
       }
-      if (done) Ic(BerillIcons.Check, size = 28.dp, tint = fg)
+      if (done)
+        Ic(BerillIcons.Check, size = 28.dp, tint = fg)
     }
   }
 }
 
 @Composable
-private fun WeekStrip(
-  end: LocalDate,
-  habits: List<Item<HabitDef>>,
-  byDate: Map<String, RawRecord>
-) {
+private fun WeekStrip(end: LocalDate, habits: List<Item<HabitDef>>, byDate: Map<String, RawRecord>) {
   val week = (6 downTo 0).map { end.minusDays(it) }
   Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -337,7 +342,7 @@ private fun WeekStrip(
                 MaterialTheme.colorScheme.surfaceContainerHighest
               else
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.25f + 0.75f * ratio),
-              modifier = Modifier.size(36.dp)
+              modifier = Modifier.size(36.dp),
             ) {
               Box(contentAlignment = Alignment.Center) {
                 Text("$done", style = MaterialTheme.typography.labelLarge)
@@ -352,13 +357,7 @@ private fun WeekStrip(
 }
 
 @Composable
-private fun ValueDialog(
-  def: HabitDef,
-  icon: ImageVector,
-  initial: Int,
-  onDismiss: () -> Unit,
-  onSave: (Int) -> Unit
-) {
+private fun ValueDialog(def: HabitDef, icon: ImageVector, initial: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
   var text by remember { mutableStateOf(initial.toString()) }
   val confirm: () -> Unit = { onSave(text.toIntOrNull() ?: 0) }
   DialogKeys(onConfirm = confirm, onDismiss = onDismiss)
@@ -370,12 +369,18 @@ private fun ValueDialog(
       BerillTextField(
         text,
         { text = it.filter(Char::isDigit).take(5) },
-        label = { Text(HabitsText.valueLabel(unitTitle(def.unit), def.defaultDuration)(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = {
+          Text(
+            HabitsText.valueLabel(unitTitle(def.unit), def.defaultDuration)(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
       )
     },
     confirmButton = { TextButton(onClick = confirm) { Text(HabitsText.save()) } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(HabitsText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(HabitsText.cancel()) } },
   )
 }

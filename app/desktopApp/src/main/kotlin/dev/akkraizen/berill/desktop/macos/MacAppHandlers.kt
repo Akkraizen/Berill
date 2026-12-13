@@ -16,7 +16,8 @@ internal fun MacAppHandlers(onReopen: () -> Unit, onQuit: () -> Unit) {
     val desktop = runCatching { Desktop.getDesktop() }.getOrNull()
     val listener = AppReopenedListener { reopen() }
     runCatching {
-      if (desktop?.isSupported(Desktop.Action.APP_EVENT_REOPENED) == true) desktop.addAppEventListener(listener)
+      if (desktop?.isSupported(Desktop.Action.APP_EVENT_REOPENED) == true)
+        desktop.addAppEventListener(listener)
       if (desktop?.isSupported(Desktop.Action.APP_QUIT_HANDLER) == true)
         desktop.setQuitHandler { _, response ->
           runCatching { quit() }

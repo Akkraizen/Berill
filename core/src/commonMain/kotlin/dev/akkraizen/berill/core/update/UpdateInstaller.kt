@@ -14,9 +14,12 @@ interface UpdateInstaller {
 }
 object NoUpdateInstaller : UpdateInstaller {
   override val platform = ""
-  override suspend fun download(update: AppUpdate, progress: (Long, Long?) -> Unit): String = throw UpdateException(UpdateFailure.UNSUPPORTED)
-  override suspend fun validate(path: String, update: AppUpdate) { throw UpdateException(UpdateFailure.UNSUPPORTED) }
-  override suspend fun install(path: String, update: AppUpdate): InstallResult = throw UpdateException(UpdateFailure.UNSUPPORTED)
+  override suspend fun download(update: AppUpdate, progress: (Long, Long?) -> Unit): String =
+    throw UpdateException(UpdateFailure.UNSUPPORTED)
+  override suspend fun validate(path: String, update: AppUpdate): Unit =
+    throw UpdateException(UpdateFailure.UNSUPPORTED)
+  override suspend fun install(path: String, update: AppUpdate): InstallResult =
+    throw UpdateException(UpdateFailure.UNSUPPORTED)
   override suspend fun remove(path: String) {}
 }
 sealed interface UpdateTransfer {

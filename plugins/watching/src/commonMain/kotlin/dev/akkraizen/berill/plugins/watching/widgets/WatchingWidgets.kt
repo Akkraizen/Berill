@@ -25,7 +25,10 @@ private class WatchingNowWidget(private val ctx: PluginContext) : WidgetProvider
   override val description: Tr = WatchingText.widgetNowDescription
   override val size = WidgetSize.Medium
 
-  private fun watching() = titles(ctx).all().filter { it.value.normalizedStatus == WATCHING }.sortedByDescending { it.value.started ?: "" }
+  private fun watching() = titles(ctx).all().filter { it.value.normalizedStatus == WATCHING }.sortedByDescending {
+    it.value.started
+      ?: ""
+  }
 
   override suspend fun content(request: WidgetRequest): WidgetContent {
     val list = watching()
@@ -42,20 +45,28 @@ private class WatchingNowWidget(private val ctx: PluginContext) : WidgetProvider
               val t = item.value
               WidgetRow(
                 title = t.title,
-                subtitle = if (t.isSeries) WatchingText.episodesProgress(t.watched ?: 0, t.episodes ?: 0)() else WatchingText.mediaLabel(t.media),
+                subtitle = if (t.isSeries) WatchingText.episodesProgress(
+                  t.watched ?: 0,
+                  t.episodes ?: 0,
+                )() else WatchingText.mediaLabel(t.media),
                 action = WidgetAction.Open(route = WatchingPlugin.TITLE_ROUTE + item.id),
                 icon = WidgetIcon.Movie,
-                button = if (t.isSeries) WidgetButton("+1", WidgetAction.Run(EPISODE, mapOf(TITLE to item.id)), WidgetIcon.Add) else null
+                button = if (t.isSeries) WidgetButton(
+                  "+1",
+                  WidgetAction.Run(EPISODE, mapOf(TITLE to item.id)),
+                  WidgetIcon.Add,
+                ) else null,
               )
-            }
-          )
+            },
+          ),
         ),
-      empty = WatchingText.nothingWatching()
+      empty = WatchingText.nothingWatching(),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
-    if (action.id != EPISODE) return WidgetEffect.Refresh()
+    if (action.id != EPISODE)
+      return WidgetEffect.Refresh()
     val id = action.args[TITLE] ?: return WidgetEffect.Refresh()
     val collection = titles(ctx)
     collection.get(id)?.let { collection.save(id, it.plusEpisode()) }
@@ -71,7 +82,7 @@ private class WatchingNowWidget(private val ctx: PluginContext) : WidgetProvider
       subtitle = t.title,
       trailing = if (t.isSeries) "${t.watched ?: 0}/${t.episodes}" else null,
       action = WidgetAction.Open(pluginId = WatchingPlugin.id, route = WatchingPlugin.TITLE_ROUTE + first.id),
-      icon = WidgetIcon.Movie
+      icon = WidgetIcon.Movie,
     )
   }
 

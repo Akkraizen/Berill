@@ -19,37 +19,34 @@ data class SyncOptions(
   val appearance: Boolean = true,
   val sections: Boolean = true,
   val pluginSettings: Boolean = true,
-  val excludedCollections: Set<String> = emptySet()
+  val excludedCollections: Set<String> = emptySet(),
 ) {
-  fun includes(collection: String, id: String): Boolean =
-    when (collection) {
-      Collections.SETTINGS ->
-        when {
-          id == APPEARANCE_RECORD -> appearance
-          id == PLUGINS_RECORD || id == INSTALLED_RECORD -> sections
-          id.startsWith(PLUGIN_SETTINGS_PREFIX) -> pluginSettings
-          else -> true
-        }
+  fun includes(collection: String, id: String): Boolean = when (collection) {
+    Collections.SETTINGS ->
+      when {
+        id == APPEARANCE_RECORD -> appearance
+        id == PLUGINS_RECORD || id == INSTALLED_RECORD -> sections
+        id.startsWith(PLUGIN_SETTINGS_PREFIX) -> pluginSettings
+        else -> true
+      }
 
-      else -> collection !in excludedCollections
-    }
+    else -> collection !in excludedCollections
+  }
 
-  fun widens(old: SyncOptions): Boolean =
-    (appearance && !old.appearance) ||
-      (sections && !old.sections) ||
-      (pluginSettings && !old.pluginSettings) ||
-      (old.excludedCollections - excludedCollections).isNotEmpty()
+  fun widens(old: SyncOptions): Boolean = (appearance && !old.appearance) ||
+    (sections && !old.sections) ||
+    (pluginSettings && !old.pluginSettings) ||
+    (old.excludedCollections - excludedCollections).isNotEmpty()
 
-  fun encode(): String =
-    buildJsonObject {
-      put("auto", auto)
-      put("interval", intervalMinutes)
-      put("appearance", appearance)
-      put("sections", sections)
-      put("pluginSettings", pluginSettings)
-      put("excluded", JsonArray(excludedCollections.sorted().map { JsonPrimitive(it) }))
-    }
-      .toString()
+  fun encode(): String = buildJsonObject {
+    put("auto", auto)
+    put("interval", intervalMinutes)
+    put("appearance", appearance)
+    put("sections", sections)
+    put("pluginSettings", pluginSettings)
+    put("excluded", JsonArray(excludedCollections.sorted().map { JsonPrimitive(it) }))
+  }
+    .toString()
 
   companion object {
 
@@ -61,7 +58,8 @@ data class SyncOptions(
     private const val PLUGIN_SETTINGS_PREFIX = "plugin."
 
     fun decode(text: String?): SyncOptions {
-      if (text.isNullOrBlank()) return SyncOptions()
+      if (text.isNullOrBlank())
+        return SyncOptions()
       return runCatching {
         val o = Json.parseToJsonElement(text).jsonObject
 
@@ -76,7 +74,7 @@ data class SyncOptions(
             ?.jsonArray
             ?.mapNotNull { it.jsonPrimitive.contentOrNull }
             ?.toSet()
-            .orEmpty()
+            .orEmpty(),
         )
       }
         .getOrDefault(SyncOptions())

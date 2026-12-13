@@ -26,5 +26,5 @@ val BerillPlugins: List<BerillPlugin> = listOf(
   ProjectsPlugin,
   WorkoutsPlugin,
   NutritionPlugin,
-  HealthPlugin
+  HealthPlugin,
 )

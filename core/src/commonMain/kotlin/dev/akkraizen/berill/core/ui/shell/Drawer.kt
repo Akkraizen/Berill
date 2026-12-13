@@ -43,13 +43,13 @@ import dev.akkraizen.berill.core.ui.CoreText
 internal fun ColumnScope.DrawerContent(model: NavModel, onCollapse: (() -> Unit)?, onPicked: () -> Unit) {
   Row(
     Modifier.fillMaxWidth().padding(start = 28.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
       "Berill",
       style = MaterialTheme.typography.headlineSmall,
       color = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.weight(1f)
+      modifier = Modifier.weight(1f),
     )
     if (onCollapse != null)
       IconButton(onClick = onCollapse) {
@@ -63,7 +63,7 @@ internal fun ColumnScope.DrawerContent(model: NavModel, onCollapse: (() -> Unit)
         CoreText.sections(),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 8.dp),
       )
       model.sections.forEach { entry ->
         DrawerItem(entry, onPicked)
@@ -72,7 +72,7 @@ internal fun ColumnScope.DrawerContent(model: NavModel, onCollapse: (() -> Unit)
             visible = entry.expanded,
             enter = fadeIn(BerillMotion.slowEffects()) + expandVertically(BerillMotion.spatial()),
             exit = fadeOut(BerillMotion.effects()) + shrinkVertically(BerillMotion.spatial()),
-            label = "drawer-pages"
+            label = "drawer-pages",
           ) {
             Column { entry.children.forEach { DrawerItem(it, onPicked, nested = true) } }
           }
@@ -95,7 +95,7 @@ private fun DrawerItem(entry: NavEntry, onPicked: () -> Unit, nested: Boolean = 
         style = if (nested)
           MaterialTheme.typography.labelMedium
         else
-          MaterialTheme.typography.labelLarge
+          MaterialTheme.typography.labelLarge,
       )
     },
     icon = {
@@ -115,12 +115,17 @@ private fun DrawerItem(entry: NavEntry, onPicked: () -> Unit, nested: Boolean = 
       }
     },
     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-      .then(if (nested) Modifier.padding(start = 24.dp).height(44.dp) else Modifier)
+      .then(if (nested) Modifier.padding(start = 24.dp).height(44.dp) else Modifier),
   )
 }
 
 @Composable
 internal fun ExpandChevron(expanded: Boolean, tint: Color = LocalContentColor.current) {
   val rotation by animateFloatAsState(if (expanded) 180f else 0f, BerillMotion.spatial(), label = "chevron")
-  Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp).rotate(rotation))
+  Icon(
+    Icons.Outlined.ExpandMore,
+    contentDescription = null,
+    tint = tint,
+    modifier = Modifier.size(20.dp).rotate(rotation),
+  )
 }

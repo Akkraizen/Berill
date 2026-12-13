@@ -12,8 +12,6 @@ import dev.akkraizen.berill.api.DeadlineSource
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.all
 import dev.akkraizen.berill.api.observe
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
 import dev.akkraizen.berill.api.set
 import dev.akkraizen.berill.api.string
 import dev.akkraizen.berill.core.db.BerillDatabase
@@ -21,6 +19,18 @@ import dev.akkraizen.berill.core.nav.Destination
 import dev.akkraizen.berill.core.nav.Tab
 import dev.akkraizen.berill.core.ui.theme.ThemeMode
 import dev.akkraizen.berill.core.ui.theme.parseHexColor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,22 +39,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.JsonPrimitive
 
 private class TestPlugin(
   override val id: String,
   private val withDeadlines: Boolean = false,
   override val installedByDefault: Boolean = true,
-  override val collections: List<String> = emptyList()
+  override val collections: List<String> = emptyList(),
 ) : BerillPlugin {
   override val title = id
   override val icon = Icons.Outlined.Science
@@ -52,16 +52,15 @@ private class TestPlugin(
   @Composable
   override fun Screen(ctx: PluginContext) = Unit
 
-  override fun provides(ctx: PluginContext): List<Capability> =
-    if (!withDeadlines) {
-      emptyList()
-    } else {
-      listOf(
-        object : DeadlineSource {
-          override fun deadlines() = flowOf(listOf(Deadline("Курсовая", LocalDate(2026, 12, 20), id)))
-        }
-      )
-    }
+  override fun provides(ctx: PluginContext): List<Capability> = if (!withDeadlines) {
+    emptyList()
+  } else {
+    listOf(
+      object : DeadlineSource {
+        override fun deadlines() = flowOf(listOf(Deadline("Курсовая", LocalDate(2026, 12, 20), id)))
+      },
+    )
+  }
 }
 
 class KernelTest {
@@ -107,44 +106,41 @@ class KernelTest {
   }
 
   @Test
-  fun `плагины включены по умолчанию и выключаются`() =
-    runBlocking {
-      val c = core(TestPlugin("habits"), TestPlugin("books"))
-      assertEquals(listOf("books", "habits"), c.plugins.enabled.value.map { it.id })
-      c.plugins.setEnabled("books", false)
-      withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "books" } } }
-      Unit
-    }
+  fun `плагины включены по умолчанию и выключаются`() = runBlocking {
+    val c = core(TestPlugin("habits"), TestPlugin("books"))
+    assertEquals(listOf("books", "habits"), c.plugins.enabled.value.map { it.id })
+    c.plugins.setEnabled("books", false)
+    withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "books" } } }
+    Unit
+  }
 
   @Test
-  fun `новый плагин попадает в каталог, установка и удаление`() =
-    runBlocking {
-      val c = core(TestPlugin("habits"), TestPlugin("recipes", installedByDefault = false))
-      assertEquals(listOf("habits"), c.plugins.enabled.value.map { it.id })
-      assertEquals(listOf("recipes"), c.plugins.available.value.map { it.id })
-      c.plugins.install("recipes")
-      withTimeout(5_000) { c.plugins.enabled.first { list -> list.any { it.id == "recipes" } } }
-      withTimeout(5_000) { c.plugins.available.first { it.isEmpty() } }
-      c.plugins.uninstall("habits")
-      withTimeout(5_000) { c.plugins.available.first { list -> list.any { it.id == "habits" } } }
-      withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "habits" } } }
-      Unit
-    }
+  fun `новый плагин попадает в каталог, установка и удаление`() = runBlocking {
+    val c = core(TestPlugin("habits"), TestPlugin("recipes", installedByDefault = false))
+    assertEquals(listOf("habits"), c.plugins.enabled.value.map { it.id })
+    assertEquals(listOf("recipes"), c.plugins.available.value.map { it.id })
+    c.plugins.install("recipes")
+    withTimeout(5_000) { c.plugins.enabled.first { list -> list.any { it.id == "recipes" } } }
+    withTimeout(5_000) { c.plugins.available.first { it.isEmpty() } }
+    c.plugins.uninstall("habits")
+    withTimeout(5_000) { c.plugins.available.first { list -> list.any { it.id == "habits" } } }
+    withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "habits" } } }
+    Unit
+  }
 
   @Test
-  fun `оформление сохраняется`() =
-    runBlocking {
-      val c = core()
-      assertEquals(ThemeMode.System, c.appearance.state.value.mode)
-      c.appearance.setMode(ThemeMode.Dark)
-      c.appearance.setAccent("#1E63D6")
-      val a = withTimeout(5_000) {
-        c.appearance.state.first { it.mode == ThemeMode.Dark && it.accent == "#1E63D6" }
-      }
-      assertEquals("#1E63D6", a.accent)
-      assertEquals(Color(0xFF1E63D6), parseHexColor(a.accent))
-      assertNull(parseHexColor("#12345"))
+  fun `оформление сохраняется`() = runBlocking {
+    val c = core()
+    assertEquals(ThemeMode.System, c.appearance.state.value.mode)
+    c.appearance.setMode(ThemeMode.Dark)
+    c.appearance.setAccent("#1E63D6")
+    val a = withTimeout(5_000) {
+      c.appearance.state.first { it.mode == ThemeMode.Dark && it.accent == "#1E63D6" }
     }
+    assertEquals("#1E63D6", a.accent)
+    assertEquals(Color(0xFF1E63D6), parseHexColor(a.accent))
+    assertNull(parseHexColor("#12345"))
+  }
 
   @Test
   fun `повторяющиеся и зарезервированные id отклоняются`() {
@@ -154,15 +150,14 @@ class KernelTest {
   }
 
   @Test
-  fun `возможности видны только у включённых плагинов`() =
-    runBlocking {
-      val c = core(TestPlugin("study", withDeadlines = true), TestPlugin("planner"))
-      val planner = c.plugins.context(c.plugins.byId("planner")!!)
-      assertEquals(1, planner.capabilities.all<DeadlineSource>().size)
-      c.plugins.setEnabled("study", false)
-      withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "study" } } }
-      assertTrue(planner.capabilities.all<DeadlineSource>().isEmpty())
-    }
+  fun `возможности видны только у включённых плагинов`() = runBlocking {
+    val c = core(TestPlugin("study", withDeadlines = true), TestPlugin("planner"))
+    val planner = c.plugins.context(c.plugins.byId("planner")!!)
+    assertEquals(1, planner.capabilities.all<DeadlineSource>().size)
+    c.plugins.setEnabled("study", false)
+    withTimeout(5_000) { c.plugins.enabled.first { list -> list.none { it.id == "study" } } }
+    assertTrue(planner.capabilities.all<DeadlineSource>().isEmpty())
+  }
 
   @Test
   fun capabilitySubscriptionsFollowDisableEnableAndUninstallWithoutLosingSettings() = runBlocking {

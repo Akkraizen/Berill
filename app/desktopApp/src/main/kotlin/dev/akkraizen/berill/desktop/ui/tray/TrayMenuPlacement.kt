@@ -12,6 +12,6 @@ internal fun trayMenuPosition(anchor: IntOffset, size: IntSize, workArea: IntRec
   val bottom = maxOf(top, workArea.bottom - size.height - margin)
   return IntOffset(
     (anchor.x - size.width / 2).coerceIn(left, right),
-    (anchor.y - size.height - margin).coerceIn(top, bottom)
+    (anchor.y - size.height - margin).coerceIn(top, bottom),
   )
 }

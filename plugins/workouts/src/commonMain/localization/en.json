@@ -333,6 +333,16 @@
     "workouts.weeksOverview": "Programs by week",
     "workouts.toCurrentWeek": "Back to current week",
     "workouts.weekTonnage": "Volume this week",
+    "workouts.cycleDone": "Workouts done: {done} of {total}",
+    "workouts.weekWorkouts": "Workouts {done} of {total}",
+    "workouts.weekSets": "sets {done} of {total}",
+    "workouts.planFact": "Plan vs. done",
+    "workouts.tonnageOf": "{done} of {total} kg",
+    "workouts.weekMissed": "missed {n}",
+    "workouts.dayDone": "Done",
+    "workouts.dayStarted": "In progress",
+    "workouts.dayMissed": "Missed",
+    "workouts.open": "Open",
     "workouts.weeks": {
       "other": "{n} weeks",
       "one": "{n} week"

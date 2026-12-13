@@ -18,7 +18,7 @@ class MarkdownStyle(
   val link: SpanStyle,
   val wikiLink: SpanStyle,
   val highlight: SpanStyle,
-  val tag: SpanStyle
+  val tag: SpanStyle,
 ) {
   companion object {
     val Plain = MarkdownStyle(SpanStyle(), SpanStyle(), SpanStyle(), SpanStyle(), SpanStyle())
@@ -74,8 +74,8 @@ class MdInline(private val style: MarkdownStyle, private val onWikiLink: ((Strin
               LinkAnnotation.Clickable(
                 "wiki:$page",
                 TextLinkStyles(style.wikiLink, hoveredStyle = hover),
-                LinkInteractionListener { handler(page) }
-              )
+                LinkInteractionListener { handler(page) },
+              ),
             ) {
               append(label)
             }
@@ -174,9 +174,11 @@ class MdInline(private val style: MarkdownStyle, private val onWikiLink: ((Strin
     for (k in open until s.length) {
       when (s[k]) {
         '[' -> depth++
+
         ']' -> {
           depth--
-          if (depth == 0) return k
+          if (depth == 0)
+            return k
         }
       }
     }
@@ -188,10 +190,9 @@ class MdInline(private val style: MarkdownStyle, private val onWikiLink: ((Strin
   }
 }
 
-internal fun emphasisSpan(delimiter: String, highlight: SpanStyle): SpanStyle =
-  when (delimiter) {
-    "**", "__" -> SpanStyle(fontWeight = FontWeight.Bold)
-    "*", "_" -> SpanStyle(fontStyle = FontStyle.Italic)
-    "~~" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
-    else -> highlight
-  }
+internal fun emphasisSpan(delimiter: String, highlight: SpanStyle): SpanStyle = when (delimiter) {
+  "**", "__" -> SpanStyle(fontWeight = FontWeight.Bold)
+  "*", "_" -> SpanStyle(fontStyle = FontStyle.Italic)
+  "~~" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+  else -> highlight
+}

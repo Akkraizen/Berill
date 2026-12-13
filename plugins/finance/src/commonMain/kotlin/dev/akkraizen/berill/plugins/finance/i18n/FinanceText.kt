@@ -30,11 +30,10 @@ internal object FinanceText {
     FinanceCategory.SIDE_JOB to pluginI18n.tr("finance.categories.sideJob"),
     FinanceCategory.INTEREST to pluginI18n.tr("finance.categories.interest"),
     FinanceCategory.REFUND to pluginI18n.tr("finance.categories.refund"),
-    FinanceCategory.SAVINGS to pluginI18n.tr("finance.categories.savings")
+    FinanceCategory.SAVINGS to pluginI18n.tr("finance.categories.savings"),
   )
 
-  fun categoryLabel(category: FinanceCategory): String =
-    categories[category]?.invoke() ?: category.name
+  fun categoryLabel(category: FinanceCategory): String = categories[category]?.invoke() ?: category.name
 
   fun categoryLabel(category: String): String =
     FinanceCategory.fromName(category)?.let { categoryLabel(it) } ?: category
@@ -92,8 +91,7 @@ internal object FinanceText {
   val incomeCategories = pluginI18n.tr("finance.incomeCategories")
   val newCategory = pluginI18n.tr("finance.newCategory")
 
-  fun interestHint(interest: String) =
-    pluginI18n.tr("finance.interestHint", "interest" to interest)
+  fun interestHint(interest: String) = pluginI18n.tr("finance.interestHint", "interest" to interest)
 
   val deletedCategoryHint = pluginI18n.tr("finance.deletedCategoryHint")
 

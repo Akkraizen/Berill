@@ -1,22 +1,17 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
-import androidx.compose.foundation.layout.fillMaxSize
-import dev.akkraizen.berill.api.ui.layout.TabsToolbar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import dev.akkraizen.berill.plugins.workouts.i18n.pluginI18n
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +34,12 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dayMonth
+import dev.akkraizen.berill.api.ui.display.HealthSummary
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.TabsToolbar
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
@@ -50,6 +50,7 @@ import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.data.tonnage
 import dev.akkraizen.berill.plugins.workouts.data.totalSets
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
+import dev.akkraizen.berill.plugins.workouts.i18n.pluginI18n
 
 @Composable
 internal fun JournalPage(ctx: PluginContext) {
@@ -86,25 +87,37 @@ private fun JournalList(ctx: PluginContext) {
           Spacer(Modifier.width(8.dp))
           Text(WorkoutsText.emptyWorkout())
         }
-      }
+      },
     )
     savedTabs.SaveableStateProvider(selected.name) {
       when (selected) {
         JournalTab.RECORDS -> PluginList(Modifier.weight(1f)) {
           val sorted = all.sortedWith(newestFirst)
-          if (sorted.isEmpty()) item { SectionCard { EmptyHint(WorkoutsText.noLogs()) } }
+          if (sorted.isEmpty())
+            item { SectionCard { EmptyHint(WorkoutsText.noLogs()) } }
           items(sorted, key = { it.id }) { item ->
             LogRow(item.value) { ctx.nav.open(WorkoutsPlugin.LOG_ROUTE + item.id) }
           }
         }
+
         JournalTab.STATISTICS -> {
           val catalog = rememberCatalog(ctx)
           val prefs = rememberWorkoutPrefs(ctx)
           val templates = remember(ctx) { dev.akkraizen.berill.plugins.workouts.data.programs(ctx) }
           val programs by remember(templates) { templates.observe() }.collectAsState(emptyList())
           PluginList(Modifier.weight(1f)) {
-            item { dev.akkraizen.berill.api.ui.display.HealthSummary(ctx) }
-            item { MuscleBalanceCard(all.map { it.value }, catalog.visible + catalog.hidden, programs, prefs.maxes, prefs.rounding) }
+            item { HealthSummary(ctx) }
+            item {
+              MuscleBalanceCard(
+                all.map {
+                  it.value
+                },
+                catalog.visible + catalog.hidden,
+                programs,
+                prefs.maxes,
+                prefs.rounding,
+              )
+            }
             item { WorkoutStatistics(all.map { it.value }) }
           }
         }
@@ -119,12 +132,12 @@ private fun LogRow(log: WorkoutLog, onClick: () -> Unit) {
   Surface(
     color = colors.surfaceContainerHigh,
     shape = MaterialTheme.shapes.large,
-    modifier = Modifier.fillMaxWidth().interactive(MaterialTheme.shapes.large, onClick = onClick)
+    modifier = Modifier.fillMaxWidth().interactive(MaterialTheme.shapes.large, onClick = onClick),
   ) {
     Row(
       Modifier.padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Column(Modifier.widthIn(min = 72.dp)) {
         Text(log.date.toDateOrNull()?.dayMonth() ?: log.date, style = MaterialTheme.typography.titleSmall)
@@ -135,17 +148,17 @@ private fun LogRow(log: WorkoutLog, onClick: () -> Unit) {
           listOf(
             WorkoutsText.exercises(log.exercises.size),
             WorkoutsText.setsDone(log.doneSets(), log.totalSets())(),
-            WorkoutsText.tonnage(formatKg(log.tonnage()))()
+            WorkoutsText.tonnage(formatKg(log.tonnage()))(),
           )
             .joinToString(" · "),
           style = MaterialTheme.typography.bodySmall,
-          color = colors.onSurfaceVariant
+          color = colors.onSurfaceVariant,
         )
       }
       Text(
         if (log.finished) WorkoutsText.finished() else WorkoutsText.inProgress(),
         style = MaterialTheme.typography.labelLarge,
-        color = if (log.finished) colors.primary else colors.tertiary
+        color = if (log.finished) colors.primary else colors.tertiary,
       )
     }
   }

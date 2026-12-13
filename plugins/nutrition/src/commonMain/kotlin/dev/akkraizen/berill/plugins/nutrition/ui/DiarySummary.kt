@@ -33,6 +33,7 @@ import dev.akkraizen.berill.plugins.nutrition.data.formatNum
 import dev.akkraizen.berill.plugins.nutrition.data.kcalText
 import dev.akkraizen.berill.plugins.nutrition.data.totals
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
+import kotlin.math.abs
 
 @Composable
 internal fun SummaryCard(totals: Totals, norm: Norm) {
@@ -42,18 +43,18 @@ internal fun SummaryCard(totals: Totals, norm: Norm) {
       KcalRing(
         fraction = if (norm.kcal > 0) (totals.kcal / norm.kcal).toFloat() else 0f,
         over = left < 0,
-        modifier = Modifier.size(132.dp)
+        modifier = Modifier.size(132.dp),
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             totals.kcal.kcalText(),
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
           )
           Text(
             NutritionText.kcal(),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -61,20 +62,20 @@ internal fun SummaryCard(totals: Totals, norm: Norm) {
         Text(
           if (left >= 0) NutritionText.left() else NutritionText.over(),
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          NutritionText.kcalValue(kotlin.math.abs(left).kcalText())(),
+          NutritionText.kcalValue(abs(left).kcalText())(),
           style = MaterialTheme.typography.titleLarge,
           color = if (left >= 0)
             MaterialTheme.colorScheme.primary
           else
-            MaterialTheme.colorScheme.error
+            MaterialTheme.colorScheme.error,
         )
         Text(
           "${NutritionText.target()}: ${NutritionText.kcalValue(norm.kcal.toString())()}",
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -95,7 +96,7 @@ internal fun MacroLine(label: String, value: Double, target: Int, color: Color) 
         color = if (value > target * 1.1)
           MaterialTheme.colorScheme.error
         else
-          MaterialTheme.colorScheme.onSurfaceVariant
+          MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     ProgressLine(if (target > 0) (value / target).toFloat() else 0f, color = color)
@@ -121,7 +122,7 @@ private fun KcalRing(fraction: Float, over: Boolean, modifier: Modifier = Modifi
         useCenter = false,
         topLeft = Offset(inset, inset),
         size = arcSize,
-        style = Stroke(stroke)
+        style = Stroke(stroke),
       )
       if (animated > 0f) {
         drawArc(
@@ -131,7 +132,7 @@ private fun KcalRing(fraction: Float, over: Boolean, modifier: Modifier = Modifi
           useCenter = false,
           topLeft = Offset(inset, inset),
           size = arcSize,
-          style = Stroke(stroke, cap = StrokeCap.Round)
+          style = Stroke(stroke, cap = StrokeCap.Round),
         )
       }
     }

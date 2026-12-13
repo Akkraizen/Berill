@@ -68,14 +68,15 @@ internal fun DueLabel(value: String?, done: Boolean = false) {
       if (overdue) ProjectsText.overdue(dateText(value).orEmpty())() else dateText(value).orEmpty(),
       style = MaterialTheme.typography.labelMedium,
       color = color,
-      maxLines = 1
+      maxLines = 1,
     )
   }
 }
 
 @Composable
 internal fun PriorityMark(priority: TaskPriority) {
-  if (priority == TaskPriority.NORMAL) return
+  if (priority == TaskPriority.NORMAL)
+    return
   val color = if (priority == TaskPriority.HIGH) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     Ic(Icons.Outlined.Flag, size = 14.dp, tint = color)
@@ -85,14 +86,22 @@ internal fun PriorityMark(priority: TaskPriority) {
 
 @Composable
 internal fun TagChips(tags: List<String>, color: Color? = null) {
-  if (tags.isEmpty()) return
+  if (tags.isEmpty())
+    return
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     tags.forEach { tag ->
       BerillChip(
         onClick = null,
         label = {
-          Text("#$tag", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color ?: MaterialTheme.colorScheme.primary)
-        }
+          Text(
+            "#$tag",
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color =
+            color ?: MaterialTheme.colorScheme.primary,
+          )
+        },
       )
     }
   }

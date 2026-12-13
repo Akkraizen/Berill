@@ -17,6 +17,6 @@ fun PluginList(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit)
     modifier = modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
     verticalArrangement = Arrangement.spacedBy(if (LocalCompactLayout.current) 8.dp else 12.dp),
-    content = content
+    content = content,
   )
 }

@@ -33,23 +33,40 @@ class PreviousEncryptionTest {
       val salt = crypto.randomBytes(16)
       val password = "existing account password"
       val key = crypto.pbkdf2(password, salt, 1000, 32)
-      val check = crypto.encrypt(key, "$previous-e2e-check".encodeToByteArray(),
-        "$previous/e2e/check".encodeToByteArray())
-      core.store.put(Collections.SETTINGS, "e2e", mapOf(
-        "salt" to JsonPrimitive(Base64.getEncoder().encodeToString(salt)),
-        "iterations" to JsonPrimitive(1000),
-        "check" to JsonPrimitive(Base64.getEncoder().encodeToString(check))
-      ))
+      val check = crypto.encrypt(
+        key,
+        "$previous-e2e-check".encodeToByteArray(),
+        "$previous/e2e/check".encodeToByteArray(),
+      )
+      core.store.put(
+        Collections.SETTINGS,
+        "e2e",
+        mapOf(
+          "salt" to JsonPrimitive(Base64.getEncoder().encodeToString(salt)),
+          "iterations" to JsonPrimitive(1000),
+          "check" to JsonPrimitive(Base64.getEncoder().encodeToString(check)),
+        ),
+      )
       core.encryption.refresh()
       assertEquals(E2eState.Locked, core.encryption.state.value)
       assertFalse(core.encryption.unlock("wrong password"))
       assertTrue(core.encryption.unlock(password))
-      val encrypted = crypto.encrypt(key, JsonPrimitive("saved note").toString().encodeToByteArray(),
-        "notes/n1/title".encodeToByteArray())
-      val record = SyncRecord("notes", "n1", fields = JsonObject(mapOf(
-        "title" to JsonPrimitive("e1:" + Base64.getEncoder().encodeToString(encrypted)))))
+      val encrypted = crypto.encrypt(
+        key,
+        JsonPrimitive("saved note").toString().encodeToByteArray(),
+        "notes/n1/title".encodeToByteArray(),
+      )
+      val record =
+        SyncRecord(
+          "notes",
+          "n1",
+          fields = JsonObject(mapOf("title" to JsonPrimitive("e1:" + Base64.getEncoder().encodeToString(encrypted)))),
+        )
       assertEquals("saved note", core.encryption.decryptIncoming(record)!!.fields["title"]!!.jsonPrimitive.content)
       assertEquals(E2eState.On, core.encryption.state.value)
-    } finally { scope.cancel(); driver.close() }
+    } finally {
+      scope.cancel()
+      driver.close()
+    }
   }
 }

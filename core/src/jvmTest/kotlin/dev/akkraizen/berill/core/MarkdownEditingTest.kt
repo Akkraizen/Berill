@@ -45,7 +45,7 @@ class MarkdownEditingTest {
     assertEquals(v.text, MarkdownEditing.indent(indented, outdent = true).text)
     assertEquals(
       TextFieldValue("ab\tc", TextRange(3)),
-      MarkdownEditing.indent(TextFieldValue("abc", TextRange(2)), outdent = false)
+      MarkdownEditing.indent(TextFieldValue("abc", TextRange(2)), outdent = false),
     )
   }
 

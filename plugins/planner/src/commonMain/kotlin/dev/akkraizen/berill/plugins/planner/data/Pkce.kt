@@ -19,13 +19,19 @@ private val K = intArrayOf(
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
   0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
   0x748f82ee, 0x78a5636f, 0x84c87814.toInt(), 0x8cc70208.toInt(),
-  0x90befffa.toInt(), 0xa4506ceb.toInt(), 0xbef9a3f7.toInt(), 0xc67178f2.toInt()
+  0x90befffa.toInt(), 0xa4506ceb.toInt(), 0xbef9a3f7.toInt(), 0xc67178f2.toInt(),
 )
 
 fun sha256(input: ByteArray): ByteArray {
   val h = intArrayOf(
-    0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(),
-    0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19
+    0x6a09e667,
+    0xbb67ae85.toInt(),
+    0x3c6ef372,
+    0xa54ff53a.toInt(),
+    0x510e527f,
+    0x9b05688c.toInt(),
+    0x1f83d9ab,
+    0x5be0cd19,
   )
   val bitLength = input.size.toLong() * 8
   val padded = ((input.size + 9 + 63) / 64) * 64

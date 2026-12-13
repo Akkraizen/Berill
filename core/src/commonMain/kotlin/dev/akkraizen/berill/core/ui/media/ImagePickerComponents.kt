@@ -47,14 +47,14 @@ internal fun ImagePickerHeader(title: String, onDismiss: () -> Unit) {
   Row(
     Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
       Icon(
         Icons.Outlined.PhotoLibrary,
         null,
         Modifier.padding(14.dp).size(24.dp),
-        tint = MaterialTheme.colorScheme.onPrimaryContainer
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
       )
     }
     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
@@ -68,17 +68,17 @@ internal fun ImagePickerActions(
   enabled: Boolean,
   onChoose: () -> Unit,
   onDismiss: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
 ) {
   Surface(
     modifier.fillMaxWidth(),
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    shape = MaterialTheme.shapes.extraLarge
+    shape = MaterialTheme.shapes.extraLarge,
   ) {
     Row(
       Modifier.padding(12.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalAlignment = Alignment.CenterVertically
+      verticalAlignment = Alignment.CenterVertically,
     ) {
       Spacer(Modifier.weight(1f))
       TextButton(onClick = onDismiss) { Text(I18n.text("ui.cancel")) }
@@ -86,7 +86,7 @@ internal fun ImagePickerActions(
         onClick = onChoose,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.heightIn(min = 48.dp)
+        modifier = Modifier.heightIn(min = 48.dp),
       ) {
         Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
@@ -102,15 +102,17 @@ internal fun ImagePickerPlaceholder(message: String, loading: Boolean = false, m
   Column(
     modifier.padding(24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (loading) LoadingIndicator(Modifier.size(56.dp))
-    else Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+    if (loading)
+      LoadingIndicator(Modifier.size(56.dp))
+    else
+      Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
     Text(
       message,
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center
+      textAlign = TextAlign.Center,
     )
   }
 }
@@ -120,13 +122,13 @@ internal fun ImagePickerTile(
   selected: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  content: @Composable () -> Unit
+  content: @Composable () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val container by animateColorAsState(
     if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
     BerillMotion.effects(),
-    label = "photo-container"
+    label = "photo-container",
   )
   val scale by animateFloatAsState(if (selected) 0.88f else 1f, BerillMotion.spatial(), label = "photo-selection")
   val shape = MaterialTheme.shapes.large
@@ -134,16 +136,21 @@ internal fun ImagePickerTile(
     modifier.semantics { this.selected = selected }.interactive(shape, onClick = onClick),
     shape = shape,
     color = container,
-    border = if (selected) BorderStroke(2.dp, colors.primary) else null
+    border = if (selected) BorderStroke(2.dp, colors.primary) else null,
   ) {
     Box {
-      Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape)) { content() }
+      Box(
+        Modifier.fillMaxSize().graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }.clip(shape),
+      ) { content() }
       if (selected) {
         Surface(
           Modifier.align(Alignment.TopEnd).padding(8.dp),
           shape = MaterialTheme.shapes.extraLarge,
           color = colors.primary,
-          contentColor = colors.onPrimary
+          contentColor = colors.onPrimary,
         ) {
           Icon(Icons.Outlined.Check, I18n.text("imagePicker.selected"), Modifier.padding(4.dp).size(18.dp))
         }

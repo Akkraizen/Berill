@@ -45,25 +45,23 @@ internal object NutritionText {
   val previousDay = pluginI18n.tr("nutrition.previousDay")
   val nextDay = pluginI18n.tr("nutrition.nextDay")
 
-  fun days(n: Int) =
-    pluginI18n.plural("nutrition.days", n)
+  fun days(n: Int) = pluginI18n.plural("nutrition.days", n)
 
-  fun entries(n: Int) =
-    pluginI18n.plural("nutrition.entries", n)
+  fun entries(n: Int) = pluginI18n.plural("nutrition.entries", n)
 
-  fun mealLabel(meal: String) =
-    when (meal) {
-      MEAL_BREAKFAST -> pluginI18n.tr("nutrition.mealLabel")
-      MEAL_LUNCH -> pluginI18n.tr("nutrition.mealLabel.2")
-      MEAL_DINNER -> pluginI18n.tr("nutrition.mealLabel.3")
-      else -> pluginI18n.tr("nutrition.mealLabel.4")
-    }()
+  fun mealLabel(meal: String) = when (meal) {
+    MEAL_BREAKFAST -> pluginI18n.tr("nutrition.mealLabel")
+    MEAL_LUNCH -> pluginI18n.tr("nutrition.mealLabel.2")
+    MEAL_DINNER -> pluginI18n.tr("nutrition.mealLabel.3")
+    else -> pluginI18n.tr("nutrition.mealLabel.4")
+  }()
 
   val eaten = pluginI18n.tr("nutrition.eaten")
   val left = pluginI18n.tr("nutrition.left")
   val over = pluginI18n.tr("nutrition.over")
 
-  fun ofTarget(eaten: String, target: String) = pluginI18n.tr("nutrition.ofTarget", "eaten" to eaten, "target" to target)
+  fun ofTarget(eaten: String, target: String) =
+    pluginI18n.tr("nutrition.ofTarget", "eaten" to eaten, "target" to target)
 
   val noFood = pluginI18n.tr("nutrition.noFood")
 
@@ -101,8 +99,7 @@ internal object NutritionText {
 
   val water = pluginI18n.tr("nutrition.water")
 
-  fun glasses(n: Int) =
-    pluginI18n.plural("nutrition.glasses", n)
+  fun glasses(n: Int) = pluginI18n.plural("nutrition.glasses", n)
 
   val addGlass = pluginI18n.tr("nutrition.addGlass")
   val removeGlass = pluginI18n.tr("nutrition.removeGlass")
@@ -153,23 +150,21 @@ internal object NutritionText {
 
   val activity = pluginI18n.tr("nutrition.activity")
 
-  fun activityLabel(a: Double) =
-    when (a) {
-      1.2 -> pluginI18n.tr("nutrition.activityLabel")
-      1.375 -> pluginI18n.tr("nutrition.activityLabel.2")
-      1.55 -> pluginI18n.tr("nutrition.activityLabel.3")
-      1.725 -> pluginI18n.tr("nutrition.activityLabel.4")
-      else -> pluginI18n.tr("nutrition.activityLabel.5")
-    }()
+  fun activityLabel(a: Double) = when (a) {
+    1.2 -> pluginI18n.tr("nutrition.activityLabel")
+    1.375 -> pluginI18n.tr("nutrition.activityLabel.2")
+    1.55 -> pluginI18n.tr("nutrition.activityLabel.3")
+    1.725 -> pluginI18n.tr("nutrition.activityLabel.4")
+    else -> pluginI18n.tr("nutrition.activityLabel.5")
+  }()
 
   val goal = pluginI18n.tr("nutrition.goal")
 
-  fun goalLabel(g: String) =
-    when (g) {
-      GOAL_LOSE -> pluginI18n.tr("nutrition.goalLabel")
-      GOAL_GAIN -> pluginI18n.tr("nutrition.goalLabel.2")
-      else -> pluginI18n.tr("nutrition.goalLabel.3")
-    }()
+  fun goalLabel(g: String) = when (g) {
+    GOAL_LOSE -> pluginI18n.tr("nutrition.goalLabel")
+    GOAL_GAIN -> pluginI18n.tr("nutrition.goalLabel.2")
+    else -> pluginI18n.tr("nutrition.goalLabel.3")
+  }()
 
   val rate = pluginI18n.tr("nutrition.rate")
 
@@ -205,5 +200,9 @@ internal object NutritionText {
   val widgetWeightDescription = pluginI18n.tr("nutrition.widget.weightDescription")
   val widgetNoWeight = pluginI18n.tr("nutrition.widget.noWeight")
 
-  fun widgetWeightDelta(delta: String, n: Int) = pluginI18n.tr("nutrition.widget.weightDelta", "delta" to delta, "n" to n)
+  fun widgetWeightDelta(delta: String, n: Int) = pluginI18n.tr(
+    "nutrition.widget.weightDelta",
+    "delta" to delta,
+    "n" to n,
+  )
 }

@@ -52,7 +52,7 @@ internal fun EncryptionSettings(core: BerillCore) {
       tint = if (state == E2eState.On)
         MaterialTheme.colorScheme.primary
       else
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
       when (state) {
@@ -65,7 +65,7 @@ internal fun EncryptionSettings(core: BerillCore) {
         MaterialTheme.colorScheme.error
       else
         MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f)
+      modifier = Modifier.weight(1f),
     )
   }
 
@@ -84,7 +84,7 @@ internal fun EncryptionSettings(core: BerillCore) {
         Text(
           CoreText.e2eShort(),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
       FilledTonalButton(onClick = { confirmEnable = true }, enabled = valid && !busy) {
@@ -111,7 +111,7 @@ internal fun EncryptionSettings(core: BerillCore) {
               error = CoreText.e2eWrongPassword()
             }
           }
-        }
+        },
       ) {
         Text(CoreText.e2eUnlock())
       }
@@ -123,7 +123,7 @@ internal fun EncryptionSettings(core: BerillCore) {
     Text(
       CoreText.e2eWorking(),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
@@ -143,7 +143,7 @@ internal fun EncryptionSettings(core: BerillCore) {
           core.sync.syncNow()
         }
       },
-      onDismiss = { confirmEnable = false }
+      onDismiss = { confirmEnable = false },
     )
   }
   if (confirmForget) {
@@ -152,7 +152,7 @@ internal fun EncryptionSettings(core: BerillCore) {
       text = CoreText.e2eForgetText(),
       confirm = CoreText.e2eForget(),
       onConfirm = { encryption.forgetKey() },
-      onDismiss = { confirmForget = false }
+      onDismiss = { confirmForget = false },
     )
   }
 }
@@ -165,6 +165,6 @@ private fun PasswordField(value: String, label: String, onChange: (String) -> Un
     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
     visualTransformation = PasswordVisualTransformation(),
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth(),
   )
 }

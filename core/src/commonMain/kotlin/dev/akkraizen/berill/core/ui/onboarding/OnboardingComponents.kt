@@ -41,7 +41,7 @@ internal fun StepHeader(title: String, text: String) {
       Text(
         text,
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -53,21 +53,21 @@ internal fun StepIndicator(step: Int, total: Int, modifier: Modifier = Modifier)
   Row(
     modifier,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     repeat(total) { i ->
       val width by
-      animateDpAsState(
-        if (i == step) 32.dp else 10.dp,
-        BerillMotion.spatial(),
-        label = "step-width"
-      )
+        animateDpAsState(
+          if (i == step) 32.dp else 10.dp,
+          BerillMotion.spatial(),
+          label = "step-width",
+        )
       val color by
-      animateColorAsState(
-        if (i <= step) colors.primary else colors.outlineVariant,
-        BerillMotion.effects(),
-        label = "step-color"
-      )
+        animateColorAsState(
+          if (i <= step) colors.primary else colors.outlineVariant,
+          BerillMotion.effects(),
+          label = "step-color",
+        )
       Box(Modifier.width(width).height(8.dp).clip(CircleShape).background(color))
     }
   }
@@ -78,12 +78,12 @@ internal fun AnimatedBackdrop(modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
   val drift = rememberInfiniteTransition(label = "backdrop")
   val a by
-  drift.animateFloat(
-    initialValue = 0f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse),
-    label = "backdrop-drift"
-  )
+    drift.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse),
+      label = "backdrop-drift",
+    )
   val first = colors.primary.copy(alpha = 0.16f)
   val second = colors.tertiary.copy(alpha = 0.14f)
   Canvas(modifier) {
@@ -92,13 +92,13 @@ internal fun AnimatedBackdrop(modifier: Modifier) {
     drawCircle(
       Brush.radialGradient(listOf(first, Color.Transparent), center = c1, radius = r),
       radius = r,
-      center = c1
+      center = c1,
     )
     val c2 = Offset(size.width * (0.88f - 0.2f * a), size.height * (0.85f - 0.15f * a))
     drawCircle(
       Brush.radialGradient(listOf(second, Color.Transparent), center = c2, radius = r),
       radius = r,
-      center = c2
+      center = c2,
     )
   }
 }

@@ -34,7 +34,7 @@ fun TabbedPluginList(
   tabs: List<String> = listOf(UiText.tabRecords(), UiText.tabStatistics()),
   modifier: Modifier = Modifier,
   actions: (@Composable RowScope.() -> Unit)? = null,
-  content: LazyListScope.(tab: Int) -> Unit
+  content: LazyListScope.(tab: Int) -> Unit,
 ) {
   var selected by rememberSaveable { mutableIntStateOf(0) }
   val saved = rememberSaveableStateHolder()
@@ -45,10 +45,13 @@ fun TabbedPluginList(
       targetState = current,
       modifier = Modifier.weight(1f).swipeArea(
         canSwipe = { direction -> if (direction == SwipeDirection.NEXT) current < tabs.lastIndex else current > 0 },
-        feedback = false
-      ) { direction -> selected = (current + if (direction == SwipeDirection.NEXT) 1 else -1).coerceIn(0, tabs.lastIndex) },
+        feedback = false,
+      ) { direction ->
+        selected =
+          (current + if (direction == SwipeDirection.NEXT) 1 else -1).coerceIn(0, tabs.lastIndex)
+      },
       transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
-      label = "tabs"
+      label = "tabs",
     ) { tab ->
       saved.SaveableStateProvider(tab) {
         PluginList { content(tab) }
@@ -62,7 +65,7 @@ fun TabsToolbar(
   tabs: List<String>,
   selected: Int,
   onSelect: (Int) -> Unit,
-  actions: (@Composable RowScope.() -> Unit)? = null
+  actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
   if (actions == null) {
     BerillTabs(tabs, selected, onSelect)
@@ -77,7 +80,11 @@ fun TabsToolbar(
     else
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BerillTabs(tabs, selected, onSelect, contentPadding = PaddingValues(0.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
           actions()
         }
       }
@@ -90,6 +97,6 @@ fun PageActions(content: @Composable RowScope.() -> Unit) {
     Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     verticalAlignment = Alignment.CenterVertically,
-    content = content
+    content = content,
   )
 }

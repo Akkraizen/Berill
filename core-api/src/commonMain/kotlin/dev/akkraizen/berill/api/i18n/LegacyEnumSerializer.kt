@@ -13,12 +13,17 @@ import kotlinx.serialization.encoding.Encoder
  * the user actually changes that field, so such values are not overwritten.
  */
 open class LegacyEnumSerializer<E : Enum<E>>(
-  name: String, private val values: List<E>, private val legacy: (E) -> String, private val fallback: E
+  name: String,
+  private val values: List<E>,
+  private val legacy: (E) -> String,
+  private val fallback: E,
 ) : KSerializer<E> {
   override val descriptor = PrimitiveSerialDescriptor(name, PrimitiveKind.STRING)
   override fun deserialize(decoder: Decoder): E {
     val value = decoder.decodeString()
     return values.firstOrNull { it.name == value || legacy(it) == value } ?: fallback
   }
-  override fun serialize(encoder: Encoder, value: E) { encoder.encodeString(legacy(value)) }
+  override fun serialize(encoder: Encoder, value: E) {
+    encoder.encodeString(legacy(value))
+  }
 }

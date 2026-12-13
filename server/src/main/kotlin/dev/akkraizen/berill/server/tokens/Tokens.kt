@@ -31,7 +31,7 @@ data class TokenInfo(
   val name: String,
   val createdAt: Long,
   val lastUsedAt: Long?,
-  val revokedAt: Long?
+  val revokedAt: Long?,
 )
 
 object TokenCodec {
@@ -80,26 +80,25 @@ class TokenRepository(private val db: Database, private val now: () -> Long = Sy
     return TokenInfo(id, user, label, created, null, null) to token
   }
 
-  fun list(user: String? = null): List<TokenInfo> =
-    transaction(db) {
-      val query = Tokens.selectAll()
-      if (user != null)
-        query.where { Tokens.userId eq user }
+  fun list(user: String? = null): List<TokenInfo> = transaction(db) {
+    val query = Tokens.selectAll()
+    if (user != null)
+      query.where { Tokens.userId eq user }
 
-      query
-        .orderBy(Tokens.userId to SortOrder.ASC, Tokens.createdAt to SortOrder.ASC)
-        .map(::toInfo)
-    }
+    query
+      .orderBy(Tokens.userId to SortOrder.ASC, Tokens.createdAt to SortOrder.ASC)
+      .map(::toInfo)
+  }
 
-  fun revoke(id: String): Boolean =
-    transaction(db) {
-      Tokens.update({ (Tokens.id eq id) and Tokens.revokedAt.isNull() }) {
-        it[revokedAt] = now()
-      } > 0
-    }
+  fun revoke(id: String): Boolean = transaction(db) {
+    Tokens.update({ (Tokens.id eq id) and Tokens.revokedAt.isNull() }) {
+      it[revokedAt] = now()
+    } > 0
+  }
 
   fun authenticate(token: String): String? {
-    if (!token.startsWith(TokenCodec.PREFIX)) return null
+    if (!token.startsWith(TokenCodec.PREFIX))
+      return null
     val hash = TokenCodec.hash(token)
     val row = transaction(db) {
       Tokens.selectAll()
@@ -124,22 +123,20 @@ class TokenRepository(private val db: Database, private val now: () -> Long = Sy
     return row[Tokens.userId]
   }
 
-  fun hasActiveTokens(): Boolean =
-    transaction(db) {
-      Tokens.selectAll().where {
-        Tokens.revokedAt.isNull()
-      }.limit(1).any()
-    }
+  fun hasActiveTokens(): Boolean = transaction(db) {
+    Tokens.selectAll().where {
+      Tokens.revokedAt.isNull()
+    }.limit(1).any()
+  }
 
-  private fun toInfo(row: ResultRow) =
-    TokenInfo(
-      id = row[Tokens.id],
-      user = row[Tokens.userId],
-      name = row[Tokens.name],
-      createdAt = row[Tokens.createdAt],
-      lastUsedAt = row[Tokens.lastUsedAt],
-      revokedAt = row[Tokens.revokedAt]
-    )
+  private fun toInfo(row: ResultRow) = TokenInfo(
+    id = row[Tokens.id],
+    user = row[Tokens.userId],
+    name = row[Tokens.name],
+    createdAt = row[Tokens.createdAt],
+    lastUsedAt = row[Tokens.lastUsedAt],
+    revokedAt = row[Tokens.revokedAt],
+  )
 
   private companion object {
     const val TOUCH_INTERVAL_MS = 10 * 60 * 1000L

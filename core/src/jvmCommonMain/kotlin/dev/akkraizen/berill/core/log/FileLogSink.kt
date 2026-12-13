@@ -16,7 +16,8 @@ class FileLogSink(private val dir: File, private val echo: (String) -> Unit = {}
   override fun write(line: String) {
     echo(line)
     synchronized(lock) {
-      if (current.length() > MAX_BYTES) rotate()
+      if (current.length() > MAX_BYTES)
+        rotate()
       FileOutputStream(current, true).use { it.write((line + "\n").toByteArray(Charsets.UTF_8)) }
     }
   }

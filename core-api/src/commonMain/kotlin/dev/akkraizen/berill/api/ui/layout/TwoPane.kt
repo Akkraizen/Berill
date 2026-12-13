@@ -18,7 +18,7 @@ fun TwoPane(
   left: @Composable ColumnScope.() -> Unit,
   right: @Composable ColumnScope.() -> Unit,
   breakpoint: Dp = 840.dp,
-  leftWeight: Float = 1.4f
+  leftWeight: Float = 1.4f,
 ) {
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     if (maxWidth >= breakpoint) {
@@ -26,12 +26,12 @@ fun TwoPane(
         Column(
           Modifier.weight(leftWeight),
           verticalArrangement = Arrangement.spacedBy(12.dp),
-          content = left
+          content = left,
         )
         Column(
           Modifier.weight(1f),
           verticalArrangement = Arrangement.spacedBy(12.dp),
-          content = right
+          content = right,
         )
       }
     } else {

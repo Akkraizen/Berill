@@ -32,7 +32,7 @@ fun <T> DropdownField(
   text: (T) -> String,
   onSelect: (T) -> Unit,
   modifier: Modifier = Modifier,
-  icon: ((T) -> ImageVector?)? = null
+  icon: ((T) -> ImageVector?)? = null,
 ) {
   var open by remember { mutableStateOf(false) }
   var anchorWidth by remember { mutableIntStateOf(0) }
@@ -48,12 +48,19 @@ fun <T> DropdownField(
         if (selected == null) label else "$label: ${text(selected)}",
         modifier = Modifier.weight(1f),
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
       )
       Ic(BerillIcons.Dropdown)
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false },
-      modifier = (if (anchorWidth > 0) Modifier.width(with(density) { anchorWidth.toDp() }) else Modifier).heightIn(max = 280.dp)) {
+    DropdownMenu(
+      expanded = open,
+      onDismissRequest = { open = false },
+      modifier = (
+        if (anchorWidth >
+          0
+        ) Modifier.width(with(density) { anchorWidth.toDp() }) else Modifier
+        ).heightIn(max = 280.dp),
+    ) {
       options.forEach { option ->
         val optionIcon = icon?.invoke(option)
         DropdownMenuItem(
@@ -65,7 +72,7 @@ fun <T> DropdownField(
           leadingIcon = if (optionIcon != null) {
             { Ic(optionIcon) }
           } else
-            null
+            null,
         )
       }
     }

@@ -20,33 +20,30 @@ private val Gap = 12.dp
 private val StackGap = 8.dp
 
 @Composable
-fun DetailHeader(
-  title: String,
-  icon: ImageVector? = null,
-  trailing: (@Composable () -> Unit)? = null
-) {
+fun DetailHeader(title: String, icon: ImageVector? = null, trailing: (@Composable () -> Unit)? = null) {
   Layout(
     modifier = Modifier.fillMaxWidth(),
     content = {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        if (icon != null) Ic(icon, size = 28.dp, tint = MaterialTheme.colorScheme.primary)
+        if (icon != null)
+          Ic(icon, size = 28.dp, tint = MaterialTheme.colorScheme.primary)
         Text(
           title,
           style = MaterialTheme.typography.headlineSmall,
           maxLines = 3,
-          overflow = TextOverflow.Ellipsis
+          overflow = TextOverflow.Ellipsis,
         )
       }
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         trailing?.invoke()
       }
-    }
+    },
   ) { measurables, constraints ->
     val width = constraints.maxWidth
     val loose = Constraints(maxWidth = width)

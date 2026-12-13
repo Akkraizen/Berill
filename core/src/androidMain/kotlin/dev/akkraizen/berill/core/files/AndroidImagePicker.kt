@@ -84,7 +84,8 @@ object ImagePicker {
     val picker = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
       val request = systemRequestId
       systemRequestId = null
-      if (request == requestId && uri != null && pending != null) finish(uri)
+      if (request == requestId && uri != null && pending != null)
+        finish(uri)
     }
     val permission = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { revision++ }
     launch = { requestId++; visible = true; revision++ }
@@ -94,7 +95,8 @@ object ImagePicker {
     }
     permissions = { permission.launch(photoPermissions()) }
     activity.lifecycle.addObserver(LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME) revision++
+      if (event == Lifecycle.Event.ON_RESUME)
+        revision++
       if (event == Lifecycle.Event.ON_DESTROY) {
         finish(null)
         launch = null
@@ -113,7 +115,8 @@ object ImagePicker {
 
   @Composable
   fun Content() {
-    if (!visible) return
+    if (!visible)
+      return
     GallerySheet(
       revision,
       onDismiss = { finish(null) },
@@ -153,7 +156,8 @@ private fun recentPhotos(context: Context, offset: Int): List<Uri> {
     null,
     "date_added DESC, _id DESC"
   )?.use { cursor ->
-    if (offset > 0 && !cursor.moveToPosition(offset - 1)) return result
+    if (offset > 0 && !cursor.moveToPosition(offset - 1))
+      return result
     while (result.size < PHOTO_PAGE_SIZE && cursor.moveToNext()) {
       result += ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))
     }
@@ -181,7 +185,8 @@ private fun GallerySheet(
   val grid = rememberLazyGridState()
   val lastVisible = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
   LaunchedEffect(refresh, accessible, lastVisible, photos.size) {
-    if (!accessible || !more || (photos.isNotEmpty() && lastVisible < photos.size - 18)) return@LaunchedEffect
+    if (!accessible || !more || (photos.isNotEmpty() && lastVisible < photos.size - 18))
+      return@LaunchedEffect
     loading = true
     val page = withContext(Dispatchers.IO) { runCatching { recentPhotos(context, photos.size) } }
     page.onSuccess { photos = (photos + it).distinct(); more = it.size == PHOTO_PAGE_SIZE }
@@ -246,7 +251,8 @@ private fun GallerySheet(
           }
         }
         if (photos.isEmpty()) {
-          if (loading) ImagePickerPlaceholder(I18n.text("imagePicker.loading"), loading = true)
+          if (loading)
+            ImagePickerPlaceholder(I18n.text("imagePicker.loading"), loading = true)
           else if (accessible) {
             ImagePickerPlaceholder(I18n.text(if (failed) "imagePicker.galleryError" else "imagePicker.galleryEmpty"))
           }

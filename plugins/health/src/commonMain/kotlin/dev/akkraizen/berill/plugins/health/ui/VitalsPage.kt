@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.cards.SectionCard
@@ -59,7 +60,7 @@ internal fun VitalsPage(ctx: PluginContext) {
   val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
   var type by rememberSaveable { mutableStateOf(VitalType.PULSE) }
   val entries = all.filter { it.value.type == type }
-    .sortedWith(compareByDescending<dev.akkraizen.berill.api.Item<VitalEntry>> { it.value.date }.thenByDescending { it.value.time ?: "" })
+    .sortedWith(compareByDescending<Item<VitalEntry>> { it.value.date }.thenByDescending { it.value.time ?: "" })
 
   TabbedPluginList { tab ->
     item { ChoiceChips(VitalType.entries, type, ::vitalLabel, { type = it }) }
@@ -67,14 +68,18 @@ internal fun VitalsPage(ctx: PluginContext) {
       item {
         SectionCard(HealthText.chart(), Icons.Outlined.ShowChart) {
           val points = entries.reversed().takeLast(30)
-          if (points.isEmpty()) EmptyHint(HealthText.noVitals())
+          if (points.isEmpty())
+            EmptyHint(HealthText.noVitals())
           else {
             val labels = points.map { item -> item.value.date.toDateOrNull()?.dayMonthShort() ?: item.value.date }
             val series = buildList {
               add(ChartSeries(vitalLabel(type), points.map { it.value.value }))
-              if (type.paired) add(ChartSeries(HealthText.diastolic(), points.map { it.value.value2 }))
+              if (type.paired)
+                add(ChartSeries(HealthText.diastolic(), points.map { it.value.value2 }))
             }
-            StatisticsChart(labels, series, kind = ChartKind.Line, valueLabel = { "${formatNumber(it)} ${vitalUnit(type)}" })
+            StatisticsChart(labels, series, kind = ChartKind.Line, valueLabel = {
+              "${formatNumber(it)} ${vitalUnit(type)}"
+            })
           }
         }
       }
@@ -86,20 +91,49 @@ internal fun VitalsPage(ctx: PluginContext) {
     if (entries.isNotEmpty())
       item {
         SectionCard(HealthText.history(), Icons.Outlined.History) {
-          entries.take(60).forEach { item ->
-            val entry = item.value
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              val day = entry.date.toDateOrNull()?.let { if (it.year == today().year) it.dayMonth() else "${it.dayMonth()} ${it.year}" } ?: entry.date
-              Text(listOfNotNull(day, entry.time).joinToString(" "), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-              entry.note?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-              }
-              Text(vitalValue(entry), style = MaterialTheme.typography.titleSmall)
-              IconButton(onClick = { collection.delete(item.id) }) { Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+          entries.take(HISTORY_SIZE).forEach { item ->
+            VitalHistoryRow(item.value, onDelete = { collection.delete(item.id) })
           }
         }
       }
+  }
+}
+
+private const val HISTORY_SIZE = 60
+
+/** Date of a measurement; the year is shown only when it is not the current one. */
+private fun measurementDay(date: String): String {
+  val day = date.toDateOrNull() ?: return date
+  return if (day.year == today().year) day.dayMonth() else "${day.dayMonth()} ${day.year}"
+}
+
+@Composable
+private fun VitalHistoryRow(entry: VitalEntry, onDelete: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      listOfNotNull(measurementDay(entry.date), entry.time).joinToString(" "),
+      modifier = Modifier.weight(1f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    entry.note?.takeIf { it.isNotBlank() }?.let {
+      Text(
+        it,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
+    }
+    Text(vitalValue(entry), style = MaterialTheme.typography.titleSmall)
+    IconButton(onClick = onDelete) {
+      Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
   }
 }
 
@@ -108,7 +142,8 @@ private fun MeasureForm(ctx: PluginContext, type: VitalType) {
   val draft = remember(type) { VitalDraft(type) }
   val problem = draft.entry().problem()
   fun submit() {
-    if (problem != null) return
+    if (problem != null)
+      return
     vitals(ctx).save(ctx.data.newId(), draft.entry().copy(createdAt = nowMillis()))
     draft.clear()
   }
@@ -130,7 +165,7 @@ internal class VitalDraft(type: VitalType) {
     time = parseClock(time)?.clockText(),
     value = parseAmount(first) ?: Double.NaN,
     value2 = if (type.paired) parseAmount(second) ?: Double.NaN else null,
-    note = note.trim().ifEmpty { null }
+    note = note.trim().ifEmpty { null },
   )
 
   fun clear() {
@@ -146,28 +181,42 @@ internal fun VitalInputs(draft: VitalDraft, onSubmit: () -> Unit) {
   val problem = draft.entry().problem()
   FieldsRow(minItemWidth = 140.dp) {
     BerillTextField(
-      draft.first, { draft.first = it.take(6) },
-      label = { Text(if (type.paired) HealthText.systolic() else vitalUnit(type), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+      draft.first,
+      { draft.first = it.take(6) },
+      label = {
+        Text(
+          if (type.paired) HealthText.systolic() else vitalUnit(type),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      },
       singleLine = true,
-      isError = draft.first.isNotBlank() && problem != null && (parseAmount(draft.first)?.let { it !in type.min..type.max } ?: true),
+      isError =
+      draft.first.isNotBlank() && problem != null &&
+        (parseAmount(draft.first)?.let { it !in type.min..type.max } ?: true),
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       modifier = Modifier.fillMaxWidth(),
-      onSubmit = onSubmit
+      onSubmit = onSubmit,
     )
     if (type.paired)
       BerillTextField(
-        draft.second, { draft.second = it.take(6) },
+        draft.second,
+        { draft.second = it.take(6) },
         label = { Text(HealthText.diastolic(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         isError = draft.second.isNotBlank() && problem != null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
-        onSubmit = onSubmit
+        onSubmit = onSubmit,
       )
   }
   FieldsRow(minItemWidth = 140.dp) {
-    DateField(draft.date, { picked -> draft.date = picked?.toDateOrNull()?.toString() ?: today().toString() }, HealthText.date())
+    DateField(draft.date, { picked ->
+      draft.date = picked?.toDateOrNull()?.toString() ?: today().toString()
+    }, HealthText.date())
     TimeField(draft.time, { draft.time = it }, HealthText.time())
   }
-  BerillTextField(draft.note, { draft.note = it.take(200) }, label = { Text(HealthText.note()) }, singleLine = true, modifier = Modifier.fillMaxWidth(), onSubmit = onSubmit)
+  BerillTextField(draft.note, {
+    draft.note = it.take(200)
+  }, label = { Text(HealthText.note()) }, singleLine = true, modifier = Modifier.fillMaxWidth(), onSubmit = onSubmit)
 }

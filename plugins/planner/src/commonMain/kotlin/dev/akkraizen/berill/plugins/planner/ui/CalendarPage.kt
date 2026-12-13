@@ -37,8 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import dev.akkraizen.berill.api.ui.interaction.SwipeDirection
-import dev.akkraizen.berill.api.ui.interaction.swipeArea
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,7 +70,9 @@ import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.interaction.BerillChip
+import dev.akkraizen.berill.api.ui.interaction.SwipeDirection
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.interaction.swipeArea
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.localDateTime
 import dev.akkraizen.berill.api.ui.nowMillis
@@ -116,7 +116,7 @@ private class CalendarState(
   val calendars: List<GoogleCalendarInfo>,
   val google: GoogleCalendarSync,
   val data: CalendarData,
-  val planner: PlannerData
+  val planner: PlannerData,
 ) {
   fun colorOf(event: CalendarEvent): Color? =
     calendars.firstOrNull { it.id == event.calendarId }?.color?.let(::parseHex)
@@ -140,7 +140,8 @@ private fun rememberCalendarState(ctx: PluginContext): CalendarState {
 
 internal fun parseHex(text: String): Color? {
   val hex = text.trim().removePrefix("#")
-  if (hex.length != 6) return null
+  if (hex.length != 6)
+    return null
   val v = hex.toLongOrNull(16) ?: return null
   return Color(0xFF000000 or v)
 }
@@ -158,7 +159,8 @@ internal fun CalendarPage(ctx: PluginContext) {
   }
   var editing by remember { mutableStateOf<Editing?>(null) }
   LaunchedEffect(route) {
-    val day = route?.takeIf { it.startsWith(NEW_ROUTE) }?.removePrefix(NEW_ROUTE)?.toDateOrNull() ?: return@LaunchedEffect
+    val day =
+      route?.takeIf { it.startsWith(NEW_ROUTE) }?.removePrefix(NEW_ROUTE)?.toDateOrNull() ?: return@LaunchedEffect
     editing = newEvent(day)
     ctx.nav.back()
   }
@@ -183,15 +185,17 @@ internal fun CalendarPage(ctx: PluginContext) {
         editing = null
       },
       onDelete = {
-        if (id != null) state.data.delete(id)
+        if (id != null)
+          state.data.delete(id)
         state.google.scheduleSync()
         editing = null
       },
       onSkip = {
-        if (id != null && occurrence != null) state.data.skipOccurrence(id, occurrence)
+        if (id != null && occurrence != null)
+          state.data.skipOccurrence(id, occurrence)
         state.google.scheduleSync()
         editing = null
-      }
+      },
     )
   }
 }
@@ -205,8 +209,8 @@ private fun newEvent(day: LocalDate, hour: Int? = null): Editing {
     CalendarEvent(
       date = day.toString(),
       start = timeOfMinutes(h * 60).hhmm(),
-      end = if (h >= 23) "23:59" else timeOfMinutes((h + 1) * 60).hhmm()
-    )
+      end = if (h >= 23) "23:59" else timeOfMinutes((h + 1) * 60).hhmm(),
+    ),
   )
 }
 
@@ -226,7 +230,7 @@ private fun SyncButton(state: CalendarState) {
       Icon(
         Icons.Outlined.Sync,
         contentDescription = CalendarText.syncNow(),
-        tint = if (sync.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        tint = if (sync.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
       )
   }
 }
@@ -243,19 +247,20 @@ private fun MonthView(state: CalendarState, connected: Boolean, edit: (Editing) 
         Modifier.fillMaxWidth().swipeArea { direction -> month += if (direction == SwipeDirection.NEXT) 1 else -1 },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically,
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           IconButton(onClick = { month-- }) { Icon(BerillIcons.Prev, contentDescription = UiText.previousMonth()) }
           Text(
             "${MONTHS_NOM[monthNumber - 1]} $year",
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.interactive(bleed = 6.dp) { month = now.year * 12 + now.month.ordinal }
+            modifier = Modifier.interactive(bleed = 6.dp) { month = now.year * 12 + now.month.ordinal },
           )
           IconButton(onClick = { month++ }) { Icon(BerillIcons.Next, contentDescription = UiText.nextMonth()) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-          if (connected) SyncButton(state)
+          if (connected)
+            SyncButton(state)
           FilledTonalButton(onClick = { edit(newEvent(now)) }) {
             Ic(BerillIcons.Add, size = 18.dp)
             Spacer(Modifier.width(8.dp))
@@ -264,7 +269,8 @@ private fun MonthView(state: CalendarState, connected: Boolean, edit: (Editing) 
         }
       }
     }
-    if (!connected && state.google.isConfigured()) item { GoogleSignInButton(state.google, compact = true) }
+    if (!connected && state.google.isConfigured())
+      item { GoogleSignInButton(state.google, compact = true) }
     item {
       Box(Modifier.fillMaxWidth().swipeArea { direction -> month += if (direction == SwipeDirection.NEXT) 1 else -1 }) {
         MonthGrid(state, year, monthNumber, now)
@@ -281,7 +287,7 @@ private fun MonthGrid(state: CalendarState, year: Int, month: Int, now: LocalDat
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val wide = maxWidth / 7 >= 88.dp
     Column(
-      Modifier.clip(MaterialTheme.shapes.large).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.large)
+      Modifier.clip(MaterialTheme.shapes.large).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.large),
     ) {
       Row(Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(vertical = 6.dp)) {
         DAYS_SHORT.forEach {
@@ -290,7 +296,7 @@ private fun MonthGrid(state: CalendarState, year: Int, month: Int, now: LocalDat
             Modifier.weight(1f),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant
+            color = colors.onSurfaceVariant,
           )
         }
       }
@@ -298,7 +304,8 @@ private fun MonthGrid(state: CalendarState, year: Int, month: Int, now: LocalDat
         HorizontalDivider(color = colors.outlineVariant)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
           week.forEachIndexed { i, day ->
-            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outlineVariant))
+            if (i > 0)
+              Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outlineVariant))
             val entries = buildList {
               eventsOn(state.events, day).forEach {
                 val fallback = if (it.value.isBirthday) colors.tertiary else colors.primary
@@ -313,7 +320,7 @@ private fun MonthGrid(state: CalendarState, year: Int, month: Int, now: LocalDat
               isToday = day == now,
               entries = entries,
               wide = wide,
-              modifier = Modifier.weight(1f)
+              modifier = Modifier.weight(1f),
             ) { state.ctx.nav.open(DAY_ROUTE + day) }
           }
         }
@@ -330,7 +337,7 @@ private fun DayCell(
   entries: List<CellEntry>,
   wide: Boolean,
   modifier: Modifier,
-  onClick: () -> Unit
+  onClick: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val alpha = if (inMonth) 1f else 0.45f
@@ -339,20 +346,20 @@ private fun DayCell(
       .heightIn(min = if (wide) 104.dp else 60.dp)
       .interactive(onClick = onClick)
       .padding(4.dp),
-    verticalArrangement = Arrangement.spacedBy(2.dp)
+    verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     Box(
       Modifier
         .size(24.dp)
         .clip(CircleShape)
         .background(if (isToday) colors.primary else Color.Transparent),
-      contentAlignment = Alignment.Center
+      contentAlignment = Alignment.Center,
     ) {
       Text(
         "${day.day}",
         style = MaterialTheme.typography.labelMedium,
         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-        color = (if (isToday) colors.onPrimary else colors.onSurface).copy(alpha = alpha)
+        color = (if (isToday) colors.onPrimary else colors.onSurface).copy(alpha = alpha),
       )
     }
     if (wide) {
@@ -366,7 +373,7 @@ private fun DayCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textDecoration = if (e.done) TextDecoration.LineThrough else null,
-            color = colors.onSurface.copy(alpha = alpha)
+            color = colors.onSurface.copy(alpha = alpha),
           )
         }
       }
@@ -375,7 +382,9 @@ private fun DayCell(
     } else if (entries.isNotEmpty()) {
       Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         entries.take(3).forEach { e ->
-          Box(Modifier.size(6.dp).clip(CircleShape).background(e.color.copy(alpha = if (e.done) 0.4f * alpha else alpha)))
+          Box(
+            Modifier.size(6.dp).clip(CircleShape).background(e.color.copy(alpha = if (e.done) 0.4f * alpha else alpha)),
+          )
         }
         if (entries.size > 3)
           Text("+", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -403,23 +412,27 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
         title = p.title,
         date = day.toString(),
         start = t.hhmm(),
-        end = timeOfMinutes(minOf(start + 30, 24 * 60 - 1)).hhmm()
-      )
+        end = timeOfMinutes(minOf(start + 30, 24 * 60 - 1)).hhmm(),
+      ),
     )
   }
   val segments = daySegments(events + taskItems, day)
   val doneTasks = tasks.filter { it.value.done }.map { TASK_PREFIX + it.id }.toSet()
 
-  Column(Modifier.fillMaxSize().swipeArea { direction -> nav.open(DAY_ROUTE + day.plusDays(if (direction == SwipeDirection.NEXT) 1 else -1)) }) {
+  Column(
+    Modifier.fillMaxSize().swipeArea { direction ->
+      nav.open(DAY_ROUTE + day.plusDays(if (direction == SwipeDirection.NEXT) 1 else -1))
+    },
+  ) {
     Column(
       Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically,
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           IconButton(onClick = { nav.open(DAY_ROUTE + day.plusDays(-1)) }) {
@@ -427,14 +440,19 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
           }
           Column(Modifier.interactive(bleed = 6.dp) { nav.open(DAY_ROUTE + today()) }) {
             Text(DAYS_FULL[day.weekdayIndex], style = MaterialTheme.typography.titleLarge)
-            Text("${day.dayMonth()} ${day.year}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(
+              "${day.dayMonth()} ${day.year}",
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.onSurfaceVariant,
+            )
           }
           IconButton(onClick = { nav.open(DAY_ROUTE + day.plusDays(1)) }) {
             Icon(BerillIcons.Next, contentDescription = CalendarText.nextDay())
           }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-          if (connected) SyncButton(state)
+          if (connected)
+            SyncButton(state)
           FilledTonalButton(onClick = { edit(newEvent(day)) }) {
             Ic(BerillIcons.Add, size = 18.dp)
             Spacer(Modifier.width(8.dp))
@@ -452,7 +470,7 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
                 Text(
                   if (age != null) "${item.value.title} · ${CalendarText.turns(age)()}" else item.value.title,
                   maxLines = 1,
-                  overflow = TextOverflow.Ellipsis
+                  overflow = TextOverflow.Ellipsis,
                 )
               },
               leadingIcon = {
@@ -460,14 +478,14 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
                   Ic(Icons.Outlined.Cake, size = 16.dp, tint = state.colorOf(item.value) ?: colors.tertiary)
                 else
                   Box(Modifier.size(8.dp).clip(CircleShape).background(state.colorOf(item.value) ?: colors.primary))
-              }
+              },
             )
           }
           deadlines.forEach { d ->
             BerillChip(
               onClick = { nav.openPlugin(d.pluginId, d.route) },
               label = { Text(PlannerText.deadline(d.title)(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-              leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(colors.error)) }
+              leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(colors.error)) },
             )
           }
           untimed.forEach { item ->
@@ -479,13 +497,13 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
                   parse(item.value.text).title,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
-                  textDecoration = if (item.value.done) TextDecoration.LineThrough else null
+                  textDecoration = if (item.value.done) TextDecoration.LineThrough else null,
                 )
               },
               leadingIcon = if (item.value.done) {
                 { Ic(BerillIcons.Check, size = 16.dp) }
               } else
-                null
+                null,
             )
           }
         }
@@ -509,7 +527,7 @@ private fun DayView(state: CalendarState, day: LocalDate, connected: Boolean, ed
             state.planner.edit(seg.id.removePrefix(TASK_PREFIX)) { it.copy(done = !it.done) }
           else
             state.events.firstOrNull { it.id == seg.id }?.let { edit(Editing(it.id, it.value, day)) }
-        }
+        },
       )
     }
   }
@@ -522,7 +540,7 @@ private fun HourGrid(
   done: Set<String>,
   colorOf: (CalendarEvent) -> Color?,
   onSlot: (Int) -> Unit,
-  onOpen: (DaySegment) -> Unit
+  onOpen: (DaySegment) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val density = LocalDensity.current
@@ -536,7 +554,7 @@ private fun HourGrid(
             Modifier.width(GUTTER).offset(y = (-7).dp),
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
           )
           HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
         }
@@ -546,7 +564,7 @@ private fun HourGrid(
       Modifier
         .padding(start = GUTTER)
         .fillMaxSize()
-        .pointerInput(Unit) { detectTapGestures { onSlot((it.y / hourPx).toInt().coerceIn(0, 23)) } }
+        .pointerInput(Unit) { detectTapGestures { onSlot((it.y / hourPx).toInt().coerceIn(0, 23)) } },
     )
     BoxWithConstraints(Modifier.padding(start = GUTTER).fillMaxSize()) {
       val width = maxWidth
@@ -561,7 +579,7 @@ private fun HourGrid(
       }
       Row(
         Modifier.fillMaxWidth().offset(y = HOUR * (minutes / 60f) - 4.dp).padding(start = GUTTER - 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(colors.error))
         Box(Modifier.weight(1f).height(2.dp).background(colors.error))
@@ -589,7 +607,7 @@ private fun EventBlock(seg: DaySegment, width: Dp, color: Color?, done: Boolean,
       .height(height - 2.dp),
     shape = RoundedCornerShape(6.dp),
     color = if (task) colors.surface else accent.copy(alpha = 0.22f),
-    border = if (task) BorderStroke(1.dp, colors.outlineVariant) else null
+    border = if (task) BorderStroke(1.dp, colors.outlineVariant) else null,
   ) {
     Row {
       Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
@@ -601,15 +619,16 @@ private fun EventBlock(seg: DaySegment, width: Dp, color: Color?, done: Boolean,
           maxLines = if (height >= 40.dp) 2 else 1,
           overflow = TextOverflow.Ellipsis,
           textDecoration = if (done) TextDecoration.LineThrough else null,
-          color = colors.onSurface.copy(alpha = if (done) 0.6f else 1f)
+          color = colors.onSurface.copy(alpha = if (done) 0.6f else 1f),
         )
         if (height >= 40.dp && !task)
           Text(
-            "${seg.event.start} – ${seg.event.end}" + seg.event.location.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+            "${seg.event.start} – ${seg.event.end}" +
+              seg.event.location.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = colors.onSurfaceVariant
+            color = colors.onSurfaceVariant,
           )
       }
     }

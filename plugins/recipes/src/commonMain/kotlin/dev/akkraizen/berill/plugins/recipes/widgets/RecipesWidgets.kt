@@ -23,7 +23,8 @@ import dev.akkraizen.berill.plugins.recipes.i18n.RecipesText
 internal fun recipesWidgets(ctx: PluginContext): List<WidgetProvider> = listOf(RecipeOfDayWidget(ctx))
 
 internal fun recipeOfDayIndex(size: Int, dayIso: String, shift: Int): Int {
-  if (size == 0) return 0
+  if (size == 0)
+    return 0
   var acc = 11L
   for (ch in dayIso) acc = (acc * 31 + ch.code) and 0xFFFFFFFFL
   return ((acc + shift).mod(size.toLong())).toInt()
@@ -43,7 +44,12 @@ private class RecipeOfDayWidget(private val ctx: PluginContext) : WidgetProvider
   override suspend fun content(request: WidgetRequest): WidgetContent {
     val pool = pool()
     if (pool.isEmpty())
-      return WidgetContent(title = title(), icon = WidgetIcon.Recipe, open = WidgetAction.Open(), empty = RecipesText.widgetNoRecipes())
+      return WidgetContent(
+        title = title(),
+        icon = WidgetIcon.Recipe,
+        open = WidgetAction.Open(),
+        empty = RecipesText.widgetNoRecipes(),
+      )
     val day = today().toString()
     val shift = if (request.state[DAY] == day) request.state[SHIFT]?.toIntOrNull() ?: 0 else 0
     val item = pool[recipeOfDayIndex(pool.size, day, shift)]
@@ -51,9 +57,11 @@ private class RecipeOfDayWidget(private val ctx: PluginContext) : WidgetProvider
     val meta = listOfNotNull(
       recipe.category?.let { RecipesText.categoryLabel(it) },
       recipe.time?.takeIf { it > 0 }?.let { "$it ${RecipesText.timeMin()}" },
-      recipe.servings?.ifBlank { null }?.let { "${RecipesText.servings()}: $it" }
+      recipe.servings?.ifBlank { null }?.let { "${RecipesText.servings()}: $it" },
     ).joinToString(" · ").ifBlank { null }
-    val preview = markdownPlainText(recipe.body.orEmpty()).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(PREVIEW_LINES).joinToString("\n")
+    val preview = markdownPlainText(recipe.body.orEmpty()).lineSequence().map {
+      it.trim()
+    }.filter { it.isNotEmpty() }.take(PREVIEW_LINES).joinToString("\n")
     return WidgetContent(
       title = title(),
       subtitle = if (recipe.favorite) RecipesText.favorites() else null,
@@ -65,16 +73,22 @@ private class RecipeOfDayWidget(private val ctx: PluginContext) : WidgetProvider
         preview.ifBlank { null }?.let { WidgetBlock.Text(it) },
         WidgetBlock.Buttons(
           listOf(
-            WidgetButton(RecipesText.widgetOpen(), WidgetAction.Open(route = RecipesPlugin.RECIPE_ROUTE + item.id), WidgetIcon.Open, primary = true),
-            WidgetButton(RecipesText.widgetAnother(), WidgetAction.Run(NEXT), WidgetIcon.Refresh)
-          )
-        )
-      )
+            WidgetButton(
+              RecipesText.widgetOpen(),
+              WidgetAction.Open(route = RecipesPlugin.RECIPE_ROUTE + item.id),
+              WidgetIcon.Open,
+              primary = true,
+            ),
+            WidgetButton(RecipesText.widgetAnother(), WidgetAction.Run(NEXT), WidgetIcon.Refresh),
+          ),
+        ),
+      ),
     )
   }
 
   override suspend fun perform(request: WidgetRequest, action: WidgetAction.Run): WidgetEffect {
-    if (action.id != NEXT) return WidgetEffect.Refresh()
+    if (action.id != NEXT)
+      return WidgetEffect.Refresh()
     val day = today().toString()
     val shift = if (request.state[DAY] == day) request.state[SHIFT]?.toIntOrNull() ?: 0 else 0
     return WidgetEffect.Refresh(state = mapOf(DAY to day, SHIFT to (shift + 1).toString()))

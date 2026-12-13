@@ -8,6 +8,9 @@ import dev.akkraizen.berill.api.MaintenanceSource
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.SearchResult
 import dev.akkraizen.berill.api.SearchSource
+import dev.akkraizen.berill.api.TodayItem
+import dev.akkraizen.berill.api.TodayKind
+import dev.akkraizen.berill.api.TodaySource
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.projects.ProjectsPlugin
 import dev.akkraizen.berill.plugins.projects.i18n.ProjectsText
@@ -55,7 +58,8 @@ internal class ProjectDays(private val ctx: PluginContext) : DaySummarySource {
 internal class ProjectSearch(private val ctx: PluginContext) : SearchSource {
   override suspend fun search(query: String): List<SearchResult> {
     val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (terms.isEmpty()) return emptyList()
+    if (terms.isEmpty())
+      return emptyList()
     fun matches(vararg parts: String?) = parts.filterNotNull().joinToString(" ").lowercase().let { text -> terms.all { it in text } }
     val all = projects(ctx).all()
     val titles = all.associate { it.id to it.value.title }
@@ -80,8 +84,8 @@ internal class ChecklistMigration(private val ctx: PluginContext) : MaintenanceS
   override suspend fun update() = migrateAllChecklists(ctx)
 }
 
-internal class ProjectsToday(private val ctx: PluginContext) : dev.akkraizen.berill.api.TodaySource {
-  override fun today(date: LocalDate): Flow<List<dev.akkraizen.berill.api.TodayItem>> =
+internal class ProjectsToday(private val ctx: PluginContext) : TodaySource {
+  override fun today(date: LocalDate): Flow<List<TodayItem>> =
     combine(projects(ctx).observe(), projectTasks(ctx).observe(), milestones(ctx).observe()) { all, tasks, steps ->
       val day = date.toString()
       val open = all.filter { !it.value.archived }.associateBy { it.id }
@@ -90,10 +94,10 @@ internal class ProjectsToday(private val ctx: PluginContext) : dev.akkraizen.ber
         task.project in open && ((!task.done && task.due.toDateOrNull()?.let { it <= date } == true) || (task.done && task.completed == day))
       }.sortedWith(TASK_ORDER).map { item ->
         val task = item.value
-        dev.akkraizen.berill.api.TodayItem(
+        TodayItem(
           id = "${ctx.pluginId}/${ProjectsPlugin.TASKS}/${item.id}",
           title = task.title,
-          kind = dev.akkraizen.berill.api.TodayKind.TASK,
+          kind = TodayKind.TASK,
           pluginId = ctx.pluginId,
           detail = open.getValue(task.project).value.title,
           done = task.done,
@@ -105,10 +109,10 @@ internal class ProjectsToday(private val ctx: PluginContext) : dev.akkraizen.ber
         ) { ctx.nav.openPlugin(ctx.pluginId, projectRoute(task.project)) }
       }
       val stepItems = steps.filter { item -> !item.value.done && item.value.project in open && item.value.due.toDateOrNull()?.let { it <= date } == true }.map { item ->
-        dev.akkraizen.berill.api.TodayItem(
+        TodayItem(
           id = "${ctx.pluginId}/${ProjectsPlugin.MILESTONES}/${item.id}",
           title = item.value.title,
-          kind = dev.akkraizen.berill.api.TodayKind.DEADLINE,
+          kind = TodayKind.DEADLINE,
           pluginId = ctx.pluginId,
           detail = open.getValue(item.value.project).value.title,
           done = false,
@@ -117,10 +121,10 @@ internal class ProjectsToday(private val ctx: PluginContext) : dev.akkraizen.ber
         ) { ctx.nav.openPlugin(ctx.pluginId, projectRoute(item.value.project)) }
       }
       val projectItems = open.values.filter { it.value.normalizedStatus != READY && it.value.deadline.toDateOrNull()?.let { d -> d <= date } == true }.map { item ->
-        dev.akkraizen.berill.api.TodayItem(
+        TodayItem(
           id = "${ctx.pluginId}/${ProjectsPlugin.PROJECTS}/${item.id}",
           title = item.value.title,
-          kind = dev.akkraizen.berill.api.TodayKind.DEADLINE,
+          kind = TodayKind.DEADLINE,
           pluginId = ctx.pluginId,
           detail = ProjectsText.title(),
           overdue = item.value.deadline.toDateOrNull()?.let { it < date } == true

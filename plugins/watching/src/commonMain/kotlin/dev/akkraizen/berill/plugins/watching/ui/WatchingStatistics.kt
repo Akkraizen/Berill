@@ -13,7 +13,7 @@ internal fun WatchingStatistics(entries: List<Title>) {
   SectionCard(pluginI18n.text("watching.stats.months")) {
     MonthlyActivityChart(
       entries.filter { it.normalizedStatus == WATCHED }.mapNotNull { it.finished.toDateOrNull() },
-      pluginI18n.text("watching.stats.completed")
+      pluginI18n.text("watching.stats.completed"),
     )
   }
 }

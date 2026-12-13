@@ -1,6 +1,7 @@
 package dev.akkraizen.berill
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import dev.akkraizen.berill.api.DataCollection
 import dev.akkraizen.berill.api.collection
 import dev.akkraizen.berill.api.ui.state.*
 import dev.akkraizen.berill.core.BerillCore
@@ -16,9 +17,16 @@ class QuickEntriesTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val core: BerillCore
   private val errors = mutableListOf<Exception>()
-  init { BerillDatabase.Schema.create(driver); core = BerillCore(driver, BerillPlugins, scope) }
+  init {
+    BerillDatabase.Schema.create(driver)
+    core = BerillCore(driver, BerillPlugins, scope)
+  }
   private fun entries() = QuickEntries(core.store::meta, core.store::setMeta) { errors += it }
-  @AfterTest fun close() { scope.cancel(); driver.close() }
+
+  @AfterTest fun close() {
+    scope.cancel()
+    driver.close()
+  }
 
   @Test fun draftsSurviveReopeningAndRemainOutsideSyncedCollections() {
     val draft = QuickDraft(entries(), QuickEntryKind.NOTE, Note.serializer(), Note())
@@ -73,9 +81,10 @@ class QuickEntriesTest {
     val service = entries()
     val real = core.data.collection<PlannerTask>(PlannerPlugin.TASKS)
     real.save("existing", PlannerTask("Keep"))
-    val failing = object : dev.akkraizen.berill.api.DataCollection<PlannerTask> by real {
+    val failing = object : DataCollection<PlannerTask> by real {
       override fun save(id: String, value: PlannerTask) {
-        if (id == "two") error("Disk unavailable")
+        if (id == "two")
+          error("Disk unavailable")
         real.save(id, value)
       }
     }
@@ -102,8 +111,10 @@ class QuickEntriesTest {
     val draft = QuickDraft(service, QuickEntryKind.TASK, PlannerTask.serializer(), PlannerTask())
     draft.value = PlannerTask("Keep this", "not a date yet")
     val real = core.data.collection<PlannerTask>(PlannerPlugin.TASKS)
-    val failing = object : dev.akkraizen.berill.api.DataCollection<PlannerTask> by real {
-      override fun save(id: String, value: PlannerTask) { error("Disk unavailable") }
+    val failing = object : DataCollection<PlannerTask> by real {
+      override fun save(id: String, value: PlannerTask) {
+        error("Disk unavailable")
+      }
     }
     assertFailsWith<IllegalStateException> { saveQuickEntry(service, failing, "task", draft.value) }
     assertNull(service.saved)
@@ -120,7 +131,8 @@ class QuickEntriesTest {
   }
 
   @Test fun cancellationIsNeverSwallowedAndPlannerProvidesQuickPopup() {
-    val cancelled = QuickEntries({ throw CancellationException() }, { _, _ -> }) { fail("Cancellation reported as an error") }
+    val cancelled =
+      QuickEntries({ throw CancellationException() }, { _, _ -> }) { fail("Cancellation reported as an error") }
     assertFailsWith<CancellationException> { cancelled.load(QuickEntryKind.NOTE, Note.serializer(), Note()) }
     val before = core.nav.current
     assertNotNull(PlannerPlugin.quickActions(core.plugins.context(PlannerPlugin)).single().popup)

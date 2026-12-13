@@ -50,9 +50,11 @@ import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.finance.FinancePlugin
 import dev.akkraizen.berill.plugins.finance.data.Account
 import dev.akkraizen.berill.plugins.finance.data.EXPENSE
+import dev.akkraizen.berill.plugins.finance.data.FinanceCategory
 import dev.akkraizen.berill.plugins.finance.data.INCOME
 import dev.akkraizen.berill.plugins.finance.data.KINDS
 import dev.akkraizen.berill.plugins.finance.data.Operation
+import dev.akkraizen.berill.plugins.finance.data.OperationKind
 import dev.akkraizen.berill.plugins.finance.data.accounts
 import dev.akkraizen.berill.plugins.finance.data.balance
 import dev.akkraizen.berill.plugins.finance.data.firstFor
@@ -67,12 +69,11 @@ import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
 internal val NO_ACCOUNT: String
   get() = FinanceText.noAccount()
 
-internal fun kindTone(kind: dev.akkraizen.berill.plugins.finance.data.OperationKind) =
-  when (kind) {
-    INCOME -> Tone.Good
-    EXPENSE -> Tone.Bad
-    else -> Tone.Info
-  }
+internal fun kindTone(kind: OperationKind) = when (kind) {
+  INCOME -> Tone.Good
+  EXPENSE -> Tone.Bad
+  else -> Tone.Info
+}
 
 @Composable
 internal fun FinanceScreen(ctx: PluginContext) {
@@ -98,7 +99,7 @@ internal fun FinanceScreen(ctx: PluginContext) {
         0.0,
         r.removePrefix(FinancePlugin.ADD_ROUTE).ifBlank { null },
         null,
-        today().toString()
+        today().toString(),
       )
       ctx.nav.back()
     }
@@ -110,7 +111,7 @@ internal fun FinanceScreen(ctx: PluginContext) {
   val byCategory = monthOps
     .map { it.value }
     .filter { it.kind == EXPENSE }
-    .groupBy { it.category ?: dev.akkraizen.berill.plugins.finance.data.FinanceCategory.OTHER.name }
+    .groupBy { it.category ?: FinanceCategory.OTHER.name }
     .mapValues { (_, list) -> list.sumOf { it.amount } }
     .toList()
     .sortedByDescending { it.second }
@@ -150,20 +151,22 @@ internal fun FinanceScreen(ctx: PluginContext) {
                 Spacer(Modifier.width(6.dp))
                 Text(FinanceText.account())
               }
-            }
+            },
           ) {
-            if (accounts.isEmpty()) EmptyHint(FinanceText.noAccountsYet())
+            if (accounts.isEmpty())
+              EmptyHint(FinanceText.noAccountsYet())
             accounts.forEach { item ->
               AccountRow(item.value, balance(item.value, ops)) { editingAccount = item }
             }
           }
-        }
+        },
       )
     }
     item { MonthSwitcher(month, { month = it }) }
     item {
       SectionCard(FinanceText.monthOperations(monthOps.size)(), Icons.Outlined.ReceiptLong) {
-        if (monthOps.isEmpty()) EmptyHint(FinanceText.noOperationsThisMonth())
+        if (monthOps.isEmpty())
+          EmptyHint(FinanceText.noOperationsThisMonth())
         monthOps.forEach { item -> OperationRow(item.value) { editingOp = item } }
       }
     }
@@ -183,7 +186,7 @@ internal fun FinanceScreen(ctx: PluginContext) {
       onDelete = {
         opsCollection.delete(item.id)
         editingOp = null
-      }
+      },
     )
   }
   quickAdd?.let { initial ->
@@ -196,7 +199,7 @@ internal fun FinanceScreen(ctx: PluginContext) {
         opsCollection.save(ctx.data.newId(), it)
         quickAdd = null
       },
-      onDelete = null
+      onDelete = null,
     )
   }
   editingAccount?.let { item ->
@@ -214,7 +217,7 @@ internal fun FinanceScreen(ctx: PluginContext) {
       onDelete = {
         accCollection.delete(item.id)
         editingAccount = null
-      }
+      },
     )
   }
   if (addingAccount)
@@ -225,15 +228,15 @@ internal fun FinanceScreen(ctx: PluginContext) {
         accCollection.save(ctx.data.newId(), it)
         addingAccount = false
       },
-      onDelete = null
+      onDelete = null,
     )
 }
 
 @Composable
 private fun AddOperationForm(
   accounts: List<String>,
-  categories: Map<dev.akkraizen.berill.plugins.finance.data.OperationKind, List<String>>,
-  onSave: (Operation) -> Unit
+  categories: Map<OperationKind, List<String>>,
+  onSave: (Operation) -> Unit,
 ) {
   var kind by rememberSaveable { mutableStateOf(EXPENSE) }
   var amount by rememberDraft("finance/form/amount")
@@ -242,14 +245,18 @@ private fun AddOperationForm(
   var date by rememberDraft("finance/form/date", today().toString())
   var comment by rememberDraft("finance/form/comment")
   var error by remember { mutableStateOf<String?>(null) }
-  if (category !in categories[kind].orEmpty()) category = categories.firstFor(kind)
+  if (category !in categories[kind].orEmpty())
+    category = categories.firstFor(kind)
   fun submit() {
     val value = parseAmount(amount)
     val day = date.toDateOrNull()
     when {
       value == null || value <= 0 -> error = FinanceText.errorAmount()
+
       day == null -> error = FinanceText.errorDate()
+
       needsAccount(kind) && accounts.isEmpty() -> error = FinanceText.errorNoAccount()
+
       else -> {
         val acc = when {
           !mayHaveAccount(kind, category) -> null
@@ -263,7 +270,8 @@ private fun AddOperationForm(
             category,
             acc,
             day.toString(),
-            comment.trim().ifEmpty { null })
+            comment.trim().ifEmpty { null },
+          ),
         )
         amount = ""
         date = today().toString()
@@ -281,7 +289,7 @@ private fun AddOperationForm(
       kind = it
       category = categories.firstFor(it)
       error = null
-    }
+    },
   )
   FieldsRow(minItemWidth = 160.dp) {
     BerillTextField(
@@ -294,14 +302,15 @@ private fun AddOperationForm(
       singleLine = true,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       modifier = Modifier.fillMaxWidth(),
-      onSubmit = { submit() }
+      onSubmit = { submit() },
     )
     DateTextField(
       date,
       { date = it },
       FinanceText.date(),
       isError = date.toDateOrNull() == null,
-      onSubmit = { submit() })
+      onSubmit = { submit() },
+    )
   }
   DropdownField(
     FinanceText.category(),
@@ -309,7 +318,7 @@ private fun AddOperationForm(
     category,
     { FinanceText.categoryLabel(it) },
     { category = it },
-    Modifier.fillMaxWidth()
+    Modifier.fillMaxWidth(),
   )
   if (mayHaveAccount(kind, category)) {
     val options = if (needsAccount(kind)) accounts else listOf(NO_ACCOUNT) + accounts
@@ -319,7 +328,7 @@ private fun AddOperationForm(
       account?.takeIf { it in options } ?: options.firstOrNull(),
       { it },
       { account = it },
-      Modifier.fillMaxWidth()
+      Modifier.fillMaxWidth(),
     )
   }
   BerillTextField(
@@ -328,7 +337,7 @@ private fun AddOperationForm(
     label = { Text(FinanceText.comment(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
     modifier = Modifier.fillMaxWidth(),
-    onSubmit = { submit() }
+    onSubmit = { submit() },
   )
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
   Button(onClick = { submit() }) { Text(FinanceText.save()) }

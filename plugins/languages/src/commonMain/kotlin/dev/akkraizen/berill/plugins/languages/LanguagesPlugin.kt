@@ -5,16 +5,19 @@ import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.runtime.Composable
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.Capability
+import dev.akkraizen.berill.api.CollectionSearchSource
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPage
 import dev.akkraizen.berill.plugins.languages.i18n.LanguagesText
+import dev.akkraizen.berill.plugins.languages.mcp.LanguagesMcp
 import dev.akkraizen.berill.plugins.languages.ui.DictionaryScreen
 import dev.akkraizen.berill.plugins.languages.ui.LanguagesSettings
 import dev.akkraizen.berill.plugins.languages.ui.OverviewPage
 import dev.akkraizen.berill.plugins.languages.widgets.languagesWidgets
 
 object LanguagesPlugin : BerillPlugin {
-  override fun provides(ctx: dev.akkraizen.berill.api.PluginContext): List<dev.akkraizen.berill.api.Capability> = baseProvides(ctx) + dev.akkraizen.berill.plugins.languages.mcp.LanguagesMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + LanguagesMcp(ctx)
 
   const val REVIEWS = "lang_reviews"
   const val WORDS = "lang_words"
@@ -47,10 +50,14 @@ object LanguagesPlugin : BerillPlugin {
     },
     PluginPage(PAGE_DICTIONARY, LanguagesText.dictionary, Icons.Outlined.MenuBook) { ctx ->
       DictionaryScreen(ctx)
-    }
+    },
   )
 
-  private fun baseProvides(ctx: PluginContext): List<dev.akkraizen.berill.api.Capability> = listOf(dev.akkraizen.berill.api.CollectionSearchSource(ctx, LESSONS, { title }, { "lesson:$it" }))
+  private fun baseProvides(ctx: PluginContext): List<Capability> = listOf(
+    CollectionSearchSource(ctx, LESSONS, {
+      title
+    }, { "lesson:$it" }),
+  )
 
   override fun widgets(ctx: PluginContext) = languagesWidgets(ctx)
 }

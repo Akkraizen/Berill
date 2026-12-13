@@ -22,7 +22,7 @@ internal class NavEntry(
   val children: List<NavEntry> = emptyList(),
   val open: Boolean = false,
   val expanded: Boolean = false,
-  val onToggle: () -> Unit = {}
+  val onToggle: () -> Unit = {},
 )
 
 internal class NavModel(val top: List<NavEntry>, val sections: List<NavEntry>, val bottom: List<NavEntry>)
@@ -32,16 +32,15 @@ internal fun navModel(
   current: Destination,
   plugins: List<BerillPlugin>,
   expandedSections: Set<String> = emptySet(),
-  toggleSection: (String) -> Unit = {}
+  toggleSection: (String) -> Unit = {},
 ): NavModel {
-  fun tab(t: Tab) =
-    NavEntry(
-      "tab:${t.name}",
-      t.title,
-      t.icon,
-      current.tab == t && current !is Destination.PluginSettings,
-      onClick = { core.nav.selectTab(t) }
-    )
+  fun tab(t: Tab) = NavEntry(
+    "tab:${t.name}",
+    t.title,
+    t.icon,
+    current.tab == t && current !is Destination.PluginSettings,
+    onClick = { core.nav.selectTab(t) },
+  )
   return NavModel(
     top = listOf(tab(Tab.Home), tab(Tab.Notes)),
     sections = plugins.map { p ->
@@ -62,33 +61,36 @@ internal fun navModel(
             pg.title(),
             pg.icon,
             selected = page == pg.id,
-            onClick = { core.nav.openSection(p.id, pg.id) }
+            onClick = { core.nav.openSection(p.id, pg.id) },
           )
         },
         open = active,
         expanded = key in expandedSections,
-        onToggle = { toggleSection(key) }
+        onToggle = { toggleSection(key) },
       )
     },
-    bottom = listOf(tab(Tab.Settings))
+    bottom = listOf(tab(Tab.Settings)),
   )
 }
 
-internal fun titleOf(current: Destination, plugins: List<BerillPlugin>): String =
-  when (current) {
-    is Destination.Plugin ->
-      plugins
-        .firstOrNull { it.id == current.id }
-        ?.let { p ->
-          val page = p.pages.firstOrNull { it.id == resolvePage(p, current.page) }
-          if (page == null) p.title else "${p.title} · ${page.title()}"
-        } ?: CoreText.section()
+internal fun titleOf(current: Destination, plugins: List<BerillPlugin>): String = when (current) {
+  is Destination.Plugin ->
+    plugins
+      .firstOrNull { it.id == current.id }
+      ?.let { p ->
+        val page = p.pages.firstOrNull { it.id == resolvePage(p, current.page) }
+        if (page == null) {
+          p.title
+        } else {
+          "${p.title} · ${page.title()}"
+        }
+      } ?: CoreText.section()
 
-    is Destination.PluginSettings ->
-      CoreText.sectionSettingsTitle(plugins.firstOrNull { it.id == current.id }?.title ?: CoreText.sectionLower())()
+  is Destination.PluginSettings ->
+    CoreText.sectionSettingsTitle(plugins.firstOrNull { it.id == current.id }?.title ?: CoreText.sectionLower())()
 
-    is Destination.SettingsSection ->
-      SettingsPage.byId(current.id)?.let { "${CoreText.settings()} · ${it.title}" } ?: CoreText.settings()
+  is Destination.SettingsSection ->
+    SettingsPage.byId(current.id)?.let { "${CoreText.settings()} · ${it.title}" } ?: CoreText.settings()
 
-    else -> current.tab?.title ?: "Berill"
-  }
+  else -> current.tab?.title ?: "Berill"
+}

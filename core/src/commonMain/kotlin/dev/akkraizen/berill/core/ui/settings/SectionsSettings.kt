@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import dev.akkraizen.berill.api.ui.interaction.mouseScrollable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FilledTonalButton
@@ -34,6 +33,7 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.dialogs.ConfirmDialog
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.interaction.mouseScrollable
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.plugin.PluginScope
 import dev.akkraizen.berill.core.ui.CoreText
@@ -44,7 +44,8 @@ internal fun InstalledPlugins(core: BerillCore) {
   val enabled by core.plugins.enabled.collectAsState()
   var removing by remember { mutableStateOf<BerillPlugin?>(null) }
 
-  if (installed.isEmpty()) EmptyHint(CoreText.noSectionsInstalled())
+  if (installed.isEmpty())
+    EmptyHint(CoreText.noSectionsInstalled())
   installed.forEach { p ->
     val on = enabled.any { it.id == p.id }
     PluginRow(p) {
@@ -57,7 +58,7 @@ internal fun InstalledPlugins(core: BerillCore) {
         Icon(
           BerillIcons.Delete,
           contentDescription = CoreText.removeSectionOf(p.title)(),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -65,7 +66,7 @@ internal fun InstalledPlugins(core: BerillCore) {
   Text(
     CoreText.sectionsHint(),
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 
   removing?.let { p ->
@@ -73,7 +74,7 @@ internal fun InstalledPlugins(core: BerillCore) {
       title = CoreText.removeSectionTitle(p.title)(),
       text = CoreText.removeSectionText(),
       onConfirm = { core.plugins.uninstall(p.id) },
-      onDismiss = { removing = null }
+      onDismiss = { removing = null },
     )
   }
 }
@@ -100,12 +101,12 @@ private fun PluginRow(p: BerillPlugin, actions: @Composable () -> Unit) {
   Row(
     Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Surface(
       shape = MaterialTheme.shapes.small,
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.size(40.dp)
+      modifier = Modifier.size(40.dp),
     ) {
       Box(contentAlignment = Alignment.Center) {
         Ic(p.icon, tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -118,7 +119,7 @@ private fun PluginRow(p: BerillPlugin, actions: @Composable () -> Unit) {
           p.description,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 2
+          maxLines = 2,
         )
     }
     Row(verticalAlignment = Alignment.CenterVertically) { actions() }
@@ -131,12 +132,15 @@ internal fun PluginSettingsScreen(core: BerillCore, pluginId: String) {
   val enabled by core.plugins.enabled.collectAsState()
   Column(
     Modifier.fillMaxSize().mouseScrollable(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     when {
       plugin == null -> EmptyHint(CoreText.sectionMissing())
+
       enabled.none { it.id == plugin.id } -> EmptyHint(CoreText.sectionDisabledSettingsHint())
+
       !plugin.hasSettings -> EmptyHint(CoreText.sectionNoSettings())
+
       else -> {
         PluginScope(plugin) { plugin.Settings(core.plugins.context(plugin)) }
       }

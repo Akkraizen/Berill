@@ -13,8 +13,10 @@ import dev.akkraizen.berill.api.*
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.formatRub
+import dev.akkraizen.berill.api.ui.selection.DropdownField
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.finance.data.*
+import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
 import dev.akkraizen.berill.plugins.finance.i18n.pluginI18n
 import kotlinx.datetime.LocalDate
 
@@ -72,7 +74,7 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
           )
           FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(
-              onClick = { rules.save(item.id, item.value.copy(enabled = !item.value.enabled)) }
+              onClick = { rules.save(item.id, item.value.copy(enabled = !item.value.enabled)) },
             ) {
               Icon(
                 if (item.value.enabled) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
@@ -85,7 +87,7 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
             TextButton(
               onClick = { rules.delete(item.id) },
               colors =
-                ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+              ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
               Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(20.dp))
               Spacer(Modifier.width(6.dp))
@@ -121,8 +123,8 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text(
-                dev.akkraizen.berill.plugins.finance.i18n.FinanceText.categoryLabel(
-                  item.value.category
+                FinanceText.categoryLabel(
+                  item.value.category,
                 ),
                 style = MaterialTheme.typography.titleSmall,
               )
@@ -135,7 +137,7 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
             IconButton(
               onClick = { limits.delete(item.id) },
               colors =
-                IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error),
+              IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
               Icon(Icons.Outlined.DeleteOutline, automationText("delete"))
             }
@@ -144,8 +146,8 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
             progress = { (spent / item.value.amount).toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(),
             color =
-              if (spent > item.value.amount) MaterialTheme.colorScheme.error
-              else MaterialTheme.colorScheme.primary,
+            if (spent > item.value.amount) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.primary,
             drawStopIndicator = {},
           )
         }
@@ -174,11 +176,11 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
       title = { Text(automationText("budget")) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          dev.akkraizen.berill.api.ui.selection.DropdownField(
+          DropdownField(
             automationText("category"),
             categories[EXPENSE].orEmpty(),
             category.takeIf { it.isNotBlank() },
-            { dev.akkraizen.berill.plugins.finance.i18n.FinanceText.categoryLabel(it) },
+            { FinanceText.categoryLabel(it) },
             { category = it },
           )
           OutlinedTextField(
@@ -194,8 +196,8 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
       confirmButton = {
         FilledTonalButton(
           enabled =
-            category.isNotBlank() &&
-              (amount.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0) > 0.0,
+          category.isNotBlank() &&
+            (amount.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0) > 0.0,
           onClick = {
             limits.save(
               category.trim(),
@@ -209,7 +211,7 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
       },
       dismissButton = {
         TextButton(onClick = { budgetDialog = false }) {
-          Text(dev.akkraizen.berill.plugins.finance.i18n.FinanceText.cancel())
+          Text(FinanceText.cancel())
         }
       },
     )

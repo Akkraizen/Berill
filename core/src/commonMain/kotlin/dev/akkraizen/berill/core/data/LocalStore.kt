@@ -2,8 +2,8 @@ package dev.akkraizen.berill.core.data
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
-import dev.akkraizen.berill.core.db.Record
 import dev.akkraizen.berill.core.db.BerillDatabase
+import dev.akkraizen.berill.core.db.Record
 import dev.akkraizen.berill.core.sync.ConflictChoice
 import dev.akkraizen.berill.core.sync.ConflictJournal
 import dev.akkraizen.berill.protocol.Collections
@@ -22,14 +22,25 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Clock
 
-data class DraftMergeResult(val record: SyncRecord?, val baseline: SyncRecord?, val conflictId: String?, val fields: Set<String> = emptySet(), val deletion: Boolean = false)
+data class DraftMergeResult(
+  val record: SyncRecord?,
+  val baseline: SyncRecord?,
+  val conflictId: String?,
+  val fields: Set<String> = emptySet(),
+  val deletion: Boolean = false,
+)
 
 data class PendingDeletion(val collection: String, val id: String, val stamp: String)
 
-class LocalStore(private val db: BerillDatabase, private val clock: HybridClock, private val index: SearchIndex? = null) {
+class LocalStore(
+  private val db: BerillDatabase,
+  private val clock: HybridClock,
+  private val index: SearchIndex? = null,
+) {
   private val q = db.recordsQueries
   private val json = Json { ignoreUnknownKeys = true }
   val conflicts = ConflictJournal(::meta, ::setMeta)
@@ -37,9 +48,11 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
 
   init {
     // Earlier versions kept a base snapshot of every synced record; only unsent changes need one.
-    if (q.getMeta(BASES_CLEANED).executeAsOneOrNull() == null) {
-      db.transaction { q.deleteCleanBases(); q.setMeta(BASES_CLEANED, "1") }
-    }
+    if (q.getMeta(BASES_CLEANED).executeAsOneOrNull() == null)
+      db.transaction {
+        q.deleteCleanBases()
+        q.setMeta(BASES_CLEANED, "1")
+      }
     // Databases from before the search index get it built once.
     if (index != null && q.getMeta(SEARCH_INDEXED).executeAsOneOrNull() == null) {
       db.transaction {
@@ -56,7 +69,9 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
    */
   fun search(query: String, collections: Set<String>? = null, limit: Int = 100): List<SyncRecord>? {
     val index = index ?: return null
-    return index.search(query, collections, limit).mapNotNull { (collection, id) -> get(collection, id)?.takeUnless { it.deleted } }
+    return index.search(query, collections, limit).mapNotNull { (collection, id) ->
+      get(collection, id)?.takeUnless { it.deleted }
+    }
   }
 
   private val _localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
@@ -91,10 +106,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       rows.associate { it.collection to it.total }
     }
 
-  fun get(
-    collection: String,
-    id: String
-  ): SyncRecord? = q.selectOne(collection, id).executeAsOneOrNull()?.let(::toRecord)
+  fun get(collection: String, id: String): SyncRecord? =
+    q.selectOne(collection, id).executeAsOneOrNull()?.let(::toRecord)
 
   fun list(collection: String): List<SyncRecord> = q.selectByCollection(collection).executeAsList().map(::toRecord)
 
@@ -103,7 +116,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       val row = q.selectOne(collection, id).executeAsOneOrNull()
       val current = row?.let(::toRecord) ?: SyncRecord(collection, id)
       val changed = fields.filter { (k, v) -> current.fields[k] != v || current.deleted }
-      if (changed.isEmpty()) return@transaction
+      if (changed.isEmpty())
+        return@transaction
       val stamp = stampFor(current, changed.keys)
       val patch = SyncRecord(collection, id, JsonObject(changed), changed.keys.associateWith { stamp })
       write(current.mergeWith(patch), dirty = true, version = (row?.version ?: 0) + 1)
@@ -116,13 +130,16 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
     db.transaction {
       val row = q.selectOne(collection, id).executeAsOneOrNull() ?: return@transaction
       val current = toRecord(row)
-      if (current.deleted || current.fields[field] != expected || expected == value) return@transaction
+      if (current.deleted || current.fields[field] != expected || expected == value)
+        return@transaction
       current.latestClock?.let(clock::observe)
-      val patch = SyncRecord(collection, id, JsonObject(mapOf(field to value)), mapOf(field to stampFor(current, setOf(field))))
+      val patch =
+        SyncRecord(collection, id, JsonObject(mapOf(field to value)), mapOf(field to stampFor(current, setOf(field))))
       write(current.mergeWith(patch), dirty = true, version = row.version + 1)
       updated = true
     }
-    if (updated) changed(setOf(collection))
+    if (updated)
+      changed(setOf(collection))
     return updated
   }
 
@@ -131,7 +148,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
     db.transaction {
       val row = q.selectOne(collection, id).executeAsOneOrNull() ?: return@transaction
       val current = toRecord(row)
-      if (current.deleted) return@transaction
+      if (current.deleted)
+        return@transaction
       val stamp = stampFor(current, current.clocks.keys)
       write(current.copy(deletedAt = stamp), dirty = true, version = row.version + 1)
       deletion = PendingDeletion(collection, id, stamp)
@@ -149,9 +167,15 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       for (item in batch) {
         val row = q.selectOne(item.collection, item.id).executeAsOneOrNull() ?: continue
         val current = toRecord(row)
-        if (!current.deleted || current.deletedAt != item.stamp) continue
+        if (!current.deleted || current.deletedAt != item.stamp)
+          continue
         val stamp = stampFor(current, current.clocks.keys)
-        write(current.copy(clocks = current.fields.keys.associateWith { stamp }), dirty = true, version = row.version + 1)
+        write(
+          current.copy(clocks = current.fields.keys.associateWith { stamp }),
+          dirty = true,
+          version =
+          row.version + 1,
+        )
       }
     }
     dismissDeletions(batch)
@@ -164,7 +188,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
         val current = toRecord(row)
         val stamp = stampFor(current, current.clocks.keys)
         var next = current.copy(clocks = current.fields.keys.associateWith { stamp })
-        if (current.deleted) next = next.copy(deletedAt = clock.stampAbove(listOf(stamp)))
+        if (current.deleted)
+          next = next.copy(deletedAt = clock.stampAbove(listOf(stamp)))
         write(next, dirty = true, version = row.version + 1)
       }
     }
@@ -190,7 +215,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
 
   fun purgeExpired(now: Long, keepMillis: Long = TRASH_KEEP_MILLIS): Int {
     val expired = expiredDeleted(now, keepMillis)
-    if (expired.isNotEmpty()) purgeDeleted(expired)
+    if (expired.isNotEmpty())
+      purgeDeleted(expired)
     return expired.size
   }
 
@@ -206,15 +232,33 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       for (record in records) {
         val row = q.selectOne(record.collection, record.id).executeAsOneOrNull() ?: continue
         val current = toRecord(row)
-        if (!current.deleted || current.deletedAt != record.deletedAt) continue
+        if (!current.deleted || current.deletedAt != record.deletedAt)
+          continue
         current.latestClock?.let(clock::observe)
         val stamp = stampFor(current, current.clocks.keys)
         val fields = current.fields.mapValues { JsonNull } + (PURGED to JsonPrimitive(true))
-        write(current.copy(fields = JsonObject(fields), clocks = fields.keys.associateWith { stamp }, deletedAt = clock.stampAbove(listOf(stamp))),
-          dirty = true, version = row.version + 1)
-        setMeta(baseKey(record.collection, record.id), json.encodeToString(SyncRecord.serializer(), get(record.collection, record.id)!!))
+        write(
+          current.copy(
+            fields = JsonObject(fields),
+            clocks = fields.keys.associateWith {
+              stamp
+            },
+            deletedAt = clock.stampAbove(listOf(stamp)),
+          ),
+          dirty = true,
+          version = row.version + 1,
+        )
+        setMeta(
+          baseKey(record.collection, record.id),
+          json.encodeToString(SyncRecord.serializer(), get(record.collection, record.id)!!),
+        )
         conflicts.forget(record.collection, record.id)
-        _pendingDeletions.update { pending -> pending.filterNot { it.collection == record.collection && it.id == record.id } }
+        _pendingDeletions.update { pending ->
+          pending.filterNot {
+            it.collection == record.collection &&
+              it.id == record.id
+          }
+        }
       }
     }
     conflicts.reload()
@@ -234,12 +278,17 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       for (row in q.selectDirty().executeAsList()) {
         val record = toRecord(row)
         // Successors of future stamps the server already has (see HybridClock.stampAbove) stay as they are.
-        val base = meta(baseKey(record.collection, record.id))?.let { json.decodeFromString(SyncRecord.serializer(), it) }
-        val known = (base?.clocks?.values.orEmpty() + listOfNotNull(base?.deletedAt)).mapNotNull { HybridClock.decode(it)?.first }.toSet()
+        val base = meta(baseKey(record.collection, record.id))?.let {
+          json.decodeFromString(SyncRecord.serializer(), it)
+        }
+        val known = (base?.clocks?.values.orEmpty() + listOfNotNull(base?.deletedAt)).mapNotNull {
+          HybridClock.decode(it)?.first
+        }.toSet()
         fun ownFuture(stamp: String) = clock.isFromFuture(stamp) && HybridClock.decode(stamp)?.first !in known
         val future = record.clocks.filterValues(::ownFuture).keys
         val futureDeletion = record.deletedAt?.let(::ownFuture) == true
-        if (future.isEmpty() && !futureDeletion) continue
+        if (future.isEmpty() && !futureDeletion)
+          continue
         val stamp = clock.tick()
         val next = record.copy(
           clocks = record.clocks + future.associateWith { stamp },
@@ -255,7 +304,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
   fun dirty(): List<Pair<SyncRecord, Long>> = q.selectDirty().executeAsList().map { toRecord(it) to it.version }
 
   fun applyRemote(records: List<SyncRecord>) {
-    if (records.isEmpty()) return
+    if (records.isEmpty())
+      return
     db.transaction {
       for (remote in records) {
         remote.latestClock?.let(clock::observe)
@@ -263,7 +313,9 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
         val local = row?.let(::toRecord)
         val merged = local?.mergeWith(remote) ?: remote
         if (remote.collection != Collections.SETTINGS && row?.dirty == 1L && local != null) {
-          val base = meta(baseKey(remote.collection, remote.id))?.let { json.decodeFromString(SyncRecord.serializer(), it) }
+          val base = meta(baseKey(remote.collection, remote.id))?.let {
+            json.decodeFromString(SyncRecord.serializer(), it)
+          }
           conflicts.capture(local, remote, merged, base)
         }
         write(merged, dirty = row?.dirty == 1L, version = row?.version ?: 0)
@@ -288,7 +340,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       val row = q.selectOne(record.collection, record.id).executeAsOneOrNull()
       q.markClean(record.collection, record.id, version)
       // A clean record needs no base snapshot: the record itself is what the server has.
-      if (row?.version == version) q.deleteMeta(baseKey(record.collection, record.id))
+      if (row?.version == version)
+        q.deleteMeta(baseKey(record.collection, record.id))
     }
   }
 
@@ -298,7 +351,13 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
 
   private fun baseKey(collection: String, id: String) = "sync.base.$collection/$id"
 
-  fun mergeDraft(collection: String, id: String, base: SyncRecord?, desired: JsonObject, existingConflict: String? = null): DraftMergeResult {
+  fun mergeDraft(
+    collection: String,
+    id: String,
+    base: SyncRecord?,
+    desired: JsonObject,
+    existingConflict: String? = null,
+  ): DraftMergeResult {
     var result = DraftMergeResult(null, base, existingConflict)
     var wrote = false
     db.transaction {
@@ -311,25 +370,44 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
         return@transaction
       }
       current.latestClock?.let(clock::observe)
-      val collision = delta.keys.filter { current.fields[it] != base?.fields?.get(it) && current.fields[it] != desired[it] }.toSet()
+      val collision = delta.keys.filter {
+        current.fields[it] != base?.fields?.get(it) &&
+          current.fields[it] != desired[it]
+      }.toSet()
       val deletion = row != null && current.deleted
-      val safe = if (deletion) emptyMap() else delta.filter { (key, value) -> key !in collision && current.fields[key] != value }
+      val safe = if (deletion) emptyMap() else delta.filter { (key, value) ->
+        key !in collision &&
+          current.fields[key] != value
+      }
       var merged = current
       if (safe.isNotEmpty()) {
         val patch = safe + desired.filterKeys { it == "updatedAt" }
         val stamp = stampFor(current, patch.keys)
-        merged = current.copy(fields = JsonObject(current.fields + patch), clocks = current.clocks + patch.keys.associateWith { stamp })
+        merged =
+          current.copy(
+            fields = JsonObject(current.fields + patch),
+            clocks =
+            current.clocks + patch.keys.associateWith { stamp },
+          )
         write(merged, dirty = true, version = (row?.version ?: 0) + 1)
         wrote = true
       }
       if (collision.isNotEmpty() || deletion) {
         val stamp = stampFor(merged, desired.keys)
-        val local = merged.copy(fields = JsonObject(merged.fields + desired), clocks = merged.clocks + desired.keys.associateWith { stamp }, deletedAt = null)
+        val local = merged.copy(
+          fields = JsonObject(merged.fields + desired),
+          clocks =
+          merged.clocks + desired.keys.associateWith { stamp },
+          deletedAt = null,
+        )
         val conflictId = conflicts.draft(existingConflict, local, current, merged, collision.toList(), deletion)
         val baselineFields = merged.fields.toMutableMap()
         val baselineClocks = merged.clocks.toMutableMap()
         collision.forEach { key ->
-          if (base?.fields?.containsKey(key) == true) baselineFields[key] = base.fields.getValue(key) else baselineFields.remove(key)
+          if (base?.fields?.containsKey(key) == true)
+            baselineFields[key] = base.fields.getValue(key)
+          else
+            baselineFields.remove(key)
           base?.clocks?.get(key)?.let { baselineClocks[key] = it } ?: baselineClocks.remove(key)
         }
         val baseline = if (deletion) base else merged.copy(fields = JsonObject(baselineFields), clocks = baselineClocks)
@@ -340,7 +418,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       }
     }
     conflicts.reload()
-    if (wrote) changed(setOf(collection))
+    if (wrote)
+      changed(setOf(collection))
     return result
   }
 
@@ -356,7 +435,8 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
         val fresh = if (conflict.deletion) current.sameContentAs(conflict.merged) else conflict.fields.all {
           current.fields[it] == conflict.merged.fields[it] && current.clocks[it] == conflict.merged.clocks[it]
         } && current.deleted == conflict.merged.deleted
-        if (!fresh) return@transaction
+        if (!fresh)
+          return@transaction
         val selected = if (choice == ConflictChoice.LOCAL) conflict.local else conflict.remote
         current.latestClock?.let(clock::observe)
         conflict.local.latestClock?.let(clock::observe)
@@ -366,53 +446,80 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
         val fields = keys.associateWith { selected.fields[it] ?: JsonNull }.toMutableMap()
         if (!selected.deleted) {
           val timestamp = current.fields["updatedAt"] as? JsonPrimitive
-          if (timestamp != null && !timestamp.isString && timestamp.content.toLongOrNull() != null) fields["updatedAt"] = JsonPrimitive(kotlin.time.Clock.System.now().toEpochMilliseconds())
+          if (timestamp != null && !timestamp.isString && timestamp.content.toLongOrNull() != null)
+            fields["updatedAt"] = JsonPrimitive(Clock.System.now().toEpochMilliseconds())
           val flag = current.fields["dirty"] as? JsonPrimitive
-          if (flag != null && !flag.isString && flag.content in setOf("true", "false")) fields["dirty"] = JsonPrimitive(true)
+          if (flag != null && !flag.isString && flag.content in setOf("true", "false"))
+            fields["dirty"] = JsonPrimitive(true)
         }
-        val next = current.copy(fields = JsonObject(current.fields + fields), clocks = current.clocks + fields.keys.associateWith { stamp },
-          deletedAt = if (conflict.deletion) { if (selected.deleted) stamp else null } else current.deletedAt)
+        val next = current.copy(
+          fields = JsonObject(current.fields + fields),
+          clocks =
+          current.clocks + fields.keys.associateWith { stamp },
+          deletedAt = if (conflict.deletion) {
+            if (selected.deleted)
+              stamp
+            else
+              null
+          } else current.deletedAt,
+        )
         write(next, dirty = true, version = row.version + 1)
       }
       conflicts.remove(id)
       resolved = true
     }
     conflicts.reload()
-    if (resolved) changed(null)
+    if (resolved)
+      changed(null)
     return resolved
   }
 
   fun createIfAbsent(collection: String, id: String, fields: JsonObject): Boolean {
     var created = false
     db.transaction {
-      if (q.selectOne(collection, id).executeAsOneOrNull() != null) return@transaction
+      if (q.selectOne(collection, id).executeAsOneOrNull() != null)
+        return@transaction
       val stamp = clock.tick()
       write(SyncRecord(collection, id, fields, fields.keys.associateWith { stamp }), dirty = true, version = 1)
       created = true
     }
-    if (created) changed(setOf(collection))
+    if (created)
+      changed(setOf(collection))
     return created
   }
 
-  fun mutateIfCurrent(collection: String, id: String, expected: JsonObject, patch: JsonObject?, delete: Boolean): Boolean {
+  fun mutateIfCurrent(
+    collection: String,
+    id: String,
+    expected: JsonObject,
+    patch: JsonObject?,
+    delete: Boolean,
+  ): Boolean {
     var updated = false
     var deletion: PendingDeletion? = null
     db.transaction {
       val row = q.selectOne(collection, id).executeAsOneOrNull() ?: return@transaction
       val current = toRecord(row)
-      if (current.deleted || current.fields != expected) return@transaction
+      if (current.deleted || current.fields != expected)
+        return@transaction
       current.latestClock?.let(clock::observe)
       val stamp = stampFor(current, current.clocks.keys)
       val next = if (delete) current.copy(deletedAt = stamp) else {
         val changed = patch.orEmpty().filter { (key, value) -> current.fields[key] != value }
-        current.copy(fields = JsonObject(current.fields + changed), clocks = current.clocks + changed.keys.associateWith { stamp })
+        current.copy(
+          fields = JsonObject(current.fields + changed),
+          clocks =
+          current.clocks + changed.keys.associateWith { stamp },
+        )
       }
       write(next, dirty = true, version = row.version + 1)
-      if (delete) deletion = PendingDeletion(collection, id, stamp)
+      if (delete)
+        deletion = PendingDeletion(collection, id, stamp)
       updated = true
     }
     deletion?.let { item -> _pendingDeletions.update { it + item } }
-    if (updated) changed(setOf(collection))
+    if (updated)
+      changed(setOf(collection))
     return updated
   }
 
@@ -436,19 +543,18 @@ class LocalStore(private val db: BerillDatabase, private val clock: HybridClock,
       deleted_at = r.deletedAt,
       is_deleted = if (r.deleted) 1 else 0,
       dirty = if (dirty) 1 else 0,
-      version = version
+      version = version,
     )
     index?.update(r)
   }
 
-  private fun toRecord(row: Record) =
-    SyncRecord(
-      collection = row.collection,
-      id = row.id,
-      fields = json.decodeFromString(JsonObject.serializer(), row.fields),
-      clocks = json.decodeFromString(clocksSerializer, row.clocks),
-      deletedAt = row.deleted_at
-    )
+  private fun toRecord(row: Record) = SyncRecord(
+    collection = row.collection,
+    id = row.id,
+    fields = json.decodeFromString(JsonObject.serializer(), row.fields),
+    clocks = json.decodeFromString(clocksSerializer, row.clocks),
+    deletedAt = row.deleted_at,
+  )
 
   private companion object {
     /** Marks a deleted record whose content was erased from the trash; the tombstone stays for sync. */

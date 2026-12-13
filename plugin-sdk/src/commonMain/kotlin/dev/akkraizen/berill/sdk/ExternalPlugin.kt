@@ -90,18 +90,12 @@ val SdkJson: Json = Json {
   encodeDefaults = true
 }
 
-class TypedCollection<T>(
-  private val data: HostData,
-  val name: String,
-  private val serializer: KSerializer<T>
-) {
+class TypedCollection<T>(private val data: HostData, val name: String, private val serializer: KSerializer<T>) {
   fun get(id: String): T? = data.get(name, id)?.let { decode(it) }
 
-  fun all(): List<Pair<String, T>> =
-    data.list(name).mapNotNull { r -> decode(r.fields)?.let { r.id to it } }
+  fun all(): List<Pair<String, T>> = data.list(name).mapNotNull { r -> decode(r.fields)?.let { r.id to it } }
 
-  fun save(id: String, value: T) =
-    data.put(name, id, SdkJson.encodeToJsonElement(serializer, value).jsonObject)
+  fun save(id: String, value: T) = data.put(name, id, SdkJson.encodeToJsonElement(serializer, value).jsonObject)
 
   fun delete(id: String) = data.delete(name, id)
 

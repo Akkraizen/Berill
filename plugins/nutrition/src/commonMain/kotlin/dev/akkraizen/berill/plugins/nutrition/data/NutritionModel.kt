@@ -2,10 +2,11 @@ package dev.akkraizen.berill.plugins.nutrition.data
 
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.plugins.nutrition.NutritionPlugin
-import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Serializable
 data class FoodEntry(
@@ -19,7 +20,7 @@ data class FoodEntry(
   val fat100: Double = 0.0,
   val carbs100: Double = 0.0,
   val code: String? = null,
-  val createdAt: Long = 0
+  val createdAt: Long = 0,
 ) {
   val kcal: Double
     get() = kcal100 * grams / 100
@@ -50,7 +51,7 @@ data class Product(
   val code: String? = null,
   val image: String? = null,
   val servingGrams: Double? = null,
-  val defaultGrams: Double = 100.0
+  val defaultGrams: Double = 100.0,
 ) {
   fun toEntry(date: String, meal: String, grams: Double, createdAt: Long) = FoodEntry(
     date = date,
@@ -63,7 +64,7 @@ data class Product(
     fat100 = fat100,
     carbs100 = carbs100,
     code = code,
-    createdAt = createdAt
+    createdAt = createdAt,
   )
 }
 
@@ -75,13 +76,12 @@ const val MEAL_DINNER = "dinner"
 const val MEAL_SNACK = "snack"
 val MEALS = listOf(MEAL_BREAKFAST, MEAL_LUNCH, MEAL_DINNER, MEAL_SNACK)
 
-fun mealByHour(hour: Int): String =
-  when (hour) {
-    in 4..10 -> MEAL_BREAKFAST
-    in 11..15 -> MEAL_LUNCH
-    in 18..22 -> MEAL_DINNER
-    else -> MEAL_SNACK
-  }
+fun mealByHour(hour: Int): String = when (hour) {
+  in 4..10 -> MEAL_BREAKFAST
+  in 11..15 -> MEAL_LUNCH
+  in 18..22 -> MEAL_DINNER
+  else -> MEAL_SNACK
+}
 
 const val SEX_MALE = "male"
 const val SEX_FEMALE = "female"
@@ -100,7 +100,7 @@ data class Profile(
   val weightKg: Double = 75.0,
   val activity: Double = 1.375,
   val goal: String = GOAL_MAINTAIN,
-  val rateKg: Double = 0.5
+  val rateKg: Double = 0.5,
 )
 
 @Serializable
@@ -109,7 +109,7 @@ data class Targets(
   val protein: Int? = null,
   val fat: Int? = null,
   val carbs: Int? = null,
-  val waterMl: Int? = null
+  val waterMl: Int? = null,
 )
 
 data class Norm(
@@ -119,7 +119,7 @@ data class Norm(
   val protein: Int,
   val fat: Int,
   val carbs: Int,
-  val waterMl: Int
+  val waterMl: Int,
 )
 
 private const val KCAL_PER_KG_WEEK = 1100.0
@@ -141,21 +141,18 @@ fun computeNorm(p: Profile, weightKg: Double): Norm {
   return Norm(bmr.roundToInt(), tdee.roundToInt(), kcal, protein, fat, carbs, water)
 }
 
-fun Norm.withOverrides(t: Targets) =
-  copy(
-    kcal = t.kcal ?: kcal,
-    protein = t.protein ?: protein,
-    fat = t.fat ?: fat,
-    carbs = t.carbs ?: carbs,
-    waterMl = t.waterMl ?: waterMl
-  )
+fun Norm.withOverrides(t: Targets) = copy(
+  kcal = t.kcal ?: kcal,
+  protein = t.protein ?: protein,
+  fat = t.fat ?: fat,
+  carbs = t.carbs ?: carbs,
+  waterMl = t.waterMl ?: waterMl,
+)
 
 private fun roundTo10(v: Double): Int = (v / 10).roundToInt() * 10
 
-fun latestWeight(
-  weights: List<WeightEntry>,
-  profile: Profile
-): Double = weights.maxByOrNull { it.date }?.kg ?: profile.weightKg
+fun latestWeight(weights: List<WeightEntry>, profile: Profile): Double =
+  weights.maxByOrNull { it.date }?.kg ?: profile.weightKg
 
 data class Totals(val kcal: Double = 0.0, val protein: Double = 0.0, val fat: Double = 0.0, val carbs: Double = 0.0) {
   operator fun plus(e: FoodEntry) = Totals(kcal + e.kcal, protein + e.protein, fat + e.fat, carbs + e.carbs)
@@ -166,7 +163,7 @@ fun List<FoodEntry>.totals(): Totals = fold(Totals()) { acc, e -> acc + e }
 fun formatNum(value: Double, decimals: Int = 1): String {
   var f = 1.0
   repeat(decimals) { f *= 10 }
-  val r = kotlin.math.round(value * f) / f
+  val r = round(value * f) / f
   return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString()
 }
 

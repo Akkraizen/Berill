@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,7 +26,10 @@ internal val LocalNoteEditorSlot = staticCompositionLocalOf<NoteEditorSlot?> { n
 @Composable
 private fun Editor(core: BerillCore, id: String, showBack: Boolean) {
   val slot = LocalNoteEditorSlot.current
-  if (slot != null && slot.id == id) slot.render(showBack) else NoteEditor(core, id, showBack)
+  if (slot != null && slot.id == id)
+    slot.render(showBack)
+  else
+    NoteEditor(core, id, showBack)
 }
 
 @Composable
@@ -42,7 +45,7 @@ internal fun NotesScreen(core: BerillCore, openedId: String?, twoPane: Boolean) 
             Text(
               CoreText.selectOrCreateNote(),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.align(Alignment.Center)
+              modifier = Modifier.align(Alignment.Center),
             )
           } else {
             Editor(core, id, showBack = false)
@@ -51,9 +54,11 @@ internal fun NotesScreen(core: BerillCore, openedId: String?, twoPane: Boolean) 
       }
     }
   } else {
-
     AnimatedRoute(openedId) { id ->
-      if (id == null) NotesList(core, null) else Editor(core, id, showBack = true)
+      if (id == null)
+        NotesList(core, null)
+      else
+        Editor(core, id, showBack = true)
     }
   }
 }

@@ -25,10 +25,10 @@ fun Route.releaseDownloads(releases: Releases) {
       else -> null
     }
     call.response.header(HttpHeaders.CacheControl, "no-store")
-    if (path == null) call.respond(HttpStatusCode.NotFound) else call.respondRedirect(
-      path,
-      permanent = false
-    )
+    if (path == null)
+      call.respond(HttpStatusCode.NotFound)
+    else
+      call.respondRedirect(path, permanent = false)
   }
   get("/download/{file}") {
     val file = call.parameters["file"]?.let(releases::file)
@@ -39,7 +39,7 @@ fun Route.releaseDownloads(releases: Releases) {
     call.response.header(
       HttpHeaders.ContentDisposition,
       ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, file.name)
-        .toString()
+        .toString(),
     )
     call.respondFile(file)
   }
@@ -49,6 +49,9 @@ fun Route.latestReleaseApi(releases: Releases) {
   get("/api/release") {
     call.response.header(HttpHeaders.AccessControlAllowOrigin, "*")
     val latest = withContext(Dispatchers.IO) { releases.latest() }
-    if (latest == null) call.respond(HttpStatusCode.NoContent) else call.respond(latest)
+    if (latest == null)
+      call.respond(HttpStatusCode.NoContent)
+    else
+      call.respond(latest)
   }
 }

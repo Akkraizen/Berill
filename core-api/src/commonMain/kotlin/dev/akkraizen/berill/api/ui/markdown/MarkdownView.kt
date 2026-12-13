@@ -59,7 +59,7 @@ fun MarkdownText(
   modifier: Modifier = Modifier,
   textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
   onWikiLink: ((String) -> Unit)? = null,
-  onToggleTask: ((line: Int) -> Unit)? = null
+  onToggleTask: ((line: Int) -> Unit)? = null,
 ) {
   val blocks = remember(markdown) { parseMarkdown(markdown) }
   val wiki by rememberUpdatedState(onWikiLink)
@@ -85,7 +85,7 @@ fun rememberMarkdownStyle(): MarkdownStyle {
       link = SpanStyle(color = c.primary, textDecoration = TextDecoration.Underline),
       wikiLink = SpanStyle(color = c.primary, fontWeight = FontWeight.SemiBold),
       highlight = SpanStyle(background = c.tertiaryContainer, color = c.onTertiaryContainer),
-      tag = SpanStyle(color = c.primary, background = c.primary.copy(alpha = 0.12f))
+      tag = SpanStyle(color = c.primary, background = c.primary.copy(alpha = 0.12f)),
     )
   }
 }
@@ -102,20 +102,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
       is MdBlock.Code -> CodeView(block)
       is MdBlock.Table -> TableView(block)
       is MdBlock.Properties -> PropertiesView(block)
-      is MdBlock.Image ->
-        if (LocalImagePolicy.current(block.url)) {
-          AsyncImage(
-            model = block.url,
-            contentDescription = block.alt.ifBlank { null },
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth()
-              .heightIn(max = 420.dp)
-              .clip(MaterialTheme.shapes.medium)
-          )
-        } else {
-          Text(block.alt.ifBlank { block.url }, style = textStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
+      is MdBlock.Image -> ImageView(block)
       MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 6.dp))
     }
   }
@@ -140,60 +127,82 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
   }
 
   @Composable
+  private fun ImageView(image: MdBlock.Image) {
+    if (!LocalImagePolicy.current(image.url)) {
+      Text(
+        image.alt.ifBlank { image.url },
+        style = textStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      return
+    }
+    AsyncImage(
+      model = image.url,
+      contentDescription = image.alt.ifBlank { null },
+      contentScale = ContentScale.Fit,
+      modifier =
+      Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(MaterialTheme.shapes.medium),
+    )
+  }
+
+  @Composable
   private fun ListView(list: MdBlock.ListBlock) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       list.items.forEach { item ->
         Row(Modifier.padding(start = (item.level * 22).dp), verticalAlignment = Alignment.Top) {
-          Box(Modifier.widthIn(min = 26.dp).height(24.dp), contentAlignment = Alignment.CenterStart) {
-            when {
-              item.checked != null -> {
-                val toggle = onToggleTask
-                Ic(
-                  if (item.checked)
-                    Icons.Outlined.CheckBox
-                  else
-                    Icons.Outlined.CheckBoxOutlineBlank,
-                  size = 20.dp,
-                  tint = if (item.checked) colors.primary else colors.onSurfaceVariant,
-                  modifier = if (toggle != null)
-                    Modifier.interactive(CircleShape, bleed = 2.dp) {
-                      toggle(item.line)
-                    }
-                  else
-                    Modifier
-                )
-              }
-
-              item.number != null ->
-                Text(item.number, style = textStyle, color = colors.onSurfaceVariant)
-
-              else ->
-                Box(
-                  Modifier.padding(start = 6.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .then(
-                      if (item.level == 0)
-                        Modifier.background(colors.onSurfaceVariant)
-                      else
-                        Modifier.border(1.5.dp, colors.onSurfaceVariant, CircleShape)
-                    )
-                )
-            }
+          Box(
+            Modifier.widthIn(min = 26.dp).height(24.dp),
+            contentAlignment = Alignment.CenterStart,
+          ) {
+            ListMarker(item)
           }
           val done = item.checked == true
-          Inline(
-            item.text,
-            if (done)
-              textStyle.copy(color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
-            else
-              textStyle,
-            Modifier.weight(1f)
-          )
+          val style =
+            if (done) {
+              textStyle.copy(
+                color = colors.onSurfaceVariant,
+                textDecoration = TextDecoration.LineThrough,
+              )
+            } else {
+              textStyle
+            }
+          Inline(item.text, style, Modifier.weight(1f))
         }
       }
     }
+  }
+
+  /** A checkbox for tasks, the number for ordered items, a bullet otherwise. */
+  @Composable
+  private fun ListMarker(item: MdListItem) {
+    val colors = MaterialTheme.colorScheme
+    when {
+      item.checked != null -> TaskCheckbox(item.checked, item.line)
+
+      item.number != null -> Text(item.number, style = textStyle, color = colors.onSurfaceVariant)
+
+      else -> {
+        val fill =
+          if (item.level == 0) Modifier.background(colors.onSurfaceVariant)
+          else Modifier.border(1.5.dp, colors.onSurfaceVariant, CircleShape)
+        Box(Modifier.padding(start = 6.dp).size(6.dp).clip(CircleShape).then(fill))
+      }
+    }
+  }
+
+  @Composable
+  private fun TaskCheckbox(checked: Boolean, line: Int) {
+    val colors = MaterialTheme.colorScheme
+    val toggle = onToggleTask
+    Ic(
+      if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+      size = 20.dp,
+      tint = if (checked) colors.primary else colors.onSurfaceVariant,
+      modifier =
+      if (toggle != null) Modifier.interactive(CircleShape, bleed = 2.dp) { toggle(line) }
+      else Modifier,
+    )
   }
 
   @Composable
@@ -203,7 +212,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
         Modifier.width(3.dp)
           .fillMaxHeight()
           .clip(CircleShape)
-          .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+          .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
       )
       CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
         Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,7 +243,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
       color = container,
       contentColor = content,
       shape = MaterialTheme.shapes.medium,
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
     ) {
       Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,7 +251,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
           Inline(
             callout.title.ifBlank { callout.kind.replaceFirstChar { it.uppercase() } },
             MaterialTheme.typography.titleSmall,
-            Modifier.padding(start = 8.dp)
+            Modifier.padding(start = 8.dp),
           )
         }
         callout.blocks.forEach { Block(it) }
@@ -255,21 +264,21 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
     Surface(
       color = MaterialTheme.colorScheme.surfaceContainerHighest,
       shape = MaterialTheme.shapes.small,
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
     ) {
       Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (code.language.isNotEmpty()) {
           Text(
             code.language,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
         Text(
           code.code,
           style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
           softWrap = false,
-          modifier = Modifier.horizontalScroll(rememberScrollState())
+          modifier = Modifier.horizontalScroll(rememberScrollState()),
         )
       }
     }
@@ -297,7 +306,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
           Box(
             Modifier.width(1.dp)
               .fillMaxHeight()
-              .background(MaterialTheme.colorScheme.outlineVariant)
+              .background(MaterialTheme.colorScheme.outlineVariant),
           )
         Inline(
           cell,
@@ -307,7 +316,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
             MdAlign.Start -> TextAlign.Start
             MdAlign.Center -> TextAlign.Center
             MdAlign.End -> TextAlign.End
-          }
+          },
         )
       }
     }
@@ -318,7 +327,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
     Surface(
       color = MaterialTheme.colorScheme.surfaceContainer,
       shape = MaterialTheme.shapes.small,
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
     ) {
       Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         props.entries.forEach { (key, value) ->
@@ -327,7 +336,7 @@ private class MdScope(val inline: MdInline, val textStyle: TextStyle, val onTogg
               key,
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.width(140.dp)
+              modifier = Modifier.width(140.dp),
             )
             Inline(value, MaterialTheme.typography.bodyMedium, Modifier.weight(1f))
           }

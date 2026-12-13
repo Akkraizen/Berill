@@ -4,15 +4,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
+import berill.generated.localization.CoreApiCatalogData
 import dev.akkraizen.berill.sdk.i18n.PluralRules
 import dev.akkraizen.berill.sdk.i18n.TranslationCatalog
 import dev.akkraizen.berill.sdk.i18n.languageCandidates
 import dev.akkraizen.berill.sdk.i18n.normalizeLanguageCode
-import berill.generated.localization.CoreApiCatalogData
 
 private val appCatalog: TranslationCatalog by lazy { TranslationCatalog.fromJson(CoreApiCatalogData.files) }
 
-class AppLanguage(code: String, val nativeName: String, val pluralRule: (Int) -> PluralCategory = { PluralCategory.Other }) {
+class AppLanguage(
+  code: String,
+  val nativeName: String,
+  val pluralRule: (Int) -> PluralCategory = {
+    PluralCategory.Other
+  },
+) {
   val code: String = normalizeLanguageCode(code)
 
   init {
@@ -26,9 +32,11 @@ class AppLanguage(code: String, val nativeName: String, val pluralRule: (Int) ->
   override fun toString(): String = code
 
   companion object {
-    private var registered: List<AppLanguage> by mutableStateOf(appCatalog.languages.map { locale ->
-      AppLanguage(locale.code, locale.nativeName) { n -> PluralRules.category(locale.pluralRule, n) }
-    })
+    private var registered: List<AppLanguage> by mutableStateOf(
+      appCatalog.languages.map { locale ->
+        AppLanguage(locale.code, locale.nativeName) { n -> PluralRules.category(locale.pluralRule, n) }
+      },
+    )
 
     val entries: List<AppLanguage>
       get() = registered
@@ -55,7 +63,8 @@ object I18n {
     get() = appCatalog
   var language: AppLanguage by mutableStateOf(AppLanguage.system())
 
-  fun text(key: String, vararg arguments: Pair<String, Any?>): String = catalog.text(key, language.code, arguments.toMap())
+  fun text(key: String, vararg arguments: Pair<String, Any?>): String =
+    catalog.text(key, language.code, arguments.toMap())
 
   fun plural(key: String, count: Int, vararg arguments: Pair<String, Any?>): String =
     catalog.text(key, language.code, arguments.toMap(), count) { code, n ->
@@ -68,7 +77,7 @@ object I18n {
 class Tr(
   val key: String,
   vararg arguments: Pair<String, Any?>,
-  private val catalog: TranslationCatalog = I18n.catalog
+  private val catalog: TranslationCatalog = I18n.catalog,
 ) {
   private val arguments = arguments.toMap()
   val translations: Map<String, String>

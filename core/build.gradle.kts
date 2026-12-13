@@ -70,10 +70,15 @@ kotlin {
 
 abstract class GenerateBuildInfo : DefaultTask() {
   @get:Input abstract val versionName: Property<String>
+
   @get:Input abstract val versionCode: Property<Int>
+
   @get:Input abstract val updatesUrl: Property<String>
+
   @get:Input abstract val updatePublicKey: Property<String>
+
   @get:Internal abstract val repository: DirectoryProperty
+
   @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
   private fun git(vararg args: String): String = runCatching {
@@ -103,7 +108,8 @@ abstract class GenerateBuildInfo : DefaultTask() {
       |  const val UPDATES_URL: String = ${q(updatesUrl.get())}
       |  const val UPDATE_PUBLIC_KEY: String = ${q(updatePublicKey.get().trim())}
       |}
-      |""".trimMargin()
+      |
+    """.trimMargin()
     val target = File(outputDirectory.get().asFile, "dev/akkraizen/berill/core/BuildInfo.kt")
     target.parentFile.mkdirs()
     if (!target.isFile || target.readText() != text) target.writeText(text)

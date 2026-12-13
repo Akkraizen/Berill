@@ -8,18 +8,24 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.abs
 
 enum class PluralCategory {
-  Zero, One, Two, Few, Many, Other
+  Zero,
+  One,
+  Two,
+  Few,
+  Many,
+  Other,
 }
 
 object PluralRules {
   private val rules = mutableMapOf<String, (Int) -> PluralCategory>(
     "other" to { PluralCategory.Other },
-    "one-other" to { n -> if (kotlin.math.abs(n.toLong()) == 1L) PluralCategory.One else PluralCategory.Other },
+    "one-other" to { n -> if (abs(n.toLong()) == 1L) PluralCategory.One else PluralCategory.Other },
     "zero-one-other" to { n -> if (n in 0..1) PluralCategory.One else PluralCategory.Other },
     "russian" to { n ->
-      val a = kotlin.math.abs(n.toLong()) % 100
+      val a = abs(n.toLong()) % 100
       val b = a % 10
       when {
         a in 11..14 -> PluralCategory.Many
@@ -27,7 +33,7 @@ object PluralRules {
         b in 2..4 -> PluralCategory.Few
         else -> PluralCategory.Many
       }
-    }
+    },
   )
 
   fun register(id: String, rule: (Int) -> PluralCategory) {
@@ -45,7 +51,7 @@ data class CatalogLanguage(val code: String, val nativeName: String, val pluralR
 class TranslationCatalog private constructor(
   val languages: List<CatalogLanguage>,
   private val messages: Map<String, Map<String, JsonElement>>,
-  val fallbackLanguage: String
+  val fallbackLanguage: String,
 ) {
   val keys: Set<String>
     get() = messages.keys
@@ -55,7 +61,7 @@ class TranslationCatalog private constructor(
     language: String,
     arguments: Map<String, Any?> = emptyMap(),
     count: Int? = null,
-    pluralRule: ((String, Int) -> PluralCategory)? = null
+    pluralRule: ((String, Int) -> PluralCategory)? = null,
   ): String {
     val (code, value) = resolve(key, language) ?: return key
     val template = when (value) {
@@ -78,7 +84,9 @@ class TranslationCatalog private constructor(
     return PLACEHOLDER.replace(template) { match ->
       when (match.value) {
         "{{" -> "{"
+
         "}}" -> "}"
+
         else -> {
           val name = match.groupValues[1]
           require(name in values) { "Missing argument $name for $key" }
@@ -94,10 +102,9 @@ class TranslationCatalog private constructor(
     return value.map { it.jsonPrimitive.content }
   }
 
-  fun translations(key: String): Map<String, String> =
-    messages[key].orEmpty().mapNotNull { (code, value) ->
-      (value as? JsonPrimitive)?.takeIf { it.isString }?.let { code to it.content }
-    }.toMap()
+  fun translations(key: String): Map<String, String> = messages[key].orEmpty().mapNotNull { (code, value) ->
+    (value as? JsonPrimitive)?.takeIf { it.isString }?.let { code to it.content }
+  }.toMap()
 
   private fun resolve(key: String, language: String): Pair<String, JsonElement>? {
     val values = messages[key] ?: return null
@@ -145,10 +152,12 @@ class TranslationCatalog private constructor(
     private fun validateMessage(key: String, value: JsonElement) {
       when (value) {
         is JsonPrimitive -> require(value.isString) { "$key must be a string" }
+
         is JsonArray -> require(value.all { it is JsonPrimitive && it.isString }) { "$key must contain strings" }
+
         is JsonObject -> require(
           "other" in value && value.keys.all { it in CATEGORIES } &&
-            value.values.all { it is JsonPrimitive && it.isString }
+            value.values.all { it is JsonPrimitive && it.isString },
         ) { "Invalid plural forms for $key" }
 
         else -> error("Invalid translation $key")
@@ -165,7 +174,6 @@ fun normalizeLanguageCode(code: String): String {
   return normalized
 }
 
-fun languageCandidates(code: String): List<String> =
-  generateSequence(normalizeLanguageCode(code)) {
-    it.substringBeforeLast('-', "").ifEmpty { null }
-  }.toList()
+fun languageCandidates(code: String): List<String> = generateSequence(normalizeLanguageCode(code)) {
+  it.substringBeforeLast('-', "").ifEmpty { null }
+}.toList()

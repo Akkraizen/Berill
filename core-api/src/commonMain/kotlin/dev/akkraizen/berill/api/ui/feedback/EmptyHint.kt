@@ -14,6 +14,6 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
   Text(
     text,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.padding(vertical = 6.dp)
+    modifier = modifier.padding(vertical = 6.dp),
   )
 }

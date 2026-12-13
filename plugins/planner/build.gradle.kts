@@ -6,7 +6,9 @@ plugins {
 
 abstract class GenerateGoogleClient : DefaultTask() {
   @get:Input abstract val clientId: Property<String>
+
   @get:Input abstract val clientSecret: Property<String>
+
   @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
   @TaskAction
@@ -19,7 +21,8 @@ abstract class GenerateGoogleClient : DefaultTask() {
       |  const val ID: String = ${q(clientId.get())}
       |  const val SECRET: String = ${q(clientSecret.get())}
       |}
-      |""".trimMargin()
+      |
+    """.trimMargin()
     val target = File(outputDirectory.get().asFile, "dev/akkraizen/berill/plugins/planner/data/GoogleClient.kt")
     target.parentFile.mkdirs()
     if (!target.isFile || target.readText() != text) target.writeText(text)
@@ -32,12 +35,12 @@ val generateGoogleClient = tasks.register<GenerateGoogleClient>("generateGoogleC
   clientId.set(
     providers.gradleProperty("berill.googleClientId")
       .orElse(providers.environmentVariable("BERILL_GOOGLE_CLIENT_ID"))
-      .orElse("")
+      .orElse(""),
   )
   clientSecret.set(
     providers.gradleProperty("berill.googleClientSecret")
       .orElse(providers.environmentVariable("BERILL_GOOGLE_CLIENT_SECRET"))
-      .orElse("")
+      .orElse(""),
   )
   outputDirectory.set(layout.buildDirectory.dir("generated/google"))
 }

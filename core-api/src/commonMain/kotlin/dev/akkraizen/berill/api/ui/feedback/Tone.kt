@@ -13,7 +13,7 @@ enum class Tone {
   Good,
   Bad,
   Warn,
-  Info
+  Info,
 }
 
 @Composable

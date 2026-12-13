@@ -1,8 +1,5 @@
 package dev.akkraizen.berill
 
-import dev.akkraizen.berill.core.connections.handleShortcut
-import dev.akkraizen.berill.api.ui.interaction.ShortcutCapture
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -24,29 +21,38 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.interaction.HotKeys
+import dev.akkraizen.berill.api.ui.interaction.ShortcutCapture
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.core.DesktopProfile
+import dev.akkraizen.berill.core.connections.ConnectionSearch
+import dev.akkraizen.berill.core.connections.ConnectionSyncStatus
+import dev.akkraizen.berill.core.connections.ConnectionTools
+import dev.akkraizen.berill.core.connections.handleShortcut
 import dev.akkraizen.berill.core.createDesktopCore
 import dev.akkraizen.berill.core.external.PLUGIN_RUNNER_FLAG
 import dev.akkraizen.berill.core.external.runPluginRunner
 import dev.akkraizen.berill.core.files.DesktopImagePicker
+import dev.akkraizen.berill.core.log.AppLog
+import dev.akkraizen.berill.core.platform.DesktopIntegration
 import dev.akkraizen.berill.core.secure.DesktopVault
 import dev.akkraizen.berill.core.ui.startup.BerillStartup
 import dev.akkraizen.berill.core.ui.theme.Appearance
 import dev.akkraizen.berill.core.ui.theme.cachedDesktopAppearance
-import dev.akkraizen.berill.desktop.windows.BACKGROUND_FLAG
-import dev.akkraizen.berill.core.platform.DesktopIntegration
 import dev.akkraizen.berill.desktop.DesktopOs
 import dev.akkraizen.berill.desktop.SingleInstance
 import dev.akkraizen.berill.desktop.createDesktopIntegration
 import dev.akkraizen.berill.desktop.macos.MacAppHandlers
 import dev.akkraizen.berill.desktop.ui.BerillIcon
 import dev.akkraizen.berill.desktop.ui.tray.BerillTray
+import dev.akkraizen.berill.desktop.ui.window.CaptionArea
 import dev.akkraizen.berill.desktop.ui.window.DesktopWindowEffects
 import dev.akkraizen.berill.desktop.ui.window.WindowResizeEdges
 import dev.akkraizen.berill.desktop.ui.window.WindowTitleBar
+import dev.akkraizen.berill.desktop.ui.window.captionControl
 import dev.akkraizen.berill.desktop.ui.window.rememberPersistentWindowState
+import dev.akkraizen.berill.desktop.windows.BACKGROUND_FLAG
+import dev.akkraizen.berill.desktop.windows.WindowsFrame
 import dev.akkraizen.berill.mcp.EmbeddedMcp
 import dev.akkraizen.berill.mcp.runMcpBridge
 import java.io.File
@@ -63,7 +69,8 @@ fun main(args: Array<String>) {
   if (args.firstOrNull() == EmbeddedMcp.BRIDGE_FLAG)
     return runMcpBridge(dir, DesktopVault(File(dir, "secrets")), appLauncher()?.let { launcher -> { startInBackground(launcher) } })
   val background = BACKGROUND_FLAG in args
-  if (DesktopOs.isMac) System.setProperty("apple.awt.application.appearance", "system")
+  if (DesktopOs.isMac)
+    System.setProperty("apple.awt.application.appearance", "system")
   val instance = SingleInstance.acquire(dir, notify = !background) ?: return
   val desktop = createDesktopIntegration(dir, onHotkey = instance::activate)
   val cached = cachedDesktopAppearance()
@@ -87,8 +94,10 @@ private fun startInBackground(launcher: String) {
 private fun createCore(desktop: DesktopIntegration, dir: File): BerillCore =
   createDesktopCore(BerillPlugins, desktop) { core -> EmbeddedMcp(core, dir, appLauncher()) }.also { core ->
     // A fresh development profile starts filled with sample data instead of onboarding into an empty app.
-    if (DesktopProfile.isDevelopment) runCatching { DemoData.seedIfEmpty(core) }
-      .onFailure { dev.akkraizen.berill.core.log.AppLog.error("demo", "seeding failed", it) }
+    if (DesktopProfile.isDevelopment) {
+      runCatching { DemoData.seedIfEmpty(core) }
+        .onFailure { AppLog.error("demo", "seeding failed", it) }
+    }
   }
 
 private fun app(
@@ -124,7 +133,8 @@ private fun app(
       state.isMinimized = false
       windowVisible = true
     }
-    if (DesktopOs.isMac) MacAppHandlers(onReopen = restoreWindow, onQuit = { persistentWindow.save() })
+    if (DesktopOs.isMac)
+      MacAppHandlers(onReopen = restoreWindow, onQuit = { persistentWindow.save() })
     val activations by instance.activations.collectAsState()
     LaunchedEffect(activations) {
       if (activations > 0)
@@ -142,7 +152,7 @@ private fun app(
       title = "Berill ${BuildInfo.VERSION_NAME}" + if (DesktopProfile.isDevelopment) " (dev)" else "",
       icon = BerillIcon,
       state = state,
-      undecorated = !DesktopOs.isMac,
+      undecorated = !DesktopOs.isMac && !WindowsFrame.supported,
       onPreviewKeyEvent = { e ->
         when {
           ShortcutCapture.active || e.type != KeyEventType.KeyDown -> false
@@ -153,7 +163,8 @@ private fun app(
         }
       }
     ) {
-      DesktopWindowEffects(visible = windowVisible, placement = state.placement)
+      val caption = remember { CaptionArea() }
+      DesktopWindowEffects(visible = windowVisible, placement = state.placement, caption = caption)
       LaunchedEffect(activations) {
         if (activations > 0) {
           window.toFront()
@@ -169,29 +180,32 @@ private fun app(
           },
           onReady = { core = it },
           windowChrome = { title ->
-            WindowTitleBar(title = title, state = state, onClose = closeWindow, actions = {
+            WindowTitleBar(title = title, state = state, onClose = closeWindow, caption = caption, actions = {
               core?.let { ready ->
                 val onboarded by ready.onboarded.collectAsState()
                 val focusedNote by ready.focusedNote.collectAsState()
-                if (onboarded && focusedNote == null) dev.akkraizen.berill.core.connections.ConnectionTools(ready, compact = true, showSearch = false)
+                if (onboarded && focusedNote == null)
+                  ConnectionTools(ready, compact = true, showSearch = false)
               }
             }, search = { compact ->
               core?.let { ready ->
                 val onboarded by ready.onboarded.collectAsState()
                 val focusedNote by ready.focusedNote.collectAsState()
-                if (onboarded && focusedNote == null) dev.akkraizen.berill.core.connections.ConnectionSearch(ready, compact)
+                if (onboarded && focusedNote == null)
+                  Box(Modifier.captionControl(caption)) { ConnectionSearch(ready, compact) }
               }
             }, status = {
               core?.let { ready ->
                 val onboarded by ready.onboarded.collectAsState()
                 val focusedNote by ready.focusedNote.collectAsState()
-                if (onboarded && focusedNote == null) dev.akkraizen.berill.core.connections.ConnectionSyncStatus(ready)
+                if (onboarded && focusedNote == null)
+                  Box(Modifier.captionControl(caption)) { ConnectionSyncStatus(ready) }
               }
             })
           },
           overlay = { DesktopImagePicker.Content() }
         )
-        if (!DesktopOs.isMac && state.placement == WindowPlacement.Floating)
+        if (!DesktopOs.isMac && !WindowsFrame.supported && state.placement == WindowPlacement.Floating)
           WindowResizeEdges()
       }
     }

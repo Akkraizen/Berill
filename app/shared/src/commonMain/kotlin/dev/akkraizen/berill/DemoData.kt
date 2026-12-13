@@ -87,7 +87,8 @@ object DemoData {
 
   /** Seeds once, and only into a profile that has no notes yet; returns whether it wrote anything. */
   fun seedIfEmpty(core: BerillCore, day: LocalDate = today()): Boolean {
-    if (core.store.meta(SEEDED_KEY) != null || core.notes.all().isNotEmpty()) return false
+    if (core.store.meta(SEEDED_KEY) != null || core.notes.all().isNotEmpty())
+      return false
     seed(core, day)
     core.store.setMeta(SEEDED_KEY, day.toString())
     return true
@@ -134,9 +135,13 @@ object DemoData {
     for (back in 1..34) {
       val values = defs.mapIndexedNotNull { i, (id, def) ->
         val hit = (back * 7 + i * 3) % 10 < 7 - i
-        if (hit) id to JsonPrimitive(def.defaultDuration) else null
+        if (hit)
+          id to JsonPrimitive(def.defaultDuration)
+        else
+          null
       }.toMap()
-      if (values.isNotEmpty()) days.patch(day.at(-back), values)
+      if (values.isNotEmpty())
+        days.patch(day.at(-back), values)
     }
     days.patch(day.toString(), mapOf(defs[0].first to JsonPrimitive(defs[0].second.defaultDuration)))
   }
@@ -302,7 +307,8 @@ object DemoData {
     for (back in 0..6) {
       val date = day.at(-back)
       foods.save(d.newId(), FoodEntry(date, MEAL_BREAKFAST, "Овсяная каша", grams = 250.0, kcal100 = 88.0, protein100 = 3.2, fat100 = 1.8, carbs100 = 15.0))
-      if (back == 0) continue
+      if (back == 0)
+        continue
       foods.save(d.newId(), FoodEntry(date, MEAL_LUNCH, "Гречка с курицей", grams = 350.0, kcal100 = 140.0, protein100 = 12.0, fat100 = 3.5, carbs100 = 15.0))
       foods.save(d.newId(), FoodEntry(date, MEAL_SNACK, "Яблоко", grams = 180.0, kcal100 = 47.0, protein100 = 0.4, fat100 = 0.4, carbs100 = 9.8))
       foods.save(d.newId(), FoodEntry(date, MEAL_DINNER, "Творог 5%", grams = 200.0, kcal100 = 121.0, protein100 = 17.0, fat100 = 5.0, carbs100 = 1.8))

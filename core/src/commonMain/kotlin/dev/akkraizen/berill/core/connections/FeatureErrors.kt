@@ -1,5 +1,7 @@
 package dev.akkraizen.berill.core.connections
 
+import dev.akkraizen.berill.api.HttpException
+import dev.akkraizen.berill.api.HttpFailureKind
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.core.log.AppLog
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -7,11 +9,12 @@ import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
-@kotlinx.serialization.Serializable
+@Serializable
 enum class FailureReason { UNEXPECTED, NETWORK, ACCESS_DENIED, AUTH_REQUIRED, INVALID_DATA, MISSING_ATTACHMENT, CORRUPT_ATTACHMENT, TOO_LARGE, IO, SERVICE_UNAVAILABLE, SERVER_NOT_FOUND, ENCRYPTION_LOCKED, CLOCK_SKEW }
-@kotlinx.serialization.Serializable
+@Serializable
 enum class FailureOperation { SEARCH, DAY, TRASH, RESTORE, DELETE, COMMAND, EXPORT, IMPORT, HEALTH, REMINDERS, ATTACHMENT, SHARE }
 class FeatureException(val reason: FailureReason, cause: Throwable? = null) : Exception(reason.name, cause)
 
@@ -27,7 +30,8 @@ fun reasonForStatus(status: Int): FailureReason = when (status) {
 }
 
 fun checkServiceStatus(status: Int) {
-  if (status in 200..299) return
+  if (status in 200..299)
+    return
   throw FeatureException(reasonForStatus(status))
 }
 
@@ -38,9 +42,9 @@ fun failureReason(error: Throwable): FailureReason {
     val cause = current ?: return FailureReason.UNEXPECTED
     when (cause) {
       is FeatureException -> return cause.reason
-      is dev.akkraizen.berill.api.HttpException -> return when (cause.kind) {
-        dev.akkraizen.berill.api.HttpFailureKind.NETWORK, dev.akkraizen.berill.api.HttpFailureKind.TIMEOUT -> FailureReason.NETWORK
-        dev.akkraizen.berill.api.HttpFailureKind.INVALID_REQUEST, dev.akkraizen.berill.api.HttpFailureKind.INVALID_RESPONSE -> FailureReason.INVALID_DATA
+      is HttpException -> return when (cause.kind) {
+        HttpFailureKind.NETWORK, HttpFailureKind.TIMEOUT -> FailureReason.NETWORK
+        HttpFailureKind.INVALID_REQUEST, HttpFailureKind.INVALID_RESPONSE -> FailureReason.INVALID_DATA
         else -> reasonForStatus(cause.status)
       }
       is HttpRequestTimeoutException -> return FailureReason.NETWORK
@@ -66,7 +70,8 @@ class FeatureErrors(private val onProgress: (FailureOperation, FeatureProgress) 
   val problem = _problem.asStateFlow()
   fun dismiss() { _problem.value = null }
   fun report(operation: FailureOperation, error: Exception) {
-    if (error is CancellationException) throw error
+    if (error is CancellationException)
+      throw error
     AppLog.error("features", operation.name, error)
     val problem = FeatureProblem(operation, failureReason(error))
     _problem.value = problem

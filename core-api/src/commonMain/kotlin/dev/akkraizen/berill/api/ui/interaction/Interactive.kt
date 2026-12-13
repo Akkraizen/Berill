@@ -61,7 +61,7 @@ fun Modifier.interactive(
   bleed: Dp = 0.dp,
   enabled: Boolean = true,
   onLongClick: (() -> Unit)? = null,
-  onClick: () -> Unit
+  onClick: () -> Unit,
 ): Modifier {
   val interaction = remember { MutableInteractionSource() }
   val hovered by interaction.collectIsHoveredAsState()
@@ -93,7 +93,7 @@ fun Modifier.interactive(
       indication = null,
       enabled = enabled,
       onLongClick = onLongClick,
-      onClick = onClick
+      onClick = onClick,
     )
 }
 
@@ -118,11 +118,13 @@ fun BerillTextField(
   maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
   minLines: Int = 1,
   shape: Shape = OutlinedTextFieldDefaults.shape,
-  onSubmit: (() -> Unit)? = null
+  onSubmit: (() -> Unit)? = null,
 ) {
   val submit: (() -> Unit)? = when {
     !singleLine -> null
+
     onSubmit != null -> onSubmit
+
     keyboardActions == KeyboardActions.Default -> {
       {
         HotKeys.runPrimary()
@@ -137,16 +139,16 @@ fun BerillTextField(
   val focused by interaction.collectIsFocusedAsState()
   val onSurface = MaterialTheme.colorScheme.onSurface
   val fill by
-  animateColorAsState(
-    when {
-      !enabled -> Color.Transparent
-      hovered -> onSurface.copy(alpha = HOVER_ALPHA)
-      focused -> onSurface.copy(alpha = 0.05f)
-      else -> onSurface.copy(alpha = 0f)
-    },
-    BerillMotion.effects(),
-    label = "field-fill"
-  )
+    animateColorAsState(
+      when {
+        !enabled -> Color.Transparent
+        hovered -> onSurface.copy(alpha = HOVER_ALPHA)
+        focused -> onSurface.copy(alpha = 0.05f)
+        else -> onSurface.copy(alpha = 0f)
+      },
+      BerillMotion.effects(),
+      label = "field-fill",
+    )
   OutlinedTextField(
     value = value,
     onValueChange = onValueChange,
@@ -159,12 +161,13 @@ fun BerillTextField(
         else
           Modifier.onPreviewKeyEvent { e ->
             if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
-              if (e.type == KeyEventType.KeyDown) submit()
+              if (e.type == KeyEventType.KeyDown)
+                submit()
               true
             } else {
               false
             }
-          }
+          },
       ),
     enabled = enabled,
     readOnly = readOnly,
@@ -186,8 +189,8 @@ fun BerillTextField(
     colors = OutlinedTextFieldDefaults.colors(
       focusedContainerColor = fill,
       unfocusedContainerColor = fill,
-      errorContainerColor = fill
-    )
+      errorContainerColor = fill,
+    ),
   )
 }
 
@@ -199,44 +202,44 @@ fun BerillChip(
   selected: Boolean = false,
   leadingIcon: (@Composable () -> Unit)? = null,
   trailingIcon: (@Composable () -> Unit)? = null,
-  border: BorderStroke? = null
+  border: BorderStroke? = null,
 ) {
   val colors = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(6.dp)
   val background by
-  animateColorAsState(
-    if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
-    BerillMotion.effects(),
-    label = "chip-bg"
-  )
+    animateColorAsState(
+      if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+      BerillMotion.effects(),
+      label = "chip-bg",
+    )
   val content by
-  animateColorAsState(
-    if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-    BerillMotion.effects(),
-    label = "chip-fg"
-  )
+    animateColorAsState(
+      if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+      BerillMotion.effects(),
+      label = "chip-fg",
+    )
   val iconTint by
-  animateColorAsState(
-    if (selected) colors.onSecondaryContainer else colors.primary,
-    BerillMotion.effects(),
-    label = "chip-icon"
-  )
+    animateColorAsState(
+      if (selected) colors.onSecondaryContainer else colors.primary,
+      BerillMotion.effects(),
+      label = "chip-icon",
+    )
   val clickable = if (onClick != null) Modifier.interactive(shape, onClick = onClick) else Modifier
   Surface(
     shape = shape,
     color = background,
     contentColor = content,
     border = border ?: if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
-    modifier = modifier.then(clickable)
+    modifier = modifier.then(clickable),
   ) {
     CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.labelLarge) {
       Row(
         Modifier.height(32.dp)
           .padding(
             start = if (leadingIcon != null) 8.dp else 16.dp,
-            end = if (trailingIcon != null) 8.dp else 16.dp
+            end = if (trailingIcon != null) 8.dp else 16.dp,
           ),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         if (leadingIcon != null) {
           CompositionLocalProvider(LocalContentColor provides iconTint) { leadingIcon() }

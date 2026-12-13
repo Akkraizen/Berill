@@ -5,10 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.util.LruCache
 import androidx.core.graphics.createBitmap
 
 internal object WidgetBitmaps {
-  private val cache = object : android.util.LruCache<String, Bitmap>(CACHE_BYTES) {
+  private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
     override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
   }
 
@@ -16,10 +17,14 @@ internal object WidgetBitmaps {
     cache.get(key) ?: draw().also { cache.put(key, it) }
 
   fun ring(size: Int, progress: Float, color: Int, track: Int, stroke: Float): Bitmap =
-    cached("ring:$size:${(progress.coerceIn(0f, 1f) * 1000).toInt()}:$color:$track:$stroke") { drawRing(size, progress, color, track, stroke) }
+    cached("ring:$size:${(progress.coerceIn(0f, 1f) * 1000).toInt()}:$color:$track:$stroke") {
+      drawRing(size, progress, color, track, stroke)
+    }
 
   fun sparkline(width: Int, height: Int, values: List<Double>, color: Int, stroke: Float): Bitmap =
-    cached("spark:$width:$height:$color:$stroke:${values.hashCode()}:${values.size}") { drawSparkline(width, height, values, color, stroke) }
+    cached("spark:$width:$height:$color:$stroke:${values.hashCode()}:${values.size}") {
+      drawSparkline(width, height, values, color, stroke)
+    }
 
   private const val CACHE_BYTES = 4 * 1024 * 1024
 
@@ -45,7 +50,8 @@ internal object WidgetBitmaps {
 
   private fun drawSparkline(width: Int, height: Int, values: List<Double>, color: Int, stroke: Float): Bitmap {
     val bitmap = createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1))
-    if (values.size < 2) return bitmap
+    if (values.size < 2)
+      return bitmap
     val canvas = Canvas(bitmap)
     val min = values.min()
     val max = values.max()
@@ -56,7 +62,10 @@ internal object WidgetBitmaps {
     val line = Path()
     values.forEachIndexed { i, v ->
       val x = pad + stepX * i
-      if (i == 0) line.moveTo(x, y(v)) else line.lineTo(x, y(v))
+      if (i == 0)
+        line.moveTo(x, y(v))
+      else
+        line.lineTo(x, y(v))
     }
     val fill = Path(line).apply {
       lineTo(pad + stepX * (values.size - 1), height.toFloat())

@@ -2,12 +2,12 @@ package dev.akkraizen.berill.plugins.planner.data
 
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.ui.plusDays
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 
 class CalendarModelTest {
   private val day = LocalDate(2026, 10, 28)
@@ -22,9 +22,9 @@ class CalendarModelTest {
         ev("a", "09:00", "10:00"),
         ev("b", "09:30", "11:00"),
         ev("c", "10:00", "10:30"),
-        ev("d", "12:00", "13:00")
+        ev("d", "12:00", "13:00"),
       ),
-      day
+      day,
     ).associateBy { it.id }
     assertEquals(0, segs.getValue("a").column)
     assertEquals(1, segs.getValue("b").column)
@@ -63,7 +63,8 @@ class CalendarModelTest {
 
   @Test
   fun deletedEventsAreHidden() {
-    val gone = Item("g", CalendarEvent(title = "g", date = "2026-10-28", start = "10:00", end = "11:00", deleted = true))
+    val gone =
+      Item("g", CalendarEvent(title = "g", date = "2026-10-28", start = "10:00", end = "11:00", deleted = true))
     assertTrue(daySegments(listOf(gone), day).isEmpty())
     assertTrue(eventsOn(listOf(gone), day).isEmpty())
   }
@@ -90,12 +91,15 @@ class CalendarModelTest {
   @Test
   fun weeklyRepeatUsesChosenWeekdaysIntervalAndUntil() {
     val e = CalendarEvent(
-      "Йога", "2026-10-26", start = "08:00", end = "09:00",
-      repeat = Repeat(WEEKLY, interval = 2, days = listOf(1, 3), until = "2026-11-25")
+      "Йога",
+      "2026-10-26",
+      start = "08:00",
+      end = "09:00",
+      repeat = Repeat(WEEKLY, interval = 2, days = listOf(1, 3), until = "2026-11-25"),
     )
     assertEquals(
       listOf("2026-10-26", "2026-10-28", "2026-11-09", "2026-11-11", "2026-11-23", "2026-11-25"),
-      dates(e, LocalDate(2026, 10, 1), 70)
+      dates(e, LocalDate(2026, 10, 1), 70),
     )
   }
 
@@ -112,14 +116,26 @@ class CalendarModelTest {
     assertTrue(b.occursOn(LocalDate(2028, 2, 29)))
     assertTrue(!b.occursOn(LocalDate(2028, 2, 28)))
     assertEquals(28, b.ageOn(LocalDate(2028, 2, 29)))
-    assertEquals(listOf("b"), eventsOn(listOf(Item("b", b), Item("x", CalendarEvent("x", "2027-02-28"))), LocalDate(2027, 2, 28)).take(1).map { it.id })
+    assertEquals(
+      listOf("b"),
+      eventsOn(listOf(Item("b", b), Item("x", CalendarEvent("x", "2027-02-28"))), LocalDate(2027, 2, 28)).take(1).map {
+        it.id
+      },
+    )
   }
 
   @Test
   fun occurrencesAreShiftedForTheHourGridAndMultiDaySpans() {
     val night = Item(
       "n",
-      CalendarEvent("Смена", "2026-10-26", endDate = "2026-10-27", start = "22:00", end = "06:00", repeat = Repeat(DAILY, interval = 3))
+      CalendarEvent(
+        "Смена",
+        "2026-10-26",
+        endDate = "2026-10-27",
+        start = "22:00",
+        end = "06:00",
+        repeat = Repeat(DAILY, interval = 3),
+      ),
     )
     val seg = daySegments(listOf(night), LocalDate(2026, 10, 30)).single()
     assertEquals(0, seg.startMinute)

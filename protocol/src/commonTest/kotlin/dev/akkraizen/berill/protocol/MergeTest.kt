@@ -13,7 +13,7 @@ class MergeTest {
     id = "2026-10-19",
     fields = JsonObject(fields.associate { (k, v) -> k to JsonPrimitive(v.first) }),
     clocks = fields.associate { (k, v) -> k to v.second },
-    deletedAt = deletedAt
+    deletedAt = deletedAt,
   )
 
   @Test

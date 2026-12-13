@@ -42,35 +42,35 @@ import dev.akkraizen.berill.api.ui.interaction.interactive
 internal fun PluginTile(plugin: BerillPlugin, on: Boolean, onToggle: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val container by
-  animateColorAsState(
-    if (on) colors.primaryContainer else colors.surfaceContainerHigh,
-    BerillMotion.effects(),
-    label = "tile-bg"
-  )
+    animateColorAsState(
+      if (on) colors.primaryContainer else colors.surfaceContainerHigh,
+      BerillMotion.effects(),
+      label = "tile-bg",
+    )
   val content by
-  animateColorAsState(
-    if (on) colors.onPrimaryContainer else colors.onSurface,
-    BerillMotion.effects(),
-    label = "tile-fg"
-  )
+    animateColorAsState(
+      if (on) colors.onPrimaryContainer else colors.onSurface,
+      BerillMotion.effects(),
+      label = "tile-fg",
+    )
   val iconBg by
-  animateColorAsState(
-    if (on) colors.primary else colors.surfaceContainerHighest,
-    BerillMotion.effects(),
-    label = "tile-icon-bg"
-  )
+    animateColorAsState(
+      if (on) colors.primary else colors.surfaceContainerHighest,
+      BerillMotion.effects(),
+      label = "tile-icon-bg",
+    )
   val iconFg by
-  animateColorAsState(
-    if (on) colors.onPrimary else colors.onSurfaceVariant,
-    BerillMotion.effects(),
-    label = "tile-icon-fg"
-  )
+    animateColorAsState(
+      if (on) colors.onPrimary else colors.onSurfaceVariant,
+      BerillMotion.effects(),
+      label = "tile-icon-fg",
+    )
   val scale by
-  animateFloatAsState(
-    if (on) 1f else 0.97f,
-    spring(dampingRatio = 0.5f, stiffness = 500f),
-    label = "tile-scale"
-  )
+    animateFloatAsState(
+      if (on) 1f else 0.97f,
+      spring(dampingRatio = 0.5f, stiffness = 500f),
+      label = "tile-scale",
+    )
   val shape = MaterialTheme.shapes.large
   Surface(
     color = container,
@@ -82,16 +82,16 @@ internal fun PluginTile(plugin: BerillPlugin, on: Boolean, onToggle: () -> Unit)
         scaleX = scale
         scaleY = scale
       }
-      .interactive(shape, onClick = onToggle)
+      .interactive(shape, onClick = onToggle),
   ) {
     Row(
       Modifier.fillMaxSize().padding(horizontal = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Box(
         Modifier.size(40.dp).clip(CircleShape).background(iconBg),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
       ) {
         Icon(plugin.icon, contentDescription = null, tint = iconFg, modifier = Modifier.size(22.dp))
       }
@@ -100,7 +100,7 @@ internal fun PluginTile(plugin: BerillPlugin, on: Boolean, onToggle: () -> Unit)
           plugin.title,
           style = MaterialTheme.typography.titleSmall,
           maxLines = 1,
-          overflow = TextOverflow.Ellipsis
+          overflow = TextOverflow.Ellipsis,
         )
         if (plugin.description.isNotBlank())
           Text(
@@ -108,13 +108,13 @@ internal fun PluginTile(plugin: BerillPlugin, on: Boolean, onToggle: () -> Unit)
             style = MaterialTheme.typography.bodySmall,
             color = content.copy(alpha = 0.75f),
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
           )
       }
       AnimatedVisibility(
         visible = on,
         enter = scaleIn(BerillMotion.fastSpatial()) + fadeIn(),
-        exit = scaleOut() + fadeOut()
+        exit = scaleOut() + fadeOut(),
       ) {
         Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = colors.primary)
       }

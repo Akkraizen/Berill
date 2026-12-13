@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
@@ -40,9 +40,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.TodayItem
 import dev.akkraizen.berill.api.TodayKind
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
+import dev.akkraizen.berill.api.ui.interaction.RowSwipeAction
+import dev.akkraizen.berill.api.ui.interaction.SwipeActions
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.core.BerillCore
@@ -71,21 +74,39 @@ internal fun TodayCard(core: BerillCore, editing: Boolean) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Ic(Icons.Outlined.Today, tint = MaterialTheme.colorScheme.primary)
         Text(CoreText.today(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (checkable > 0) Text(CoreText.todayProgress(finished.size, checkable)(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (checkable > 0)
+          Text(
+            CoreText.todayProgress(finished.size, checkable)(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
       }
-      if (checkable > 0) ProgressLine(finished.size / checkable.toFloat())
-      if (items.isEmpty()) Text(CoreText.todayEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      if (checkable > 0)
+        ProgressLine(finished.size / checkable.toFloat())
+      if (items.isEmpty())
+        Text(CoreText.todayEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
       val visible = if (expanded || editing) open else open.take(LIMIT)
       visible.forEach { item -> SwipeableTodayRow(core, item, editing) }
       if (!expanded && open.size > LIMIT && !editing)
         TextButton(onClick = { expanded = true }) { Text(CoreText.todayMore(open.size - LIMIT)()) }
       if (finished.isNotEmpty()) {
         var showDone by rememberSaveable { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().interactive(bleed = 6.dp) { showDone = !showDone }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          Modifier.fillMaxWidth().interactive(bleed = 6.dp) {
+            showDone = !showDone
+          },
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           Ic(Icons.Outlined.CheckCircle, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          Text(CoreText.todayDone(finished.size)(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            CoreText.todayDone(finished.size)(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
-        if (showDone) finished.forEach { item -> SwipeableTodayRow(core, item, editing) }
+        if (showDone)
+          finished.forEach { item -> SwipeableTodayRow(core, item, editing) }
       }
     }
   }
@@ -94,17 +115,21 @@ internal fun TodayCard(core: BerillCore, editing: Boolean) {
 @Composable
 private fun SwipeableTodayRow(core: BerillCore, item: TodayItem, editing: Boolean) {
   val toggle = item.toggle?.takeIf { item.done != null }
-  dev.akkraizen.berill.api.ui.interaction.SwipeActions(
+  SwipeActions(
     start = toggle?.let {
-      dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(
-        if (item.done == true) dev.akkraizen.berill.api.ui.UiText.swipeUndo() else dev.akkraizen.berill.api.ui.UiText.swipeDone(),
-        Icons.Outlined.CheckCircle
+      RowSwipeAction(
+        if (item.done == true) UiText.swipeUndo() else UiText.swipeDone(),
+        Icons.Outlined.CheckCircle,
       ) { core.connections.errors.run(FailureOperation.COMMAND, it) }
     },
-    end = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(dev.akkraizen.berill.api.ui.UiText.swipeOpen(), Icons.AutoMirrored.Outlined.OpenInNew, color = MaterialTheme.colorScheme.secondary) {
+    end = RowSwipeAction(
+      UiText.swipeOpen(),
+      Icons.AutoMirrored.Outlined.OpenInNew,
+      color = MaterialTheme.colorScheme.secondary,
+    ) {
       core.connections.errors.run(FailureOperation.COMMAND, item.open)
     },
-    enabled = !editing
+    enabled = !editing,
   ) { TodayRow(core, item, editing) }
 }
 
@@ -118,15 +143,25 @@ private fun TodayRow(core: BerillCore, item: TodayItem, editing: Boolean) {
     else -> colors.primary
   }
   Row(
-    Modifier.fillMaxWidth().then(if (editing) Modifier else Modifier.interactive(MaterialTheme.shapes.medium, bleed = 6.dp) { core.connections.errors.run(FailureOperation.COMMAND, item.open) }),
+    Modifier.fillMaxWidth().then(
+      if (editing) Modifier else Modifier.interactive(MaterialTheme.shapes.medium, bleed = 6.dp) {
+        core.connections.errors.run(FailureOperation.COMMAND, item.open)
+      },
+    ),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp)
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     val toggle = item.toggle
     if (toggle != null && item.done != null)
-      Checkbox(item.done == true, { if (!editing) core.connections.errors.run(FailureOperation.COMMAND, toggle) }, Modifier.size(32.dp))
+      Checkbox(item.done == true, {
+        if (!editing)
+          core.connections.errors.run(FailureOperation.COMMAND, toggle)
+      }, Modifier.size(32.dp))
     else Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-      Box(Modifier.size(28.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+      Box(
+        Modifier.size(28.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+      ) {
         Ic(todayIcon(item.kind), size = 16.dp, tint = accent)
       }
     }
@@ -137,18 +172,30 @@ private fun TodayRow(core: BerillCore, item: TodayItem, editing: Boolean) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         textDecoration = if (item.done == true) TextDecoration.LineThrough else null,
-        color = if (item.done == true) colors.onSurfaceVariant else colors.onSurface
+        color = if (item.done == true) colors.onSurfaceVariant else colors.onSurface,
       )
       val detail = listOfNotNull(
         item.detail,
         item.due?.takeIf { it != today() }?.dayMonth(),
-        core.plugins.enabled.value.firstOrNull { it.id == item.pluginId }?.title
+        core.plugins.enabled.value.firstOrNull { it.id == item.pluginId }?.title,
       ).distinct().joinToString(" · ")
-      if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (detail.isNotEmpty())
+        Text(
+          detail,
+          style = MaterialTheme.typography.bodySmall,
+          color = colors.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
     }
     if (item.overdue)
       Surface(shape = MaterialTheme.shapes.small, color = colors.errorContainer) {
-        Text(CoreText.todayOverdue(), style = MaterialTheme.typography.labelSmall, color = colors.onErrorContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+        Text(
+          CoreText.todayOverdue(),
+          style = MaterialTheme.typography.labelSmall,
+          color = colors.onErrorContainer,
+          modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
       }
     else if (item.time != null)
       Text(item.time!!, style = MaterialTheme.typography.labelLarge, color = accent)

@@ -14,10 +14,23 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ConnectionAction(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerHigh) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) colors.primary else colors.onSurface.copy(alpha = .38f))
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    shape = RoundedCornerShape(18.dp),
+    color = colors.surfaceContainerHigh,
+  ) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Icon(
+        icon,
+        null,
+        Modifier.size(24.dp),
+        tint = if (enabled) colors.primary else colors.onSurface.copy(alpha = .38f),
+      )
       Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
       Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
     }

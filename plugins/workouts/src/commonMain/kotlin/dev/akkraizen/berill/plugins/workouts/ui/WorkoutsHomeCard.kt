@@ -36,17 +36,17 @@ internal fun WorkoutsHomeCard(ctx: PluginContext) {
         WorkoutsText.lastWorkout(),
         last?.date?.toDateOrNull()?.dayMonth() ?: "—",
         sub = last?.title,
-        icon = Icons.Outlined.EventNote
-      )
+        icon = Icons.Outlined.EventNote,
+      ),
     ),
-    minTileWidth = 140.dp
+    minTileWidth = 140.dp,
   )
   if (all.isEmpty())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(
         WorkoutsText.noLogs(),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
 }

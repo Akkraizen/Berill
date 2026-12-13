@@ -2,10 +2,13 @@ package dev.akkraizen.berill.plugins.watching.i18n
 
 import dev.akkraizen.berill.plugins.watching.data.ANIME
 import dev.akkraizen.berill.plugins.watching.data.MOVIE
+import dev.akkraizen.berill.plugins.watching.data.MediaFormat
+import dev.akkraizen.berill.plugins.watching.data.MediaKind
 import dev.akkraizen.berill.plugins.watching.data.PLANNED
 import dev.akkraizen.berill.plugins.watching.data.SERIES
 import dev.akkraizen.berill.plugins.watching.data.WATCHED
 import dev.akkraizen.berill.plugins.watching.data.WATCHING
+import dev.akkraizen.berill.plugins.watching.data.WatchStatus
 
 internal object WatchingText {
 
@@ -17,41 +20,37 @@ internal object WatchingText {
   val watchingNowCard = pluginI18n.tr("watching.watchingNowCard")
   val nothingWatching = pluginI18n.tr("watching.nothingWatching")
 
-  fun episodesProgress(
-    watched: Int,
-    total: Int
-  ) = pluginI18n.tr("watching.episodesProgress", "watched" to watched, "total" to total)
+  fun episodesProgress(watched: Int, total: Int) =
+    pluginI18n.tr("watching.episodesProgress", "watched" to watched, "total" to total)
 
   val statusPlanned = pluginI18n.tr("watching.statusPlanned")
   val statusWatching = pluginI18n.tr("watching.statusWatching")
   val statusWatched = pluginI18n.tr("watching.statusWatched")
 
-  fun statusLabel(status: dev.akkraizen.berill.plugins.watching.data.WatchStatus): String =
-    when (status) {
-      PLANNED -> statusPlanned()
-      WATCHING -> statusWatching()
-      WATCHED -> statusWatched()
-      else -> status.name
-    }
+  fun statusLabel(status: WatchStatus): String = when (status) {
+    PLANNED -> statusPlanned()
+    WATCHING -> statusWatching()
+    WATCHED -> statusWatched()
+    else -> status.name
+  }
 
   val mediaAnime = pluginI18n.tr("watching.mediaAnime")
   val mediaMovie = pluginI18n.tr("watching.mediaMovie")
   val mediaSeries = pluginI18n.tr("watching.mediaSeries")
 
-  fun mediaLabel(media: dev.akkraizen.berill.plugins.watching.data.MediaKind): String =
-    when (media) {
-      ANIME -> mediaAnime()
-      MOVIE -> mediaMovie()
-      SERIES -> mediaSeries()
-      else -> media.name
-    }
+  fun mediaLabel(media: MediaKind): String = when (media) {
+    ANIME -> mediaAnime()
+    MOVIE -> mediaMovie()
+    SERIES -> mediaSeries()
+    else -> media.name
+  }
 
   val filterAll = pluginI18n.tr("watching.filterAll")
   val filterAnime = pluginI18n.tr("watching.filterAnime")
   val filterMovies = pluginI18n.tr("watching.filterMovies")
   val filterSeries = pluginI18n.tr("watching.filterSeries")
 
-  fun formatLabel(format: String): String = dev.akkraizen.berill.plugins.watching.data.MediaFormat.entries
+  fun formatLabel(format: String): String = MediaFormat.entries
     .firstOrNull { it.wire == format || it.name == format }?.let { pluginI18n.tr(it.translationKey)() } ?: format
 
   val findAnime = pluginI18n.tr("watching.findAnime")
@@ -77,7 +76,8 @@ internal object WatchingText {
   val originalName = pluginI18n.tr("watching.originalName")
   val kpShort = pluginI18n.tr("watching.kpShort")
 
-  fun episodesOf(watched: Int, total: Int) = pluginI18n.tr("watching.episodesOf", "watched" to watched, "total" to total)
+  fun episodesOf(watched: Int, total: Int) =
+    pluginI18n.tr("watching.episodesOf", "watched" to watched, "total" to total)
 
   val properties = pluginI18n.tr("watching.properties")
   val rating = pluginI18n.tr("watching.rating")
@@ -90,8 +90,7 @@ internal object WatchingText {
   val notesSection = pluginI18n.tr("watching.notesSection")
   val notesPlaceholder = pluginI18n.tr("watching.notesPlaceholder")
 
-  fun bodyTemplate(description: String): String =
-    pluginI18n.text("watching.bodyTemplate", "description" to description)
+  fun bodyTemplate(description: String): String = pluginI18n.text("watching.bodyTemplate", "description" to description)
 
   val searchKinopoisk = pluginI18n.tr("watching.searchKinopoisk")
   val searchShikimori = pluginI18n.tr("watching.searchShikimori")

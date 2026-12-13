@@ -16,29 +16,23 @@ private const val GLASS_KEY = "glass"
 const val DEFAULT_GLASS = 250
 val GLASS_SIZES = listOf(150, 200, 250, 300, 500)
 
-private fun JsonElement?.toProfile(): Profile =
-  this?.let {
-    runCatching { NutritionJson.decodeFromJsonElement(Profile.serializer(), it) }.getOrNull()
-  } ?: Profile()
+private fun JsonElement?.toProfile(): Profile = this?.let {
+  runCatching { NutritionJson.decodeFromJsonElement(Profile.serializer(), it) }.getOrNull()
+} ?: Profile()
 
-private fun JsonElement?.toTargets(): Targets =
-  this?.let {
-    runCatching { NutritionJson.decodeFromJsonElement(Targets.serializer(), it) }.getOrNull()
-  } ?: Targets()
+private fun JsonElement?.toTargets(): Targets = this?.let {
+  runCatching { NutritionJson.decodeFromJsonElement(Targets.serializer(), it) }.getOrNull()
+} ?: Targets()
 
 internal fun profileOf(ctx: PluginContext): Profile = ctx.settings.get(PROFILE_KEY).toProfile()
 
 internal fun targetsOf(ctx: PluginContext): Targets = ctx.settings.get(TARGETS_KEY).toTargets()
 
-internal fun setProfile(
-  ctx: PluginContext,
-  p: Profile
-) = ctx.settings.set(PROFILE_KEY, NutritionJson.encodeToJsonElement(Profile.serializer(), p))
+internal fun setProfile(ctx: PluginContext, p: Profile) =
+  ctx.settings.set(PROFILE_KEY, NutritionJson.encodeToJsonElement(Profile.serializer(), p))
 
-internal fun setTargets(
-  ctx: PluginContext,
-  t: Targets
-) = ctx.settings.set(TARGETS_KEY, NutritionJson.encodeToJsonElement(Targets.serializer(), t))
+internal fun setTargets(ctx: PluginContext, t: Targets) =
+  ctx.settings.set(TARGETS_KEY, NutritionJson.encodeToJsonElement(Targets.serializer(), t))
 
 internal fun setGlass(ctx: PluginContext, ml: Int) = ctx.settings.set(GLASS_KEY, JsonPrimitive(ml))
 
@@ -48,7 +42,7 @@ internal data class NutritionPrefs(
   val weightKg: Double,
   val computed: Norm,
   val norm: Norm,
-  val glassMl: Int
+  val glassMl: Int,
 )
 
 @Composable
@@ -71,7 +65,7 @@ internal fun rememberNutritionPrefs(ctx: PluginContext): NutritionPrefs {
     weightKg = weight,
     computed = computed,
     norm = computed.withOverrides(targets),
-    glassMl = (glassJson as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 } ?: DEFAULT_GLASS
+    glassMl = (glassJson as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 } ?: DEFAULT_GLASS,
   )
 }
 
@@ -86,6 +80,6 @@ internal fun nutritionPrefs(ctx: PluginContext): NutritionPrefs {
     weightKg = weight,
     computed = computed,
     norm = computed.withOverrides(targets),
-    glassMl = (ctx.settings.get(GLASS_KEY) as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 } ?: DEFAULT_GLASS
+    glassMl = (ctx.settings.get(GLASS_KEY) as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 } ?: DEFAULT_GLASS,
   )
 }

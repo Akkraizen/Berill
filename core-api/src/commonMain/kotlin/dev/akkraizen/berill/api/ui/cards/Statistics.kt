@@ -34,7 +34,8 @@ import dev.akkraizen.berill.api.ui.feedback.color
 
 @Composable
 fun StatTiles(stats: List<Stat>, minTileWidth: Dp = 160.dp) {
-  if (stats.isEmpty()) return
+  if (stats.isEmpty())
+    return
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val cols = (maxWidth / minTileWidth).toInt().coerceIn(1, minOf(4, stats.size))
     val showIcons = (maxWidth - 10.dp * (cols - 1)) / cols >= 150.dp
@@ -53,12 +54,12 @@ fun StatTile(stat: Stat, modifier: Modifier = Modifier, showIcon: Boolean = true
   Surface(
     modifier,
     shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainer
+    color = MaterialTheme.colorScheme.surfaceContainer,
   ) {
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         if (showIcon && stat.icon != null)
           Ic(stat.icon, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -67,7 +68,7 @@ fun StatTile(stat: Stat, modifier: Modifier = Modifier, showIcon: Boolean = true
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
-          overflow = TextOverflow.Ellipsis
+          overflow = TextOverflow.Ellipsis,
         )
       }
       AnimatedContent(
@@ -84,7 +85,7 @@ fun StatTile(stat: Stat, modifier: Modifier = Modifier, showIcon: Boolean = true
                 fadeOut(BerillMotion.effects())
               )
         },
-        label = "stat"
+        label = "stat",
       ) { value ->
         val style = MaterialTheme.typography.headlineSmall
         BasicText(
@@ -92,7 +93,7 @@ fun StatTile(stat: Stat, modifier: Modifier = Modifier, showIcon: Boolean = true
           style = style.copy(color = stat.tone.color(), fontWeight = FontWeight.SemiBold),
           maxLines = 1,
           softWrap = false,
-          autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 1.sp)
+          autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
         )
       }
       if (stat.sub != null)
@@ -100,7 +101,7 @@ fun StatTile(stat: Stat, modifier: Modifier = Modifier, showIcon: Boolean = true
           stat.sub,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 2
+          maxLines = 2,
         )
     }
   }

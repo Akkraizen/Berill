@@ -32,7 +32,8 @@ internal class Shikimori(private val ctx: PluginContext) {
       } catch (e: CancellationException) {
         throw e
       } catch (e: HttpException) {
-        if (e.status in 400..499 && e.status != 403 && e.status != 429) throw e
+        if (e.status in 400..499 && e.status != 403 && e.status != 429)
+          throw e
         last = e
       } catch (e: Exception) {
         last = e
@@ -58,11 +59,11 @@ internal class Shikimori(private val ctx: PluginContext) {
           a.int("episodes")
             ?.takeIf { it > 0 }
             ?.let { WatchingText.episodesShort(it)() },
-          score?.let { "★ $it" }
+          score?.let { "★ $it" },
         )
           .joinToString(" · ")
           .ifEmpty { null },
-        cover = image(host, a)
+        cover = image(host, a),
       )
     }
   }
@@ -88,14 +89,15 @@ internal class Shikimori(private val ctx: PluginContext) {
       cover = image(host, a),
       url = a.str("url")?.let { if (it.startsWith("http")) it else host + it },
       originalName = a.str("name"),
-      body = titleBody(cleanBbCode(a.str("description")))
+      body = titleBody(cleanBbCode(a.str("description"))),
     )
   }
 
   private fun image(host: String, a: JsonElement): String? {
     val img = a.obj("image")
     val path = img.str("original") ?: img.str("preview") ?: return null
-    if (path.contains("missing_")) return null
+    if (path.contains("missing_"))
+      return null
     return if (path.startsWith("http")) path else host + path
   }
 
@@ -107,18 +109,17 @@ internal class Shikimori(private val ctx: PluginContext) {
       "ona" to "ONA",
       "special" to MediaFormat.SPECIAL.wire,
       "tv_special" to MediaFormat.TV_SPECIAL.wire,
-      "music" to MediaFormat.MUSIC.wire
+      "music" to MediaFormat.MUSIC.wire,
     )
 
     fun kindLabel(kind: String?): String? = kind?.let { KINDS[it] ?: it }
 
-    fun cleanBbCode(text: String?): String? =
-      text
-        ?.replace(Regex("""\[(\w+)(=[^\]]*)?]([^\[]*)\[/\1]"""), "$3")
-        ?.replace(Regex("""\[[^\]]*]"""), "")
-        ?.replace("\r", "")
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
+    fun cleanBbCode(text: String?): String? = text
+      ?.replace(Regex("""\[(\w+)(=[^\]]*)?]([^\[]*)\[/\1]"""), "$3")
+      ?.replace(Regex("""\[[^\]]*]"""), "")
+      ?.replace("\r", "")
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
 
     fun errorText(e: Throwable): String = "Shikimori: ${networkErrorText(e)}"
   }
@@ -154,11 +155,11 @@ internal class Kinopoisk(private val ctx: PluginContext) {
           f.str("year")?.takeIf { it != "null" },
           f.str("rating")
             ?.takeIf { it != "null" && !it.endsWith("%") }
-            ?.let { "★ $it" }
+            ?.let { "★ $it" },
         )
           .joinToString(" · ")
           .ifEmpty { null },
-        cover = f.str("posterUrlPreview") ?: f.str("posterUrl")
+        cover = f.str("posterUrlPreview") ?: f.str("posterUrl"),
       )
     }
   }
@@ -195,7 +196,7 @@ internal class Kinopoisk(private val ctx: PluginContext) {
       cover = f.str("posterUrlPreview") ?: f.str("posterUrl"),
       url = f.str("webUrl") ?: "https://www.kinopoisk.ru/film/$id/",
       originalName = f.str("nameOriginal") ?: f.str("nameEn"),
-      body = titleBody(f.str("description") ?: f.str("shortDescription"))
+      body = titleBody(f.str("description") ?: f.str("shortDescription")),
     )
   }
 
@@ -207,23 +208,22 @@ internal class Kinopoisk(private val ctx: PluginContext) {
       "VIDEO" to MOVIE,
       "TV_SERIES" to SERIES,
       "MINI_SERIES" to SERIES,
-      "TV_SHOW" to SERIES
+      "TV_SHOW" to SERIES,
     )
     private val TYPE_LABELS = mapOf(
       "FILM" to MediaFormat.MOVIE.wire,
       "VIDEO" to MediaFormat.VIDEO.wire,
       "TV_SERIES" to MediaFormat.SERIES.wire,
       "MINI_SERIES" to MediaFormat.MINI_SERIES.wire,
-      "TV_SHOW" to MediaFormat.TV_SHOW.wire
+      "TV_SHOW" to MediaFormat.TV_SHOW.wire,
     )
 
-    fun errorText(e: Throwable): String =
-      when {
-        e is MissingKeyException -> WatchingText.kpMissingKey()
-        e is HttpException && e.status == 401 -> WatchingText.kpInvalidKey()
-        e is HttpException && e.status == 402 -> WatchingText.kpDailyLimit()
-        e is HttpException && e.status == 429 -> WatchingText.kpTooMany()
-        else -> WatchingText.kpError(networkErrorText(e))()
-      }
+    fun errorText(e: Throwable): String = when {
+      e is MissingKeyException -> WatchingText.kpMissingKey()
+      e is HttpException && e.status == 401 -> WatchingText.kpInvalidKey()
+      e is HttpException && e.status == 402 -> WatchingText.kpDailyLimit()
+      e is HttpException && e.status == 429 -> WatchingText.kpTooMany()
+      else -> WatchingText.kpError(networkErrorText(e))()
+    }
   }
 }

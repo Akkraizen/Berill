@@ -40,7 +40,7 @@ internal fun LoggedSetCard(
   timerEnabled: Boolean,
   onChange: ((LoggedSet) -> LoggedSet) -> Unit,
   onTimer: () -> Unit,
-  onRemove: () -> Unit
+  onRemove: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val checkboxColors = pastelCheckboxColors()
@@ -48,18 +48,30 @@ internal fun LoggedSetCard(
   val completedBorder = lerp(colors.outlineVariant, checkboxColors.checkedBoxColor, 0.3f)
   val container by animateColorAsState(
     if (set.done) completedContainer else colors.surfaceContainer,
-    BerillMotion.effects(), label = "set-color")
-  Surface(Modifier.fillMaxWidth(), color = container,
+    BerillMotion.effects(),
+    label = "set-color",
+  )
+  Surface(
+    Modifier.fillMaxWidth(),
+    color = container,
     contentColor = colors.onSurface,
     shape = MaterialTheme.shapes.large,
-    border = BorderStroke(1.dp, if (set.done) completedBorder else colors.outlineVariant)) {
+    border = BorderStroke(1.dp, if (set.done) completedBorder else colors.outlineVariant),
+  ) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (singleDuration) WorkoutsText.byTime() else WorkoutsText.setNumber(number)(),
-          style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        Checkbox(colors = checkboxColors, checked = set.done, onCheckedChange = { done -> onChange { it.copy(done = done) } })
-        if (!singleDuration) IconButton(onClick = onRemove) {
-          Ic(BerillIcons.Close, size = 18.dp)
+        Text(
+          if (singleDuration) WorkoutsText.byTime() else WorkoutsText.setNumber(number)(),
+          style = MaterialTheme.typography.labelLarge,
+          modifier = Modifier.weight(1f),
+        )
+        Checkbox(colors = checkboxColors, checked = set.done, onCheckedChange = { done ->
+          onChange { it.copy(done = done) }
+        })
+        if (!singleDuration) {
+          IconButton(onClick = onRemove) {
+            Ic(BerillIcons.Close, size = 18.dp)
+          }
         }
       }
       if (set.durationSeconds != null) {
@@ -71,10 +83,18 @@ internal fun LoggedSetCard(
         }
       } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          DoubleField(set.weight, { value -> onChange { it.copy(weight = value?.coerceAtLeast(0.0)) } },
-            WorkoutsText.weightKg(), Modifier.weight(1f))
-          IntField(set.reps, { value -> onChange { it.copy(reps = value?.coerceAtLeast(0)) } },
-            WorkoutsText.reps(), Modifier.weight(1f))
+          DoubleField(
+            set.weight,
+            { value -> onChange { it.copy(weight = value?.coerceAtLeast(0.0)) } },
+            WorkoutsText.weightKg(),
+            Modifier.weight(1f),
+          )
+          IntField(
+            set.reps,
+            { value -> onChange { it.copy(reps = value?.coerceAtLeast(0)) } },
+            WorkoutsText.reps(),
+            Modifier.weight(1f),
+          )
         }
       }
     }

@@ -2,8 +2,6 @@ package dev.akkraizen.berill.api.ui.fields
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.akkraizen.berill.api.ui.interaction.SwipeDirection
-import dev.akkraizen.berill.api.ui.interaction.swipeArea
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -15,12 +13,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.akkraizen.berill.api.ui.*
+import dev.akkraizen.berill.api.ui.interaction.SwipeDirection
+import dev.akkraizen.berill.api.ui.interaction.swipeArea
 
 @Composable
 fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
   Row(
-    modifier.fillMaxWidth().swipeArea { direction -> onChange(month + if (direction == SwipeDirection.NEXT) 1 else -1) },
-    verticalAlignment = Alignment.CenterVertically
+    modifier.fillMaxWidth().swipeArea { direction ->
+      onChange(
+        month + if (direction ==
+          SwipeDirection.NEXT
+        ) 1 else -1,
+      )
+    },
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     IconButton(onClick = { onChange(month + -1) }) {
       Icon(BerillIcons.Prev, contentDescription = UiText.previousMonth())
@@ -28,7 +34,7 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
     TextButton(onClick = { onChange(YearMonth.current()) }) {
       Text(
         if (month == YearMonth.current()) UiText.thisMonth() else month.title,
-        style = MaterialTheme.typography.titleLarge
+        style = MaterialTheme.typography.titleLarge,
       )
     }
     IconButton(onClick = { onChange(month + 1) }) {

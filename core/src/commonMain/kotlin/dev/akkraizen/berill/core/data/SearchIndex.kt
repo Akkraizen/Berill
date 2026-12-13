@@ -23,10 +23,12 @@ class SearchIndex(private val driver: SqlDriver) {
   fun update(record: SyncRecord) {
     val docId = docId(record.collection, record.id)
     driver.execute(null, "DELETE FROM record_fts WHERE docid = ?", 1) { bindLong(0, docId) }
-    if (record.deleted) return
+    if (record.deleted)
+      return
     val title = TITLE_FIELDS.firstNotNullOfOrNull { (record.fields[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
     val content = buildString { collectText(record.fields, this) }
-    if (title.isBlank() && content.isBlank()) return
+    if (title.isBlank() && content.isBlank())
+      return
     driver.execute(null, "INSERT INTO record_fts(docid, collection, record_id, title, content) VALUES (?, ?, ?, ?, ?)", 5) {
       bindLong(0, docId)
       bindString(1, record.collection)
@@ -46,7 +48,8 @@ class SearchIndex(private val driver: SqlDriver) {
    */
   fun search(query: String, collections: Set<String>?, limit: Int): List<Pair<String, String>> {
     val terms = terms(query)
-    if (terms.isEmpty()) return emptyList()
+    if (terms.isEmpty())
+      return emptyList()
     val match = terms.joinToString(" ") { "$it*" }
     val hits = driver.executeQuery(null, "SELECT collection, record_id, title FROM record_fts WHERE record_fts MATCH ? LIMIT ?", { cursor ->
       val rows = mutableListOf<Triple<String, String, String>>()

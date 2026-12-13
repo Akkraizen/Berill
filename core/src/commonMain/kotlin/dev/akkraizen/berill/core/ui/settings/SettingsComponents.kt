@@ -22,7 +22,7 @@ internal data class DataSection(
   val title: String,
   val icon: ImageVector,
   val collections: List<String>,
-  val enabled: Boolean
+  val enabled: Boolean,
 )
 
 @Composable
@@ -31,7 +31,7 @@ internal fun SettingsSubtitle(text: String) {
     text,
     style = MaterialTheme.typography.titleSmall,
     color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(top = 4.dp)
+    modifier = Modifier.padding(top = 4.dp),
   )
 }
 
@@ -41,21 +41,22 @@ internal fun SettingSwitch(
   subtitle: String?,
   checked: Boolean,
   icon: ImageVector? = null,
-  onChange: (Boolean) -> Unit
+  onChange: (Boolean) -> Unit,
 ) {
   Row(
     Modifier.fillMaxWidth().interactive(bleed = 6.dp) { onChange(!checked) },
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (icon != null) Ic(icon, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (icon != null)
+      Ic(icon, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.weight(1f)) {
       Text(title)
       if (subtitle != null)
         Text(
           subtitle,
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     Switch(checked = checked, onCheckedChange = onChange)

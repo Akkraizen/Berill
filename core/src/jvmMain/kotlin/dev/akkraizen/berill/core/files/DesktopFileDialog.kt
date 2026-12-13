@@ -103,7 +103,8 @@ internal class WindowsOpenFileDialog(title: String, extensions: List<String>, pr
   fun showFiles(owner: Pointer?): List<File> {
     check(!closed)
     val status = invoke(dialog, SHOW, owner)
-    if (status == HRESULT_CANCELLED) return emptyList()
+    if (status == HRESULT_CANCELLED)
+      return emptyList()
     checkResult(status, "Show")
     val result = PointerByReference()
     if (!multiple) {
@@ -137,7 +138,8 @@ internal class WindowsOpenFileDialog(title: String, extensions: List<String>, pr
   }
 
   override fun close() {
-    if (closed) return
+    if (closed)
+      return
     closed = true
     try { invoke(dialog, RELEASE) } finally {
       allocations.forEach { it.close() }
@@ -189,7 +191,8 @@ internal class WindowsOpenFileDialog(title: String, extensions: List<String>, pr
     }
 
     private fun checkResult(status: Int, operation: String) {
-      if (status < 0) throw IOException("$operation failed: HRESULT 0x${status.toUInt().toString(16)}")
+      if (status < 0)
+        throw IOException("$operation failed: HRESULT 0x${status.toUInt().toString(16)}")
     }
   }
 }

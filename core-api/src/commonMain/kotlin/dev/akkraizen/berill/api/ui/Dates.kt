@@ -2,8 +2,6 @@ package dev.akkraizen.berill.api.ui
 
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.feedback.Tone
-import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -14,6 +12,8 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 val MONTHS_NOM: List<String>
   get() = I18n.list("dates.months.nom")
@@ -30,11 +30,9 @@ fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
 fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
-fun String?.toDateOrNull(): LocalDate? =
-  this?.trim()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+fun String?.toDateOrNull(): LocalDate? = this?.trim()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-fun LocalDate.dayMonth(): String =
-  I18n.text("dates.dayMonth", "day" to day, "month" to MONTHS_GEN[month.ordinal])
+fun LocalDate.dayMonth(): String = I18n.text("dates.dayMonth", "day" to day, "month" to MONTHS_GEN[month.ordinal])
 
 fun LocalDate.dayMonthShort(): String =
   I18n.text("dates.dayMonthShort", "day" to day, "month" to MONTHS_SHORT[month.ordinal])
@@ -85,7 +83,8 @@ fun mondayOfIsoWeek(weekId: String): LocalDate? {
 data class DeadlineInfo(val label: String, val tone: Tone, val days: Int)
 
 fun deadlineInfo(date: LocalDate?): DeadlineInfo {
-  if (date == null) return DeadlineInfo(UiText.noDeadline(), Tone.Muted, Int.MAX_VALUE)
+  if (date == null)
+    return DeadlineInfo(UiText.noDeadline(), Tone.Muted, Int.MAX_VALUE)
   val days = date.daysFromToday()
   return when {
     days < 0 -> DeadlineInfo(UiText.overdueBy(-days)(), Tone.Bad, days)
@@ -96,12 +95,11 @@ fun deadlineInfo(date: LocalDate?): DeadlineInfo {
   }
 }
 
-fun formatMinutes(total: Int): String =
-  when {
-    total < 60 -> UiText.minutes(total)()
-    total % 60 == 0 -> UiText.hours(total / 60)()
-    else -> UiText.hoursMinutes(total / 60, total % 60)()
-  }
+fun formatMinutes(total: Int): String = when {
+  total < 60 -> UiText.minutes(total)()
+  total % 60 == 0 -> UiText.hours(total / 60)()
+  else -> UiText.hoursMinutes(total / 60, total % 60)()
+}
 
 data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
   operator fun plus(months: Int): YearMonth {
@@ -109,8 +107,7 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
     return YearMonth(index.floorDiv(12), index.mod(12) + 1)
   }
 
-  operator fun contains(date: LocalDate): Boolean =
-    date.year == year && date.month.ordinal + 1 == month
+  operator fun contains(date: LocalDate): Boolean = date.year == year && date.month.ordinal + 1 == month
 
   override fun compareTo(other: YearMonth) = compareValuesBy(this, other, { it.year }, { it.month })
 

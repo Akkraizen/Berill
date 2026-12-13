@@ -6,12 +6,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dev.akkraizen.berill.api.BerillPlugin
+import dev.akkraizen.berill.api.Capability
+import dev.akkraizen.berill.api.CollectionSearchSource
+import dev.akkraizen.berill.api.CollectionShareSource
 import dev.akkraizen.berill.api.HomeCard
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPermissions
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.plugins.books.data.books
 import dev.akkraizen.berill.plugins.books.i18n.BooksText
+import dev.akkraizen.berill.plugins.books.mcp.BooksMcp
 import dev.akkraizen.berill.plugins.books.ui.BookScreen
 import dev.akkraizen.berill.plugins.books.ui.BooksBoard
 import dev.akkraizen.berill.plugins.books.ui.BooksSettings
@@ -19,7 +23,7 @@ import dev.akkraizen.berill.plugins.books.ui.ReadingNow
 import dev.akkraizen.berill.plugins.books.widgets.booksWidgets
 
 object BooksPlugin : BerillPlugin {
-  override fun provides(ctx: dev.akkraizen.berill.api.PluginContext): List<dev.akkraizen.berill.api.Capability> = baseProvides(ctx) + dev.akkraizen.berill.plugins.books.mcp.BooksMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + BooksMcp(ctx)
 
   const val BOOKS = "books"
 
@@ -60,7 +64,12 @@ object BooksPlugin : BerillPlugin {
 
   internal const val BOOK_ROUTE = "book:"
 
-  private fun baseProvides(ctx: PluginContext): List<dev.akkraizen.berill.api.Capability> = listOf(dev.akkraizen.berill.api.CollectionShareSource(ctx, BOOKS, title, "book:"), dev.akkraizen.berill.api.CollectionSearchSource(ctx, BOOKS, { title }, { "book:$it" }))
+  private fun baseProvides(ctx: PluginContext): List<Capability> = listOf(
+    CollectionShareSource(ctx, BOOKS, title, "book:"),
+    CollectionSearchSource(ctx, BOOKS, {
+      title
+    }, { "book:$it" }),
+  )
 
   override fun widgets(ctx: PluginContext) = booksWidgets(ctx)
 }

@@ -38,6 +38,7 @@ import dev.akkraizen.berill.plugins.watching.data.ANIME
 import dev.akkraizen.berill.plugins.watching.data.Kinopoisk
 import dev.akkraizen.berill.plugins.watching.data.MEDIA
 import dev.akkraizen.berill.plugins.watching.data.MOVIE
+import dev.akkraizen.berill.plugins.watching.data.MediaKind
 import dev.akkraizen.berill.plugins.watching.data.PLANNED
 import dev.akkraizen.berill.plugins.watching.data.STATUSES
 import dev.akkraizen.berill.plugins.watching.data.Shikimori
@@ -49,7 +50,7 @@ import dev.akkraizen.berill.plugins.watching.i18n.WatchingText
 internal fun TitleScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { titles(ctx) }
   val title by
-  remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
   val t = title
     ?: run {
       EmptyHint(WatchingText.titleDeleted())
@@ -72,62 +73,7 @@ internal fun TitleScreen(ctx: PluginContext, id: String) {
     }
     item {
       TwoPane(
-        left = {
-          SectionCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-              Cover(t.cover, mediaIcon(t.media), Modifier.size(110.dp, 165.dp))
-              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CommitTextField(
-                  t.title,
-                  { v -> update { it.copy(title = v.trim()) } },
-                  WatchingText.name()
-                )
-                CommitTextField(
-                  t.originalName ?: "",
-                  { v -> update { it.copy(originalName = v.trim().ifEmpty { null }) } },
-                  WatchingText.originalName()
-                )
-                val scores = listOfNotNull(
-                  t.shikimoriScore?.let { "Shikimori $it" },
-                  t.kpRating?.let { "${WatchingText.kpShort()} $it" },
-                  t.imdbRating?.let { "IMDb $it" }
-                )
-                if (scores.isNotEmpty())
-                  Text(
-                    scores.joinToString(" · "),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
-              }
-            }
-            ChoiceChips(
-              MEDIA,
-              t.media,
-              { WatchingText.mediaLabel(it) },
-              { m -> update { it.copy(media = m) } },
-              icon = ::mediaIcon
-            )
-            ChoiceChips(
-              STATUSES,
-              t.normalizedStatus,
-              { WatchingText.statusLabel(it) },
-              { s -> update { it.moveTo(s) } },
-              icon = { ICONS[it] }
-            )
-            if (t.isSeries) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-              ) {
-                Text(
-                  WatchingText.episodesOf(t.watched ?: 0, t.episodes ?: 0)(),
-                  modifier = Modifier.weight(1f)
-                )
-                FilledTonalButton(onClick = { update { it.plusEpisode() } }) { Text("+1") }
-              }
-              ProgressLine((t.watched ?: 0) / t.episodes!!.toFloat())
-            }
-          }
-        },
+        left = { TitleOverviewCard(t, ::update) },
         right = {
           SectionCard(WatchingText.properties()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,13 +81,13 @@ internal fun TitleScreen(ctx: PluginContext, id: String) {
                 t.year,
                 { v -> update { it.copy(year = v) } },
                 WatchingText.year(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
               IntField(
                 t.rating,
                 { v -> update { it.copy(rating = v?.coerceIn(0, 10)) } },
                 WatchingText.rating(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,44 +95,44 @@ internal fun TitleScreen(ctx: PluginContext, id: String) {
                 t.episodes,
                 { v -> update { it.copy(episodes = v) } },
                 WatchingText.episodes(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
               IntField(
                 t.watched,
                 { v -> update { it.copy(watched = v) } },
                 WatchingText.watched(),
-                Modifier.weight(1f)
+                Modifier.weight(1f),
               )
             }
             CommitTextField(
               t.genre ?: "",
               { v -> update { it.copy(genre = v.trim().ifEmpty { null }) } },
-              WatchingText.genres()
+              WatchingText.genres(),
             )
             FieldsRow(minItemWidth = 160.dp) {
               DateField(
                 t.started,
                 { v -> update { it.copy(started = v) } },
-                WatchingText.started()
+                WatchingText.started(),
               )
               DateField(
                 t.finished,
                 { v -> update { it.copy(finished = v) } },
-                WatchingText.finished()
+                WatchingText.finished(),
               )
             }
             CommitTextField(
               t.cover ?: "",
               { v -> update { it.copy(cover = v.trim().ifEmpty { null }) } },
-              WatchingText.posterLink()
+              WatchingText.posterLink(),
             )
             CommitTextField(
               t.url ?: "",
               { v -> update { it.copy(url = v.trim().ifEmpty { null }) } },
-              WatchingText.pageLink()
+              WatchingText.pageLink(),
             )
           }
-        }
+        },
       )
     }
     item {
@@ -194,7 +140,7 @@ internal fun TitleScreen(ctx: PluginContext, id: String) {
         BodyEditor(
           t.body ?: "",
           { v -> update { it.copy(body = v.ifBlank { null }) } },
-          WatchingText.notesPlaceholder()
+          WatchingText.notesPlaceholder(),
         )
       }
     }
@@ -217,8 +163,11 @@ internal fun TitleSearch(ctx: PluginContext, kinopoisk: Boolean, onClose: () -> 
     search = { q -> if (kinopoisk) kp.search(q) else shikimori.search(q) },
     errorText = { e -> if (kinopoisk) Kinopoisk.errorText(e) else Shikimori.errorText(e) },
     onPick = { hit ->
-      val sameKind: (dev.akkraizen.berill.plugins.watching.data.MediaKind) -> Boolean = { media ->
-        if (kinopoisk) media != ANIME else media == ANIME
+      val sameKind: (MediaKind) -> Boolean = { media ->
+        if (kinopoisk)
+          media != ANIME
+        else
+          media == ANIME
       }
       val existing = collection.all().firstOrNull {
         it.value.title.equals(hit.title, ignoreCase = true) && sameKind(it.value.media)
@@ -238,15 +187,67 @@ internal fun TitleSearch(ctx: PluginContext, kinopoisk: Boolean, onClose: () -> 
       Text(
         WatchingText.addAs(),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       ChoiceChips(
         STATUSES,
         status,
         { WatchingText.statusLabel(it) },
         { status = it },
-        icon = { ICONS[it] }
+        icon = { ICONS[it] },
       )
-    }
+    },
   )
+}
+
+/** Cover, names, scores, kind, status and, for series, how many episodes are watched. */
+@Composable
+private fun TitleOverviewCard(t: Title, update: ((Title) -> Title) -> Unit) {
+  SectionCard {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Cover(t.cover, mediaIcon(t.media), Modifier.size(110.dp, 165.dp))
+      TitleNames(t, update, Modifier.weight(1f))
+    }
+    ChoiceChips(MEDIA, t.media, {
+      WatchingText.mediaLabel(it)
+    }, { m -> update { it.copy(media = m) } }, icon = ::mediaIcon)
+    ChoiceChips(
+      STATUSES,
+      t.normalizedStatus,
+      { WatchingText.statusLabel(it) },
+      { s -> update { it.moveTo(s) } },
+      icon = { ICONS[it] },
+    )
+    if (t.isSeries)
+      EpisodeProgress(t, onNextEpisode = { update { it.plusEpisode() } })
+  }
+}
+
+@Composable
+private fun TitleNames(t: Title, update: ((Title) -> Title) -> Unit, modifier: Modifier) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    CommitTextField(t.title, { v -> update { it.copy(title = v.trim()) } }, WatchingText.name())
+    CommitTextField(
+      t.originalName ?: "",
+      { v -> update { it.copy(originalName = v.trim().ifEmpty { null }) } },
+      WatchingText.originalName(),
+    )
+    val scores = listOfNotNull(
+      t.shikimoriScore?.let { "Shikimori $it" },
+      t.kpRating?.let { "${WatchingText.kpShort()} $it" },
+      t.imdbRating?.let { "IMDb $it" },
+    )
+    if (scores.isNotEmpty())
+      Text(scores.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun EpisodeProgress(t: Title, onNextEpisode: () -> Unit) {
+  val watched = t.watched ?: 0
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(WatchingText.episodesOf(watched, t.episodes ?: 0)(), modifier = Modifier.weight(1f))
+    FilledTonalButton(onClick = onNextEpisode) { Text("+1") }
+  }
+  ProgressLine(watched / t.episodes!!.toFloat())
 }

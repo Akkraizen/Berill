@@ -3,18 +3,19 @@ package dev.akkraizen.berill.core.connections
 import dev.akkraizen.berill.api.*
 import dev.akkraizen.berill.api.widgets.WidgetAction
 import dev.akkraizen.berill.core.data.LocalStore
+import dev.akkraizen.berill.core.log.AppLog
+import dev.akkraizen.berill.core.notifications.*
 import dev.akkraizen.berill.core.plugin.PluginHost
+import dev.akkraizen.berill.core.preferences.LocalPreferences
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
-import kotlin.time.Clock
-import dev.akkraizen.berill.core.notifications.*
-import dev.akkraizen.berill.core.preferences.LocalPreferences
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 interface ReminderScheduler {
   suspend fun requestPermission(): Boolean
@@ -30,7 +31,7 @@ object NoReminderScheduler : ReminderScheduler {
 
 class ReminderCenter(private val store: LocalStore, private val scheduler: ReminderScheduler,
   private val preferences: LocalPreferences<NotificationPreferences> = LocalPreferences(store, "notifications.preferences", NotificationPreferences.serializer(), NotificationPreferences()),
-  private val onFailure: (Exception) -> Unit = { dev.akkraizen.berill.core.log.AppLog.error("reminders", "schedule", it) }
+  private val onFailure: (Exception) -> Unit = { AppLog.error("reminders", "schedule", it) }
 ) : ReminderAccess {
   var onDaily: (List<Reminder>) -> Unit = {}
   var onTimer: (Reminder) -> Unit = {}
@@ -43,14 +44,19 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
   private fun saveTimers() = store.setMeta("reminders.timers", json.encodeToString(timers.toMap()))
   val enabled = MutableStateFlow(store.meta("reminders.enabled") == "1")
   suspend fun setEnabled(on: Boolean) {
-    if (on && !scheduler.requestPermission()) throw FeatureException(FailureReason.ACCESS_DENIED)
+    if (on && !scheduler.requestPermission())
+      throw FeatureException(FailureReason.ACCESS_DENIED)
     store.setMeta("reminders.enabled", if (on) "1" else "0")
     enabled.value = on
-    if (!enabled.value) { scheduler.replace("daily", emptyList()); onDaily(emptyList()) }
+    if (!enabled.value) {
+      scheduler.replace("daily", emptyList())
+      onDaily(emptyList())
+    }
   }
   override suspend fun schedule(reminder: Reminder) {
     try {
-      if (allowed(reminder) && !scheduler.requestPermission()) throw FeatureException(FailureReason.ACCESS_DENIED)
+      if (allowed(reminder) && !scheduler.requestPermission())
+        throw FeatureException(FailureReason.ACCESS_DENIED)
       synchronized(timerLock) {
         timers[reminder.id] = reminder; saveTimers()
         scheduler.replace("timer:${reminder.id}", listOf(reminder).filter(::allowed))
@@ -70,10 +76,15 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
     synchronized(timerLock) {
       val expired = timers.values.filter { it.atMillis <= now }.map { it.id }
       expired.forEach { timers.remove(it); scheduler.cancel(it) }
-      if (expired.isNotEmpty()) saveTimers()
+      if (expired.isNotEmpty())
+        saveTimers()
       timers.values.toList().forEach { value -> scheduler.replace("timer:${value.id}", listOf(value).filter(::allowed)); onTimer(value) }
     }
-    if (!enabled.value) { scheduler.replace("daily", emptyList()); onDaily(emptyList()); return }
+    if (!enabled.value) {
+      scheduler.replace("daily", emptyList())
+      onDaily(emptyList())
+      return
+    }
     val reminders = mutableListOf<Reminder>()
     for (plugin in plugins.enabled.value) {
       try {
@@ -83,10 +94,11 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
           val deadlines = withTimeoutOrNull(5000) { source.deadlines().first() }.orEmpty()
           deadlines.forEach { deadline ->
             val at = LocalDateTime(deadline.date, LocalTime(9, 0)).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
-            if (at > Clock.System.now().toEpochMilliseconds()) reminders += Reminder("deadline:${deadline.pluginId}:${deadline.route}:${deadline.date}", plugin.title, deadline.title, at, WidgetAction.Open(pluginId = deadline.pluginId, route = deadline.route), pluginId = plugin.id, event = ReminderEvent.DEADLINE)
+            if (at > Clock.System.now().toEpochMilliseconds())
+              reminders += Reminder("deadline:${deadline.pluginId}:${deadline.route}:${deadline.date}", plugin.title, deadline.title, at, WidgetAction.Open(pluginId = deadline.pluginId, route = deadline.route), pluginId = plugin.id, event = ReminderEvent.DEADLINE)
           }
         }
-      } catch (e: CancellationException) { throw e } catch (e: Exception) { dev.akkraizen.berill.core.log.AppLog.error("reminders", plugin.id, e) }
+      } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("reminders", plugin.id, e) }
     }
     val unique = reminders.distinctBy { it.id }
     scheduler.replace("daily", unique.filter(::allowed))
@@ -109,7 +121,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
           delay(REFRESH_DEBOUNCE_MILLIS)
           try { refresh(plugins) }
           catch (e: CancellationException) { throw e }
-          catch (e: Exception) { dev.akkraizen.berill.core.log.AppLog.error("reminders", "refresh", e) }
+          catch (e: Exception) { AppLog.error("reminders", "refresh", e) }
         }
     }
   }

@@ -9,8 +9,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,7 +26,7 @@ import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.hhmm
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.localDateTime
-import dev.akkraizen.berill.api.ui.selection.ChoiceChips
+import dev.akkraizen.berill.api.ui.selection.ChoiceButtons
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.nav.Tab
 import dev.akkraizen.berill.core.sync.SyncOptions
@@ -48,7 +48,7 @@ internal fun SyncSettings(core: BerillCore) {
     { url = it },
     label = { Text(CoreText.serverUrl(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth(),
   )
   BerillTextField(
     token,
@@ -56,7 +56,7 @@ internal fun SyncSettings(core: BerillCore) {
     label = { Text(CoreText.accessToken(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     singleLine = true,
     visualTransformation = PasswordVisualTransformation(),
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth(),
   )
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Button(onClick = { sync.configure(url, token) }) { Text(CoreText.save()) }
@@ -68,10 +68,9 @@ internal fun SyncSettings(core: BerillCore) {
       SyncState.Idle -> CoreText.syncIdle()
       SyncState.Syncing -> CoreText.syncInProgress()
       is SyncState.Done -> CoreText.syncDone(localDateTime(s.atMillis).hhmm(), s.sent, s.received)()
-
       is SyncState.Failed -> CoreText.syncFailed(s.message)()
     },
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
   SyncDetails(core)
   SyncOptionsSettings(core)
@@ -89,11 +88,11 @@ private fun SyncOptionsSettings(core: BerillCore) {
     update { copy(auto = it) }
   }
   AnimatedVisibility(options.auto) {
-    ChoiceChips(
+    ChoiceButtons(
       options = SyncOptions.INTERVALS,
       selected = options.intervalMinutes,
       label = { if (it < 60) CoreText.everyMinutes(it)() else CoreText.everyHour() },
-      onSelect = { minutes -> update { copy(intervalMinutes = minutes) } }
+      onSelect = { minutes -> update { copy(intervalMinutes = minutes) } },
     )
   }
 
@@ -107,7 +106,7 @@ private fun SyncOptionsSettings(core: BerillCore) {
   SettingSwitch(
     CoreText.syncPluginSettings(),
     CoreText.syncPluginSettingsHint(),
-    options.pluginSettings
+    options.pluginSettings,
   ) {
     update { copy(pluginSettings = it) }
   }
@@ -122,8 +121,8 @@ private fun SyncOptionsSettings(core: BerillCore) {
         Tab.Notes.title,
         Tab.Notes.icon,
         listOf(Collections.NOTES),
-        enabled = true
-      )
+        enabled = true,
+      ),
     ) +
       enabled.mapNotNull { p ->
         core.collections
@@ -137,7 +136,7 @@ private fun SyncOptionsSettings(core: BerillCore) {
     val on = collections.none { it in options.excludedCollections }
     val note = listOfNotNull(
       CoreText.onlyOnThisDevice().takeUnless { on },
-      CoreText.sectionDisabled().takeUnless { section.enabled }
+      CoreText.sectionDisabled().takeUnless { section.enabled },
     )
       .joinToString(" · ")
       .ifEmpty { null }
@@ -147,7 +146,7 @@ private fun SyncOptionsSettings(core: BerillCore) {
           excludedCollections = if (enable)
             excludedCollections - collections.toSet()
           else
-            excludedCollections + collections
+            excludedCollections + collections,
         )
       }
     }
@@ -155,6 +154,6 @@ private fun SyncOptionsSettings(core: BerillCore) {
   Text(
     CoreText.syncDataHint(),
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 }

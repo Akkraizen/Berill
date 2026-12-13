@@ -51,6 +51,22 @@ internal object HealthText {
   val history = pluginI18n.tr("health.history")
   val today = pluginI18n.tr("health.today")
   val deleted = pluginI18n.tr("health.deleted")
+  val yesterday = pluginI18n.tr("health.yesterday")
+  val medsActiveTitle = pluginI18n.tr("health.medsActiveTitle")
+  val medsInactiveTitle = pluginI18n.tr("health.medsInactiveTitle")
+  val statActive = pluginI18n.tr("health.statActive")
+  fun statSupplements(n: Int) = pluginI18n.tr("health.statSupplements", "n" to n)
+  val statAdherence = pluginI18n.tr("health.statAdherence")
+  fun statAdherenceSub(taken: Int, total: Int) = pluginI18n.tr(
+    "health.statAdherenceSub",
+    "taken" to taken,
+    "total" to total,
+  )
+  fun courseDay(day: Int, total: Int) = pluginI18n.tr("health.courseDay", "day" to day, "total" to total)
+  fun courseUntil(date: String) = pluginI18n.tr("health.courseUntil", "date" to date)
+  fun courseFrom(date: String) = pluginI18n.tr("health.courseFrom", "date" to date)
+  val courseFinished = pluginI18n.tr("health.courseFinished")
+  val lastWeek = pluginI18n.tr("health.lastWeek")
   val newMedication = pluginI18n.tr("health.newMedication")
   val editMedication = pluginI18n.tr("health.editMedication")
   val name = pluginI18n.tr("health.name")
@@ -116,8 +132,20 @@ internal object HealthText {
   val insights = pluginI18n.tr("health.insights")
   fun insightsHint(days: Int) = pluginI18n.tr("health.insightsHint", "days" to days)
   val insightsEmpty = pluginI18n.tr("health.insightsEmpty")
-  fun insightSleep(threshold: String, metric: String, above: String, below: String) = pluginI18n.tr("health.insightSleep", "threshold" to threshold, "metric" to metric, "above" to above, "below" to below)
-  fun insightSteps(threshold: String, metric: String, above: String, below: String) = pluginI18n.tr("health.insightSteps", "threshold" to threshold, "metric" to metric, "above" to above, "below" to below)
+  fun insightSleep(threshold: String, metric: String, above: String, below: String) = pluginI18n.tr(
+    "health.insightSleep",
+    "threshold" to threshold,
+    "metric" to metric,
+    "above" to above,
+    "below" to below,
+  )
+  fun insightSteps(threshold: String, metric: String, above: String, below: String) = pluginI18n.tr(
+    "health.insightSteps",
+    "threshold" to threshold,
+    "metric" to metric,
+    "above" to above,
+    "below" to below,
+  )
   fun insightDays(above: Int, below: Int) = pluginI18n.tr("health.insightDays", "above" to above, "below" to below)
   val strengthWeak = pluginI18n.tr("health.strengthWeak")
   val strengthModerate = pluginI18n.tr("health.strengthModerate")

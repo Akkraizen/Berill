@@ -3,8 +3,8 @@ package dev.akkraizen.berill.plugins.study.mcp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.mcp.*
-import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.ui.toDateOrNull
+import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.study.StudyPlugin
 import dev.akkraizen.berill.plugins.study.data.*
 import kotlinx.datetime.DateTimeUnit
@@ -20,10 +20,25 @@ import kotlinx.serialization.json.put
 internal class StudyMcp(private val ctx: PluginContext) : McpSource {
   override val pluginId = ctx.pluginId
   private val editable: List<McpCollection> = listOf(
-    TypedMcpCollection(ctx, StudyPlugin.SUBJECTS, Subject.serializer(), validate = { require(it.title.isNotBlank()) { "Subject title required" } }),
-    TypedMcpCollection(ctx, StudyPlugin.TASKS, StudyTask.serializer(), fieldSchemas = mapOf("status" to mcpEnumSchema(TaskStatus.serializer(), TaskStatus.entries)), validate = { require(it.title.isNotBlank() && (it.deadline == null || it.deadline.toDateOrNull() != null)) { "Task title and valid deadline required" } })
+    TypedMcpCollection(ctx, StudyPlugin.SUBJECTS, Subject.serializer(), validate = {
+      require(it.title.isNotBlank()) { "Subject title required" }
+    }),
+    TypedMcpCollection(
+      ctx,
+      StudyPlugin.TASKS,
+      StudyTask.serializer(),
+      fieldSchemas = mapOf(
+        "status" to mcpEnumSchema(TaskStatus.serializer(), TaskStatus.entries),
+      ),
+      validate = {
+        require(it.title.isNotBlank() && (it.deadline == null || it.deadline.toDateOrNull() != null)) {
+          "Task title and valid deadline required"
+        }
+      },
+    ),
   )
-  override val collections: List<McpCollection> = editable + (StudyPlugin.collections - editable.map { it.name }.toSet()).map { ReadOnlyMcpCollection(ctx, it) }
+  override val collections: List<McpCollection> =
+    editable + (StudyPlugin.collections - editable.map { it.name }.toSet()).map { ReadOnlyMcpCollection(ctx, it) }
 
   override val actions: List<McpAction> = listOf(
     McpAction(
@@ -31,7 +46,7 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
       "Lists unsubmitted assignments with a deadline in the next `days` days (default 7), plus every overdue one, " +
         "sorted by deadline with the subject title and days left.",
       mcpInput { integer("days", "How many days ahead to look", min = 0, max = 365) },
-      readOnly = true
+      readOnly = true,
     ) { args -> upcoming(args) },
     McpAction(
       "add_deadline",
@@ -42,7 +57,7 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
         string("deadline", "Deadline YYYY-MM-DD", required = true)
         string("type", "Optional assignment type, for example a lab or an essay")
         string("details", "Optional details")
-      }
+      },
     ) { args -> addDeadline(args) },
     McpAction(
       "set_status",
@@ -51,8 +66,8 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
         string("task", "Assignment id", required = true)
         choice("status", "New status", TaskStatus.entries.map { it.name }, required = true)
         string("grade", "Optional grade to record")
-      }
-    ) { args -> setStatus(args) }
+      },
+    ) { args -> setStatus(args) },
   )
 
   private fun subjectTitles(): Map<String, String> = subjects(ctx).all().associate { it.id to it.value.title }
@@ -61,7 +76,10 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
     val task = item.value
     put("id", item.id)
     put("title", task.title)
-    task.subject?.let { id -> put("subjectId", id); titles[id]?.let { put("subject", it) } }
+    task.subject?.let { id ->
+      put("subjectId", id)
+      titles[id]?.let { put("subject", it) }
+    }
     task.type?.let { put("type", it) }
     task.deadline?.let { deadline ->
       put("deadline", deadline)
@@ -104,7 +122,7 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
       subject = subject,
       type = args.mcpOptionalString("type")?.trim()?.takeIf { it.isNotEmpty() },
       deadline = deadline.toString(),
-      body = args.mcpOptionalString("details")?.trim()?.takeIf { it.isNotEmpty() }
+      body = args.mcpOptionalString("details")?.trim()?.takeIf { it.isNotEmpty() },
     )
     tasks(ctx).save(id, task)
     return describe(Item(id, task), subjectTitles())
@@ -113,8 +131,19 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
   private fun setStatus(args: JsonObject): JsonElement {
     val id = args.mcpString("task")
     val current = tasks(ctx).get(id) ?: throw McpException("Assignment not found")
-    val status = runCatching { args.mcpString("status") }.getOrNull()?.let { name -> TaskStatus.entries.firstOrNull { it.name == name } } ?: throw McpException("Unknown status")
-    val next = current.copy(status = status, grade = args.mcpOptionalString("grade")?.trim()?.takeIf { it.isNotEmpty() } ?: current.grade)
+    val status =
+      runCatching { args.mcpString("status") }.getOrNull()?.let { name ->
+        TaskStatus.entries.firstOrNull {
+          it.name ==
+            name
+        }
+      }
+        ?: throw McpException("Unknown status")
+    val next = current.copy(
+      status = status,
+      grade =
+      args.mcpOptionalString("grade")?.trim()?.takeIf { it.isNotEmpty() } ?: current.grade,
+    )
     tasks(ctx).save(id, next)
     return describe(Item(id, next), subjectTitles())
   }

@@ -1,16 +1,16 @@
 package dev.akkraizen.berill.core.sync
 
+import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.core.connections.FailureReason
 import dev.akkraizen.berill.core.connections.FeatureException
 import dev.akkraizen.berill.core.connections.checkServiceStatus
 import dev.akkraizen.berill.core.connections.failureMessage
-import kotlinx.coroutines.CancellationException
-import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.log.AppLog
 import dev.akkraizen.berill.core.secure.MemoryVault
 import dev.akkraizen.berill.core.secure.SecretVault
 import dev.akkraizen.berill.core.ui.CoreText
+import dev.akkraizen.berill.protocol.CLOCK_SKEW
 import dev.akkraizen.berill.protocol.ClientInfo
 import dev.akkraizen.berill.protocol.Collections
 import dev.akkraizen.berill.protocol.SyncRecord
@@ -25,7 +25,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
 
 sealed interface SyncState {
   data object NotConfigured : SyncState
@@ -59,7 +60,7 @@ class SyncEngine(
   private val scope: CoroutineScope,
   val encryption: SyncEncryption,
   private val vault: SecretVault = MemoryVault(),
-  private val beforeUpload: suspend () -> Unit = {}
+  private val beforeUpload: suspend () -> Unit = {},
 ) {
   private val http = createHttpClient()
   private val mutex = Mutex()
@@ -76,7 +77,8 @@ class SyncEngine(
 
   fun setOptions(new: SyncOptions) {
     val old = _options.value
-    if (new == old) return
+    if (new == old)
+      return
     store.setMeta(KEY_OPTIONS, new.encode())
     _options.value = new
     if (new.widens(old)) {
@@ -117,13 +119,15 @@ class SyncEngine(
 
   @OptIn(FlowPreview::class)
   fun start() {
-    if (loop != null) return
+    if (loop != null)
+      return
     loop = scope.launch {
       options
         .map { it.auto to it.intervalMinutes }
         .distinctUntilChanged()
         .collectLatest { (auto, minutes) ->
-          if (!auto) return@collectLatest
+          if (!auto)
+            return@collectLatest
           coroutineScope {
             launch { store.localChanges.debounce(2_000).collect { syncNow() } }
             while (true) {
@@ -144,7 +148,8 @@ class SyncEngine(
   private suspend fun syncLocked(reconcile: Boolean = false) {
     _state.value = SyncState.Syncing
     try {
-      if (reconcile) store.setMeta(KEY_RECONCILED, "")
+      if (reconcile)
+        store.setMeta(KEY_RECONCILED, "")
       val url = serverUrl()
       val token = token()
       if (url == null || token == null) {
@@ -158,8 +163,10 @@ class SyncEngine(
       }
       val (received, sent, skipped) = result
       store.setMeta(KEY_LAST_OK, Clock.System.now().toEpochMilliseconds().toString())
-      if (received > 0 || sent > 0) AppLog.info(TAG, "done: received $received, sent $sent, cursor ${store.meta(KEY_CURSOR)}")
-      if (skipped > 0) AppLog.warn(TAG, "$skipped encrypted records could not be decrypted")
+      if (received > 0 || sent > 0)
+        AppLog.info(TAG, "done: received $received, sent $sent, cursor ${store.meta(KEY_CURSOR)}")
+      if (skipped > 0)
+        AppLog.warn(TAG, "$skipped encrypted records could not be decrypted")
       _state.value = when {
         encryption.state.value == E2eState.Locked -> SyncState.Failed(CoreText.e2eLockedSync())
         skipped > 0 -> SyncState.Failed(CoreText.e2eSkipped(skipped)())
@@ -172,9 +179,17 @@ class SyncEngine(
       val message = failureMessage(e)
       AppLog.warn(TAG, "failed: $message", e)
       _state.value = SyncState.Failed(message)
-      try { store.setMeta(KEY_LAST_ERROR, "${Clock.System.now().toEpochMilliseconds()}|$message") }
-      catch (cancelled: CancellationException) { throw cancelled }
-      catch (metadataError: Exception) { AppLog.warn(TAG, "failed to save error state", metadataError) }
+      try {
+        store.setMeta(KEY_LAST_ERROR, "${Clock.System.now().toEpochMilliseconds()}|$message")
+      } catch (
+        cancelled: CancellationException,
+      ) {
+        throw cancelled
+      } catch (
+        metadataError: Exception,
+      ) {
+        AppLog.warn(TAG, "failed to save error state", metadataError)
+      }
     }
   }
 
@@ -197,9 +212,8 @@ class SyncEngine(
         contentType(ContentType.Application.Json)
         setBody(SyncRequest(deviceId, cursor, records, client))
       }
-      if (response.status == HttpStatusCode.Conflict && dev.akkraizen.berill.protocol.CLOCK_SKEW in response.bodyAsText()) {
+      if (response.status == HttpStatusCode.Conflict && CLOCK_SKEW in response.bodyAsText())
         throw FeatureException(FailureReason.CLOCK_SKEW)
-      }
       checkServiceStatus(response.status.value)
       val body: SyncResponse = response.body()
       body.user?.let { if (store.meta(KEY_USER) != it) store.setMeta(KEY_USER, it) }
@@ -208,7 +222,10 @@ class SyncEngine(
         if (known != dataset) {
           store.setMeta(KEY_DATASET, dataset)
           if (known.isNotEmpty()) {
-            AppLog.warn(TAG, "server dataset changed ($known -> $dataset): the server database was recreated, resending everything")
+            AppLog.warn(
+              TAG,
+              "server dataset changed ($known -> $dataset): the server database was recreated, resending everything",
+            )
             throw DatasetChanged()
           }
         }
@@ -231,15 +248,23 @@ class SyncEngine(
       } while (body.hasMore)
 
       beforeUpload()
-      store.restampFutureChanges().takeIf { it > 0 }?.let { AppLog.warn(TAG, "re-stamped $it record(s) made while the device clock ran ahead") }
-      val dirty = store.dirty().filter { (record, _) -> options.includes(record.collection, record.id) || isE2eParams(record) }
-      val outgoing = dirty.mapNotNull { (record, version) -> encryption.encryptOutgoing(record)?.let { Triple(record, version, it) } }
+      store.restampFutureChanges().takeIf {
+        it > 0
+      }?.let { AppLog.warn(TAG, "re-stamped $it record(s) made while the device clock ran ahead") }
+      val dirty = store.dirty().filter { (record, _) ->
+        options.includes(record.collection, record.id) ||
+          isE2eParams(record)
+      }
+      val outgoing = dirty.mapNotNull { (record, version) ->
+        encryption.encryptOutgoing(record)?.let { Triple(record, version, it) }
+      }
       for (batch in batches(outgoing)) {
         var body = exchange(batch.map { it.third })
         batch.forEach { (record, version, _) -> store.markClean(record, version) }
         while (body.hasMore) body = exchange(emptyList())
       }
-      if (skipped == 0 && encryption.state.value != E2eState.Locked) store.setMeta(KEY_RECONCILED, "1")
+      if (skipped == 0 && encryption.state.value != E2eState.Locked)
+        store.setMeta(KEY_RECONCILED, "1")
       return Triple(received, outgoing.size, skipped)
     } catch (e: DatasetChanged) {
       return null
@@ -260,7 +285,8 @@ class SyncEngine(
       current += item
       bytes += size
     }
-    if (current.isNotEmpty()) result += current
+    if (current.isNotEmpty())
+      result += current
     return result
   }
 
@@ -281,7 +307,7 @@ class SyncEngine(
       lastError = store.meta(KEY_LAST_ERROR)?.substringAfter('|')?.takeIf { it.isNotBlank() },
       lastErrorMillis = store.meta(KEY_LAST_ERROR)?.substringBefore('|')?.toLongOrNull(),
       deviceId = deviceId,
-      encryption = encryption.state.value
+      encryption = encryption.state.value,
     )
   }
 

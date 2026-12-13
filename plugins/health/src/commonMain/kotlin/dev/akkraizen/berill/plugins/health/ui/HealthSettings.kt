@@ -33,7 +33,9 @@ internal fun HealthSettings(ctx: PluginContext) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     SectionCard(HealthText.sectionView(), Icons.Outlined.Palette) {
       Setting(HealthText.settingDoseStyle(), HealthText.settingDoseStyleHint()) {
-        ChoiceChips(DoseStyle.entries, prefs.doseStyle, ::styleLabel, { setHealthPrefs(ctx, prefs.copy(doseStyle = it)) })
+        ChoiceChips(DoseStyle.entries, prefs.doseStyle, ::styleLabel, {
+          setHealthPrefs(ctx, prefs.copy(doseStyle = it))
+        })
       }
     }
     SectionCard(HealthText.sectionReminders(), Icons.Outlined.NotificationsActive) {
@@ -42,17 +44,25 @@ internal fun HealthSettings(ctx: PluginContext) {
       }
       if (prefs.reminders)
         Setting(HealthText.settingLead(), null) {
-          ChoiceChips(REMINDER_LEADS, prefs.reminderLeadMinutes, { if (it == 0) HealthText.leadOnTime() else HealthText.leadBefore(it)() }, {
+          ChoiceChips(REMINDER_LEADS, prefs.reminderLeadMinutes, {
+            if (it ==
+              0
+            ) HealthText.leadOnTime() else HealthText.leadBefore(it)()
+          }, {
             setHealthPrefs(ctx, prefs.copy(reminderLeadMinutes = it))
           })
         }
     }
     SectionCard(HealthText.sectionGoals(), Icons.Outlined.Flag) {
       Setting(HealthText.settingSleepGoal(), null) {
-        ChoiceChips(SLEEP_GOALS, prefs.sleepGoalMinutes, ::formatDuration, { setHealthPrefs(ctx, prefs.copy(sleepGoalMinutes = it)) })
+        ChoiceChips(SLEEP_GOALS, prefs.sleepGoalMinutes, ::formatDuration, {
+          setHealthPrefs(ctx, prefs.copy(sleepGoalMinutes = it))
+        })
       }
       Setting(HealthText.settingStepsGoal(), null) {
-        ChoiceChips(STEP_GOALS, prefs.stepsGoal, { formatNumber(it.toDouble()) }, { setHealthPrefs(ctx, prefs.copy(stepsGoal = it)) })
+        ChoiceChips(STEP_GOALS, prefs.stepsGoal, {
+          formatNumber(it.toDouble())
+        }, { setHealthPrefs(ctx, prefs.copy(stepsGoal = it)) })
       }
     }
     SectionCard(HealthText.sectionHome(), Icons.Outlined.Home) {
@@ -63,25 +73,30 @@ internal fun HealthSettings(ctx: PluginContext) {
   }
 }
 
-internal fun styleLabel(style: DoseStyle): String =
-  when (style) {
-    DoseStyle.CARDS -> HealthText.styleCards()
-    DoseStyle.TIMELINE -> HealthText.styleTimeline()
-    DoseStyle.CHIPS -> HealthText.styleChips()
-  }
+internal fun styleLabel(style: DoseStyle): String = when (style) {
+  DoseStyle.CARDS -> HealthText.styleCards()
+  DoseStyle.TIMELINE -> HealthText.styleTimeline()
+  DoseStyle.CHIPS -> HealthText.styleChips()
+}
 
 @Composable
 private fun Setting(title: String, hint: String?, content: @Composable () -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(title, style = MaterialTheme.typography.titleSmall)
-    hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    hint?.let {
+      Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     content()
   }
 }
 
 @Composable
 private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+  Row(
+    Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(title, style = MaterialTheme.typography.titleSmall)
       Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

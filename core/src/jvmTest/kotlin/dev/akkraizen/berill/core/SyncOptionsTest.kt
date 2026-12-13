@@ -22,7 +22,7 @@ class SyncOptionsTest {
       appearance = false,
       sections = false,
       pluginSettings = false,
-      excludedCollections = setOf(Collections.NOTES)
+      excludedCollections = setOf(Collections.NOTES),
     )
     assertFalse(o.includes(Collections.SETTINGS, "appearance"))
     assertFalse(o.includes(Collections.SETTINGS, "plugins"))

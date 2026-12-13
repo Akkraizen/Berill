@@ -1,8 +1,10 @@
 package dev.akkraizen.berill.plugins.health.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.DirectionsWalk
@@ -20,8 +22,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.cards.SectionCard
@@ -37,19 +41,17 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.fields.DateField
 import dev.akkraizen.berill.api.ui.fields.TimeField
 import dev.akkraizen.berill.api.ui.fields.parseClock
+import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.layout.FieldsRow
 import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
 import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
-import dev.akkraizen.berill.api.ui.interaction.BerillTextField
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
+import dev.akkraizen.berill.plugins.health.data.ActivityDay
 import dev.akkraizen.berill.plugins.health.data.SleepEntry
 import dev.akkraizen.berill.plugins.health.data.activity
-import dev.akkraizen.berill.plugins.health.data.saveManualSteps
 import dev.akkraizen.berill.plugins.health.data.rememberHealthPrefs
+import dev.akkraizen.berill.plugins.health.data.saveManualSteps
 import dev.akkraizen.berill.plugins.health.data.sleepLog
 import dev.akkraizen.berill.plugins.health.i18n.HealthText
 
@@ -64,58 +66,114 @@ internal fun SleepPage(ctx: PluginContext) {
   TabbedPluginList { tab ->
     if (tab == TAB_STATISTICS) {
       item { StatisticsPeriod(period) { period = it } }
-      item {
-        SectionCard(HealthText.sleepChart(), Icons.Outlined.Bedtime) {
-          val dates = recentDates(period)
-          val manual = entries.associate { it.id to it.value.minutes() }
-          val synced = imported.associate { it.id to it.value.sleepMinutes }
-          val hours = dates.map { date -> (synced[date.toString()]?.toInt() ?: manual[date.toString()])?.let { it / 60.0 } }
-          StatisticsChart(dates.map { it.dayMonthShort() }, listOf(ChartSeries(HealthText.sleepHours(), hours)), kind = ChartKind.Bars, target = prefs.sleepGoalMinutes / 60.0,
-            valueLabel = { formatDuration((it * 60).toInt()) })
-        }
-      }
-      item {
-        SectionCard(HealthText.steps(), Icons.Outlined.DirectionsWalk) {
-          val dates = recentDates(period)
-          val steps = imported.associate { it.id to it.value.steps }
-          val values = dates.map { steps[it.toString()]?.toDouble() }
-          if (values.all { it == null }) EmptyHint(HealthText.noSteps())
-          else StatisticsChart(dates.map { it.dayMonthShort() }, listOf(ChartSeries(HealthText.steps(), values)), kind = ChartKind.Bars, target = prefs.stepsGoal.toDouble(), valueLabel = { formatNumber(it) })
-        }
-      }
+      item { SleepChartCard(period, entries, imported, prefs.sleepGoalMinutes) }
+      item { StepsChartCard(period, imported, prefs.stepsGoal) }
       return@TabbedPluginList
     }
     item { SleepForm(ctx) }
     item { StepsForm(ctx) }
-    val history = (entries.map { it.id } + imported.filter { it.value.steps != null }.map { it.id }).distinct().sortedDescending().take(60)
+    val history = (entries.map { it.id } + imported.filter { it.value.steps != null }.map { it.id })
+      .distinct()
+      .sortedDescending()
+      .take(HISTORY_DAYS)
     if (history.isNotEmpty())
-      item {
-        SectionCard(HealthText.history(), Icons.Outlined.History) {
-          val sleepById = entries.associate { it.id to it.value }
-          val stepsById = imported.associate { it.id to it.value }
-          history.forEach { id ->
-            val sleep = sleepById[id]
-            val day = stepsById[id]
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Column(Modifier.weight(1f)) {
-                Text(id.toDateOrNull()?.dayMonth() ?: id, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val details = listOfNotNull(
-                  sleep?.let { "${it.bedtime}–${it.wake}" },
-                  sleep?.quality?.let { HealthText.quality() + " $it/5" },
-                  day?.steps?.let { HealthText.stepsValue(formatNumber(it.toDouble()))() + if (day.manualSteps) "" else " · Health Connect" }
-                )
-                if (details.isNotEmpty())
-                  Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              Text(sleep?.minutes()?.let(::formatDuration) ?: "", style = MaterialTheme.typography.titleSmall)
-              if (sleep != null)
-                IconButton(onClick = { log.delete(id) }) { Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-          }
-        }
+      item { SleepHistoryCard(history, entries, imported, onDelete = log::delete) }
+  }
+}
+
+private const val HISTORY_DAYS = 60
+private const val MINUTES_PER_HOUR = 60.0
+
+/** Hours slept per day; data synced from Health Connect wins over manual entries. */
+@Composable
+private fun SleepChartCard(
+  period: Int,
+  entries: List<Item<SleepEntry>>,
+  imported: List<Item<ActivityDay>>,
+  goalMinutes: Int,
+) {
+  SectionCard(HealthText.sleepChart(), Icons.Outlined.Bedtime) {
+    val dates = recentDates(period)
+    val manual = entries.associate { it.id to it.value.minutes() }
+    val synced = imported.associate { it.id to it.value.sleepMinutes }
+    val hours = dates.map { date ->
+      (synced[date.toString()]?.toInt() ?: manual[date.toString()])?.let { it / MINUTES_PER_HOUR }
+    }
+    StatisticsChart(
+      dates.map { it.dayMonthShort() },
+      listOf(ChartSeries(HealthText.sleepHours(), hours)),
+      kind = ChartKind.Bars,
+      target = goalMinutes / MINUTES_PER_HOUR,
+      valueLabel = { formatDuration((it * MINUTES_PER_HOUR).toInt()) },
+    )
+  }
+}
+
+@Composable
+private fun StepsChartCard(period: Int, imported: List<Item<ActivityDay>>, goal: Int) {
+  SectionCard(HealthText.steps(), Icons.Outlined.DirectionsWalk) {
+    val dates = recentDates(period)
+    val steps = imported.associate { it.id to it.value.steps }
+    val values = dates.map { steps[it.toString()]?.toDouble() }
+    if (values.all { it == null }) {
+      EmptyHint(HealthText.noSteps())
+      return@SectionCard
+    }
+    StatisticsChart(
+      dates.map { it.dayMonthShort() },
+      listOf(ChartSeries(HealthText.steps(), values)),
+      kind = ChartKind.Bars,
+      target = goal.toDouble(),
+      valueLabel = { formatNumber(it) },
+    )
+  }
+}
+
+@Composable
+private fun SleepHistoryCard(
+  days: List<String>,
+  entries: List<Item<SleepEntry>>,
+  imported: List<Item<ActivityDay>>,
+  onDelete: (String) -> Unit,
+) {
+  SectionCard(HealthText.history(), Icons.Outlined.History) {
+    val sleepById = entries.associate { it.id to it.value }
+    val activityById = imported.associate { it.id to it.value }
+    days.forEach { id ->
+      SleepHistoryRow(id, sleepById[id], activityById[id], onDelete = { onDelete(id) })
+    }
+  }
+}
+
+@Composable
+private fun SleepHistoryRow(id: String, sleep: SleepEntry?, day: ActivityDay?, onDelete: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Column(Modifier.weight(1f)) {
+      Text(id.toDateOrNull()?.dayMonth() ?: id, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      val details = sleepDetails(sleep, day)
+      if (details.isNotEmpty())
+        Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text(sleep?.minutes()?.let(::formatDuration) ?: "", style = MaterialTheme.typography.titleSmall)
+    if (sleep != null)
+      IconButton(onClick = onDelete) {
+        Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)
       }
   }
 }
+
+private fun sleepDetails(sleep: SleepEntry?, day: ActivityDay?): String = listOfNotNull(
+  sleep?.let { "${it.bedtime}–${it.wake}" },
+  sleep?.quality?.let { HealthText.quality() + " $it/5" },
+  day?.steps?.let { steps ->
+    val source = if (day.manualSteps) "" else " · Health Connect"
+    HealthText.stepsValue(formatNumber(steps.toDouble()))() + source
+  },
+).joinToString(" · ")
 
 @Composable
 private fun StepsForm(ctx: PluginContext) {
@@ -123,21 +181,27 @@ private fun StepsForm(ctx: PluginContext) {
   var value by rememberSaveable { mutableStateOf("") }
   val steps = value.trim().toLongOrNull()?.takeIf { it in 0..200_000 }
   fun submit() {
-    if (steps == null) return
+    if (steps == null)
+      return
     saveManualSteps(ctx, date, steps)
     value = ""
   }
   SectionCard(HealthText.logSteps(), Icons.Outlined.DirectionsWalk) {
-    Text(HealthText.stepsHint(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      HealthText.stepsHint(),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     FieldsRow(minItemWidth = 140.dp) {
       BerillTextField(
-        value, { value = it.filter(Char::isDigit).take(6) },
+        value,
+        { value = it.filter(Char::isDigit).take(6) },
         label = { Text(HealthText.steps(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         isError = value.isNotBlank() && steps == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
-        onSubmit = ::submit
+        onSubmit = ::submit,
       )
       DateField(date, { picked -> picked?.toDateOrNull()?.let { date = it.toString() } }, HealthText.date())
     }
@@ -154,14 +218,20 @@ private fun SleepForm(ctx: PluginContext) {
   val entry = SleepEntry(date, bedtime.trim(), wake.trim(), quality)
   val problem = entry.problem()
   SectionCard(HealthText.logSleep(), Icons.Outlined.Bedtime) {
-    Text(HealthText.sleepHint(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      HealthText.sleepHint(),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     DateField(date, { picked -> picked?.toDateOrNull()?.let { date = it.toString() } }, HealthText.wakeDate())
     FieldsRow(minItemWidth = 140.dp) {
       TimeField(bedtime, { bedtime = it }, HealthText.bedtime())
       TimeField(wake, { wake = it }, HealthText.wakeTime())
     }
     RatingRow(HealthText.quality(), quality) { quality = it }
-    entry.minutes()?.let { Text(HealthText.sleptValue(formatDuration(it))(), style = MaterialTheme.typography.labelLarge) }
+    entry.minutes()?.let {
+      Text(HealthText.sleptValue(formatDuration(it))(), style = MaterialTheme.typography.labelLarge)
+    }
     FilledTonalButton(enabled = problem == null, onClick = {
       sleepLog(ctx).save(date, entry)
       quality = null

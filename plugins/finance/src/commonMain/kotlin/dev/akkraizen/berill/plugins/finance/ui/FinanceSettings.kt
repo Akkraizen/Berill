@@ -19,21 +19,22 @@ import dev.akkraizen.berill.plugins.finance.data.EDITABLE_KINDS
 import dev.akkraizen.berill.plugins.finance.data.EXPENSE
 import dev.akkraizen.berill.plugins.finance.data.INCOME
 import dev.akkraizen.berill.plugins.finance.data.INTEREST
+import dev.akkraizen.berill.plugins.finance.data.OperationKind
 import dev.akkraizen.berill.plugins.finance.data.categoriesKey
 import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
 
 @Composable
-internal fun rememberCategories(ctx: PluginContext): Map<dev.akkraizen.berill.plugins.finance.data.OperationKind, List<String>> {
+internal fun rememberCategories(ctx: PluginContext): Map<OperationKind, List<String>> {
   val expense by
-  remember(ctx) { ctx.settings.observeStringList(categoriesKey(EXPENSE)) }
-    .collectAsState(ctx.settings.stringList(categoriesKey(EXPENSE)))
+    remember(ctx) { ctx.settings.observeStringList(categoriesKey(EXPENSE)) }
+      .collectAsState(ctx.settings.stringList(categoriesKey(EXPENSE)))
   val income by
-  remember(ctx) { ctx.settings.observeStringList(categoriesKey(INCOME)) }
-    .collectAsState(ctx.settings.stringList(categoriesKey(INCOME)))
+    remember(ctx) { ctx.settings.observeStringList(categoriesKey(INCOME)) }
+      .collectAsState(ctx.settings.stringList(categoriesKey(INCOME)))
   return CATEGORIES +
     mapOf(
       EXPENSE to (expense?.takeIf { it.isNotEmpty() } ?: CATEGORIES.getValue(EXPENSE)),
-      INCOME to (income?.takeIf { it.isNotEmpty() } ?: CATEGORIES.getValue(INCOME))
+      INCOME to (income?.takeIf { it.isNotEmpty() } ?: CATEGORIES.getValue(INCOME)),
     )
 }
 
@@ -43,7 +44,7 @@ internal fun FinanceSettings(ctx: PluginContext) {
   EDITABLE_KINDS.forEach { kind ->
     SectionCard(
       if (kind == EXPENSE) FinanceText.expenseCategories() else FinanceText.incomeCategories(),
-      Icons.Outlined.Category
+      Icons.Outlined.Category,
     ) {
       EditableList(
         items = categories[kind].orEmpty(),
@@ -52,28 +53,31 @@ internal fun FinanceSettings(ctx: PluginContext) {
         onReset = {
           ctx.settings.setStringList(categoriesKey(kind), CATEGORIES.getValue(kind))
         },
-        draftKey = "finance/categories/$kind"
+        draftKey = "finance/categories/$kind",
       )
       if (kind == INCOME)
         Text(
           FinanceText.interestHint(FinanceText.categoryLabel(INTEREST))(),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
   }
   Text(
     FinanceText.deletedCategoryHint(),
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 }
 
-internal fun categoriesOf(ctx: PluginContext): Map<dev.akkraizen.berill.plugins.finance.data.OperationKind, List<String>> =
-  CATEGORIES +
-    mapOf(
-      EXPENSE to (ctx.settings.stringList(categoriesKey(EXPENSE))?.takeIf { it.isNotEmpty() }
-        ?: CATEGORIES.getValue(EXPENSE)),
-      INCOME to (ctx.settings.stringList(categoriesKey(INCOME))?.takeIf { it.isNotEmpty() }
-        ?: CATEGORIES.getValue(INCOME))
-    )
+internal fun categoriesOf(ctx: PluginContext): Map<OperationKind, List<String>> = CATEGORIES +
+  mapOf(
+    EXPENSE to (
+      ctx.settings.stringList(categoriesKey(EXPENSE))?.takeIf { it.isNotEmpty() }
+        ?: CATEGORIES.getValue(EXPENSE)
+      ),
+    INCOME to (
+      ctx.settings.stringList(categoriesKey(INCOME))?.takeIf { it.isNotEmpty() }
+        ?: CATEGORIES.getValue(INCOME)
+      ),
+  )

@@ -20,7 +20,7 @@ fun FieldWithActions(
   modifier: Modifier = Modifier,
   minFieldWidth: Dp = 200.dp,
   spacing: Dp = 8.dp,
-  actions: @Composable FlowRowScope.() -> Unit
+  actions: @Composable FlowRowScope.() -> Unit,
 ) {
   Layout(
     contents = listOf(
@@ -30,11 +30,11 @@ fun FieldWithActions(
           horizontalArrangement = remember(spacing) { SpreadArrangement(spacing) },
           verticalArrangement = Arrangement.spacedBy(spacing),
           itemVerticalAlignment = Alignment.CenterVertically,
-          content = actions
+          content = actions,
         )
-      }
+      },
     ),
-    modifier = modifier
+    modifier = modifier,
   ) { (fieldMeasurables, actionMeasurables), constraints ->
     val gap = spacing.roundToPx()
     val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
@@ -68,9 +68,10 @@ private class SpreadArrangement(override val spacing: Dp) : Arrangement.Horizont
     totalSize: Int,
     sizes: IntArray,
     layoutDirection: LayoutDirection,
-    outPositions: IntArray
+    outPositions: IntArray,
   ) {
-    if (sizes.isEmpty()) return
+    if (sizes.isEmpty())
+      return
     val gap = spacing.roundToPx()
     val used = sizes.sum()
     val between = if (sizes.size > 1) maxOf(gap, (totalSize - used) / (sizes.size - 1)) else 0
@@ -88,13 +89,14 @@ fun FieldsRow(
   minItemWidth: Dp = 120.dp,
   weights: List<Float> = emptyList(),
   spacing: Dp = 8.dp,
-  content: @Composable () -> Unit
+  content: @Composable () -> Unit,
 ) {
   Layout(content, modifier) { measurables, constraints ->
     val gap = spacing.roundToPx()
     val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
     val count = measurables.size
-    if (count == 0) return@Layout layout(width, 0) {}
+    if (count == 0)
+      return@Layout layout(width, 0) {}
     val itemWeights = List(count) { weights.getOrNull(it) ?: 1f }
     val available = (width - gap * (count - 1)).coerceAtLeast(0)
     val total = itemWeights.sum()

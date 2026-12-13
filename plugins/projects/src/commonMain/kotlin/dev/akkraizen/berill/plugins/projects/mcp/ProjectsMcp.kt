@@ -37,7 +37,10 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
       ),
       normalize = { old, next ->
         val moved = if (old?.status != next.status) next.moveTo(next.status) else next
-        if (old == null) moved.copy(created = moved.created ?: today().toString(), order = if (moved.order == 0L) nextOrder(projectTasks(ctx).all().filter { it.value.project == moved.project }.map { it.value.order }) else moved.order) else moved
+        if (old == null)
+          moved.copy(created = moved.created ?: today().toString(), order = if (moved.order == 0L) nextOrder(projectTasks(ctx).all().filter { it.value.project == moved.project }.map { it.value.order }) else moved.order)
+        else
+          moved
       },
       validate = { task ->
         require(task.title.isNotBlank()) { "Task title is required" }
@@ -121,7 +124,8 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
     t.due?.let { put("due", it) }
     t.milestone?.let { put("milestone", it) }
     t.completed?.let { put("completed", it) }
-    if (t.overdue()) put("overdue", true)
+    if (t.overdue())
+      put("overdue", true)
     t.details?.let { put("details", it) }
   }
 
@@ -138,7 +142,8 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
         put("id", item.id)
         put("title", p.title)
         put("status", p.normalizedStatus.name)
-        if (p.archived) put("archived", true)
+        if (p.archived)
+          put("archived", true)
         p.description?.let { put("description", it) }
         put("tags", JsonArray(p.tags.map(::JsonPrimitive)))
         put("stack", JsonArray(p.stack.map(::JsonPrimitive)))
@@ -175,8 +180,10 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
             put("id", item.id)
             put("title", item.value.title)
             put("status", item.value.normalizedStatus.name)
-            if (item.value.archived) put("archived", true)
-            if (item.value.tags.isNotEmpty()) put("tags", JsonArray(item.value.tags.map(::JsonPrimitive)))
+            if (item.value.archived)
+              put("archived", true)
+            if (item.value.tags.isNotEmpty())
+              put("tags", JsonArray(item.value.tags.map(::JsonPrimitive)))
             item.value.deadline?.let { put("deadline", it) }
             put("progress", buildJsonObject { put("done", progress.done); put("total", progress.total) })
             put("nextTasks", JsonArray(own.filterNot { it.value.done }.sortedWith(TASK_ORDER).take(3).map(::taskJson)))
@@ -189,7 +196,8 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
   private fun addTask(args: JsonObject): JsonElement {
     val item = project(args.mcpString("project"))
     val due = args.mcpOptionalString("due")?.trim()?.takeIf { it.isNotEmpty() }
-    if (!validDate(due)) throw McpException("Due date must be YYYY-MM-DD")
+    if (!validDate(due))
+      throw McpException("Due date must be YYYY-MM-DD")
     val priority = args.mcpOptionalString("priority")?.let { name -> TaskPriority.entries.firstOrNull { it.name == name } ?: throw McpException("Unknown priority") } ?: TaskPriority.NORMAL
     val milestone = args.mcpOptionalString("milestone")?.takeIf { it.isNotBlank() }?.let { reference ->
       val own = milestones(ctx).all().filter { it.value.project == item.id }
@@ -226,7 +234,8 @@ internal class ProjectsMcp(private val ctx: PluginContext) : McpSource {
     val item = project(args.mcpString("project"))
     val status = args.mcpOptionalString("status")?.let { name -> ProjectStatus.entries.firstOrNull { it.name == name } ?: throw McpException("Unknown status") }
     val archived = args.mcpOptionalBoolean("archived")
-    if (status == null && archived == null) throw McpException("Pass status or archived")
+    if (status == null && archived == null)
+      throw McpException("Pass status or archived")
     val collection = projects(ctx)
     val fresh = collection.get(item.id) ?: throw McpException("Project not found", McpErrorCode.NOT_FOUND)
     val next = (status?.let { fresh.moveTo(it) } ?: fresh).let { p -> archived?.let { p.copy(archived = it) } ?: p }

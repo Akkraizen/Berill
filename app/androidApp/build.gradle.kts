@@ -47,7 +47,7 @@ val releaseSigningAvailable = listOf(
   releaseKeyStore,
   releaseStorePassword,
   releaseKeyAlias,
-  releaseKeyPassword
+  releaseKeyPassword,
 ).all { it != null }
 
 val validateReleaseSigning = tasks.register("validateReleaseSigning") {

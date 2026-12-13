@@ -55,7 +55,7 @@ internal fun AnimatedSidebar(model: NavModel, expanded: Boolean, onToggle: () ->
     animateDpAsState(
       if (expanded) SIDEBAR_EXPANDED else SIDEBAR_COLLAPSED,
       BerillMotion.spatial(),
-      label = "sidebar-width"
+      label = "sidebar-width",
     )
   Column(Modifier.width(width).fillMaxHeight().clipToBounds().padding(vertical = 8.dp)) {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +65,7 @@ internal fun AnimatedSidebar(model: NavModel, expanded: Boolean, onToggle: () ->
         Icon(
           Icons.Outlined.MenuOpen,
           contentDescription = if (expanded) CoreText.collapsePanel() else CoreText.expandPanel(),
-          modifier = Modifier.rotate(rotation)
+          modifier = Modifier.rotate(rotation),
         )
       }
       SidebarLabel(expanded) {
@@ -74,14 +74,13 @@ internal fun AnimatedSidebar(model: NavModel, expanded: Boolean, onToggle: () ->
           style = MaterialTheme.typography.titleLarge,
           color = MaterialTheme.colorScheme.primary,
           maxLines = 1,
-          modifier = Modifier.padding(start = 8.dp)
+          modifier = Modifier.padding(start = 8.dp),
         )
       }
     }
     Column(Modifier.weight(1f).mouseScrollable(rememberScrollState())) {
       model.top.forEach { SidebarItem(it, expanded) }
       if (model.sections.isNotEmpty()) {
-
         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.CenterStart) {
           SidebarLabel(expanded) {
             Text(
@@ -89,7 +88,7 @@ internal fun AnimatedSidebar(model: NavModel, expanded: Boolean, onToggle: () ->
               style = MaterialTheme.typography.titleSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,
-              modifier = Modifier.padding(start = 28.dp)
+              modifier = Modifier.padding(start = 28.dp),
             )
           }
           SidebarLabel(!expanded) { HorizontalDivider(Modifier.padding(horizontal = 24.dp)) }
@@ -102,7 +101,7 @@ internal fun AnimatedSidebar(model: NavModel, expanded: Boolean, onToggle: () ->
               visible = entry.expanded && expanded,
               enter = fadeIn(BerillMotion.slowEffects()) + expandVertically(BerillMotion.spatial()),
               exit = fadeOut(BerillMotion.effects()) + shrinkVertically(BerillMotion.spatial()),
-              label = "sidebar-pages"
+              label = "sidebar-pages",
             ) {
               Column { entry.children.forEach { SidebarSubItem(it) } }
             }
@@ -123,7 +122,7 @@ private fun SidebarLabel(visible: Boolean, content: @Composable () -> Unit) {
       expandHorizontally(BerillMotion.spatial(), expandFrom = Alignment.Start),
     exit = fadeOut(BerillMotion.effects()) +
       shrinkHorizontally(BerillMotion.spatial(), shrinkTowards = Alignment.Start),
-    label = "sidebar-label"
+    label = "sidebar-label",
   ) {
     content()
   }
@@ -138,7 +137,7 @@ private fun SidebarItem(entry: NavEntry, expanded: Boolean) {
     animateColorAsState(
       if (selected) colors.secondaryContainer else Color.Transparent,
       BerillMotion.effects(),
-      label = "item-bg"
+      label = "item-bg",
     )
   val content by
     animateColorAsState(
@@ -148,7 +147,7 @@ private fun SidebarItem(entry: NavEntry, expanded: Boolean) {
         else -> colors.onSurfaceVariant
       },
       BerillMotion.effects(),
-      label = "item-fg"
+      label = "item-fg",
     )
   Row(
     Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
@@ -156,9 +155,14 @@ private fun SidebarItem(entry: NavEntry, expanded: Boolean) {
       .height(52.dp)
       .clip(CircleShape)
       .background(background)
-      .interactive(CircleShape, onClick = if (expanded && entry.children.isNotEmpty()) entry.onToggle else entry.onClick)
+      .interactive(
+        CircleShape,
+        onClick = if (expanded &&
+          entry.children.isNotEmpty()
+        ) entry.onToggle else entry.onClick,
+      )
       .padding(start = 20.dp, end = 16.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(entry.icon, contentDescription = if (expanded) null else entry.title, tint = content)
     SidebarLabel(expanded) {
@@ -169,9 +173,10 @@ private fun SidebarItem(entry: NavEntry, expanded: Boolean) {
           style = MaterialTheme.typography.labelLarge,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.padding(start = 12.dp).weight(1f)
+          modifier = Modifier.padding(start = 12.dp).weight(1f),
         )
-        if (entry.children.isNotEmpty()) ExpandChevron(entry.expanded, content)
+        if (entry.children.isNotEmpty())
+          ExpandChevron(entry.expanded, content)
       }
     }
   }
@@ -184,13 +189,13 @@ private fun SidebarSubItem(entry: NavEntry) {
     animateColorAsState(
       if (entry.selected) colors.secondaryContainer else Color.Transparent,
       BerillMotion.effects(),
-      label = "sub-bg"
+      label = "sub-bg",
     )
   val content by
     animateColorAsState(
       if (entry.selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
       BerillMotion.effects(),
-      label = "sub-fg"
+      label = "sub-fg",
     )
   Row(
     Modifier.padding(start = 40.dp, end = 12.dp, top = 1.dp, bottom = 1.dp)
@@ -200,7 +205,7 @@ private fun SidebarSubItem(entry: NavEntry) {
       .background(background)
       .interactive(CircleShape, onClick = entry.onClick)
       .padding(start = 16.dp, end = 12.dp),
-    verticalAlignment = Alignment.CenterVertically
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(entry.icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
     Text(
@@ -209,7 +214,7 @@ private fun SidebarSubItem(entry: NavEntry) {
       style = MaterialTheme.typography.labelMedium,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.padding(start = 12.dp)
+      modifier = Modifier.padding(start = 12.dp),
     )
   }
 }

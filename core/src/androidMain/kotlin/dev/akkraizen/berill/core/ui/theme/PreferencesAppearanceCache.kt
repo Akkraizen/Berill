@@ -13,12 +13,15 @@ class PreferencesAppearanceCache(context: Context) : AppearanceCache {
   override fun write(appearance: Appearance) {
     val previous = read()
     val text = appearance.encode()
-    if (prefs.getString(KEY, null) != text) prefs.edit().putString(KEY, text).apply()
-    if (previous?.mode != appearance.mode) applyNightMode(appearance.mode)
+    if (prefs.getString(KEY, null) != text)
+      prefs.edit().putString(KEY, text).apply()
+    if (previous?.mode != appearance.mode)
+      applyNightMode(appearance.mode)
   }
 
   private fun applyNightMode(mode: ThemeMode) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+      return
     val manager = app.getSystemService(UiModeManager::class.java) ?: return
     val night = when (mode) {
       ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO

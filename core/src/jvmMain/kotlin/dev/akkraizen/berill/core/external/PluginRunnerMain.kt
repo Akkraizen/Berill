@@ -35,7 +35,8 @@ fun runPluginRunner() {
   val runtime = RunnerRuntime(platform = ThreadRunnerPlatform(), send = send, instantiate = ::instantiateDesktopPlugin)
   while (true) {
     val line = protocolIn.readLine() ?: break
-    if (line.isBlank()) continue
+    if (line.isBlank())
+      continue
     val message = runCatching { ProtocolJson.decodeFromString(ToRunner.serializer(), line) }.getOrNull()
       ?: continue
     runtime.onMessage(message)

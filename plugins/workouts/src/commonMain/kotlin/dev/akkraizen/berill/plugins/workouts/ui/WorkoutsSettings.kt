@@ -24,7 +24,7 @@ import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.fields.DoubleField
 import dev.akkraizen.berill.api.ui.fields.EditableList
 import dev.akkraizen.berill.api.ui.parseAmount
-import dev.akkraizen.berill.api.ui.selection.ChoiceChips
+import dev.akkraizen.berill.api.ui.selection.ChoiceButtons
 import dev.akkraizen.berill.plugins.workouts.data.DEFAULT_BAR
 import dev.akkraizen.berill.plugins.workouts.data.DEFAULT_PLATES
 import dev.akkraizen.berill.plugins.workouts.data.DEFAULT_ROUNDING
@@ -45,18 +45,22 @@ internal data class WorkoutPrefs(
   val bar: Double,
   val plates: List<Double>,
   val rounding: Double,
-  val maxes: Map<String, Double>
+  val maxes: Map<String, Double>,
 )
 
 private fun JsonElement?.asDouble(): Double? = (this as? JsonPrimitive)?.doubleOrNull
 
-private fun JsonElement?.asPlates(): List<Double>? =
-  (this as? JsonArray)
-    ?.mapNotNull { it.asDouble() }
-    ?.filter { it > 0 }
-    ?.takeIf { it.isNotEmpty() }
+private fun JsonElement?.asPlates(): List<Double>? = (this as? JsonArray)
+  ?.mapNotNull { it.asDouble() }
+  ?.filter { it > 0 }
+  ?.takeIf { it.isNotEmpty() }
 
-private fun JsonElement?.asMaxes(): Map<String, Double> = (this as? JsonObject)?.mapNotNull { (k, v) -> v.asDouble()?.let { k to it } }?.toMap().orEmpty()
+private fun JsonElement?.asMaxes(): Map<String, Double> = (this as? JsonObject)?.mapNotNull { (k, v) ->
+  v.asDouble()?.let {
+    k to
+      it
+  }
+}?.toMap().orEmpty()
 
 @Composable
 internal fun rememberWorkoutPrefs(ctx: PluginContext): WorkoutPrefs {
@@ -69,7 +73,7 @@ internal fun rememberWorkoutPrefs(ctx: PluginContext): WorkoutPrefs {
     bar = bar.asDouble() ?: DEFAULT_BAR,
     plates = plates.asPlates() ?: DEFAULT_PLATES,
     rounding = rounding.asDouble() ?: DEFAULT_ROUNDING,
-    maxes = maxes.asMaxes()
+    maxes = maxes.asMaxes(),
   )
 }
 
@@ -79,7 +83,7 @@ internal fun workoutPrefs(ctx: PluginContext): WorkoutPrefs {
     bar = s.get(BAR_KEY).asDouble() ?: DEFAULT_BAR,
     plates = s.get(PLATES_KEY).asPlates() ?: DEFAULT_PLATES,
     rounding = s.get(ROUNDING_KEY).asDouble() ?: DEFAULT_ROUNDING,
-    maxes = s.get(MAXES_KEY).asMaxes()
+    maxes = s.get(MAXES_KEY).asMaxes(),
   )
 }
 
@@ -87,11 +91,19 @@ internal fun setBar(ctx: PluginContext, value: Double) = ctx.settings.set(BAR_KE
 
 internal fun setRounding(ctx: PluginContext, value: Double) = ctx.settings.set(ROUNDING_KEY, JsonPrimitive(value))
 
-internal fun setPlates(ctx: PluginContext, plates: List<Double>) = ctx.settings.set(PLATES_KEY, JsonArray(plates.distinct().sortedDescending().map { JsonPrimitive(it) }))
+internal fun setPlates(ctx: PluginContext, plates: List<Double>) = ctx.settings.set(
+  PLATES_KEY,
+  JsonArray(
+    plates.distinct().sortedDescending().map {
+      JsonPrimitive(it)
+    },
+  ),
+)
 
 internal fun setMax(ctx: PluginContext, exercise: String, value: Double?) {
   val name = exercise.trim()
-  if (name.isEmpty()) return
+  if (name.isEmpty())
+    return
   val current = ctx.settings.get(MAXES_KEY).asMaxes().filterKeys { it.trim().lowercase() != name.lowercase() }
   val next = if (value == null) current else current + (name to value)
   ctx.settings.set(MAXES_KEY, JsonObject(next.mapValues { JsonPrimitive(it.value) }))
@@ -107,7 +119,7 @@ internal fun WorkoutsSettings(ctx: PluginContext) {
     Text(
       WorkoutsText.availablePlates(),
       style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     EditableList(
       items = prefs.plates.map(::formatKg),
@@ -116,14 +128,14 @@ internal fun WorkoutsSettings(ctx: PluginContext) {
       },
       placeholder = WorkoutsText.platePlaceholder(),
       onReset = { setPlates(ctx, DEFAULT_PLATES) },
-      draftKey = "workouts/plates"
+      draftKey = "workouts/plates",
     )
     Text(
       WorkoutsText.rounding(),
       style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    ChoiceChips(ROUNDING_STEPS, prefs.rounding, { formatKg(it) }, { setRounding(ctx, it) })
+    ChoiceButtons(ROUNDING_STEPS, prefs.rounding, { formatKg(it) }, { setRounding(ctx, it) })
   }
   MaxesCard(ctx, prefs)
 }
@@ -134,22 +146,23 @@ internal fun MaxesCard(ctx: PluginContext, prefs: WorkoutPrefs) {
     Text(
       WorkoutsText.maxesHint(),
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (prefs.maxes.isEmpty()) EmptyHint(WorkoutsText.noMaxes())
+    if (prefs.maxes.isEmpty())
+      EmptyHint(WorkoutsText.noMaxes())
     prefs.maxes.entries
       .sortedBy { it.key.lowercase() }
       .forEach { (name, value) ->
         Row(
           Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp)
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Text(name, modifier = Modifier.weight(1f))
           Text(
             WorkoutsText.kgValue(formatKg(value))(),
             color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.titleSmall
+            style = MaterialTheme.typography.titleSmall,
           )
           IconButton(onClick = { setMax(ctx, name, null) }) {
             Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)

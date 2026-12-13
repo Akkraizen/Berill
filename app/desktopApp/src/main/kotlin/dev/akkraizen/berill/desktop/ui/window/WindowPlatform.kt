@@ -57,7 +57,6 @@ internal fun fitMaximizedBoundsToScreen(window: Window) {
     insets.left,
     insets.top,
     screen.width - insets.left - insets.right,
-    screen.height - insets.top - insets.bottom
+    screen.height - insets.top - insets.bottom,
   )
 }
-

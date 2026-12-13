@@ -50,7 +50,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun GoogleSignInButton(google: GoogleCalendarSync, compact: Boolean = false) {
-  if (!google.isConfigured()) return
+  if (!google.isConfigured())
+    return
   val state by google.signInState.collectAsState()
   val open = rememberOpenLink()
   if (state.running) {
@@ -73,7 +74,11 @@ internal fun GoogleSignInButton(google: GoogleCalendarSync, compact: Boolean = f
     else
       Button(onClick = { google.startSignIn { open(it) } }) { Text(CalendarText.signIn()) }
     state.error?.let {
-      Text(CalendarText.signInError(it)(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+      Text(
+        CalendarText.signInError(it)(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+      )
     }
   }
 }
@@ -95,7 +100,7 @@ internal fun GoogleCalendarSettings(ctx: PluginContext) {
       Text(
         if (google.isConfigured()) CalendarText.googleHint() else CalendarText.googleUnavailable(),
         style = MaterialTheme.typography.bodySmall,
-        color = muted
+        color = muted,
       )
       GoogleSignInButton(google)
       return@SectionCard
@@ -109,10 +114,12 @@ internal fun GoogleCalendarSettings(ctx: PluginContext) {
         else -> ""
       },
       style = MaterialTheme.typography.bodySmall,
-      color = if (sync.error != null) MaterialTheme.colorScheme.error else muted
+      color = if (sync.error != null) MaterialTheme.colorScheme.error else muted,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(enabled = !sync.running, onClick = { scope.launch { google.syncSafely() } }) { Text(CalendarText.syncNow()) }
+      Button(enabled = !sync.running, onClick = {
+        scope.launch { google.syncSafely() }
+      }) { Text(CalendarText.syncNow()) }
       OutlinedButton(onClick = { scope.launch { google.signOut() } }) { Text(CalendarText.signOut()) }
     }
     if (calendars.isNotEmpty()) {
@@ -126,14 +133,19 @@ internal fun GoogleCalendarSettings(ctx: PluginContext) {
               google.setSelected(next)
               google.scheduleSync(0)
             },
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             Checkbox(checked = cal.id in selected, onCheckedChange = null)
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(10.dp).clip(CircleShape).background(cal.color?.let(::parseHex) ?: MaterialTheme.colorScheme.primary))
+            Box(
+              Modifier.size(
+                10.dp,
+              ).clip(CircleShape).background(cal.color?.let(::parseHex) ?: MaterialTheme.colorScheme.primary),
+            )
             Spacer(Modifier.width(8.dp))
             Text(cal.title, Modifier.weight(1f))
-            if (!cal.writable) Text(CalendarText.readOnly(), style = MaterialTheme.typography.bodySmall, color = muted)
+            if (!cal.writable)
+              Text(CalendarText.readOnly(), style = MaterialTheme.typography.bodySmall, color = muted)
           }
         }
       }
@@ -146,7 +158,7 @@ internal fun GoogleCalendarSettings(ctx: PluginContext) {
           current,
           { id -> writable.firstOrNull { it.id == id }?.title ?: id },
           { google.setDefault(it) },
-          Modifier.fillMaxWidth()
+          Modifier.fillMaxWidth(),
         )
       }
     }

@@ -9,11 +9,21 @@ class EditorSessions {
   private val current = MutableStateFlow<(() -> Unit)?>(null)
   fun attach(flush: () -> Unit): () -> Unit {
     current.value = flush
-    return { try { flush() } finally { if (current.value === flush) current.value = null } }
+    return {
+      try {
+        flush()
+      } finally {
+        if (current.value === flush)
+          current.value = null
+      }
+    }
   }
-  fun flushNow() { current.value?.invoke() }
+  fun flushNow() {
+    current.value?.invoke()
+  }
   suspend fun prepareMutation() {
-    if (current.value == null) return
+    if (current.value == null)
+      return
     withContext(Dispatchers.Main) { flushNow() }
   }
 }

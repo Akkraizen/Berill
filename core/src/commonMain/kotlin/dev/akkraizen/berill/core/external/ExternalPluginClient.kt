@@ -4,8 +4,8 @@ import androidx.compose.runtime.snapshotFlow
 import dev.akkraizen.berill.api.HttpException
 import dev.akkraizen.berill.api.NetworkNotAllowedException
 import dev.akkraizen.berill.api.PluginContext
-import dev.akkraizen.berill.core.log.AppLog
 import dev.akkraizen.berill.api.i18n.I18n
+import dev.akkraizen.berill.core.log.AppLog
 import dev.akkraizen.berill.sdk.UiNode
 import dev.akkraizen.berill.sdk.protocol.FromRunner
 import dev.akkraizen.berill.sdk.protocol.HostMethods
@@ -61,7 +61,7 @@ class ExternalPluginClient(
   val manifest: PluginManifest,
   private val launcher: RunnerLauncher,
   private val ctx: PluginContext,
-  private val scope: CoroutineScope
+  private val scope: CoroutineScope,
 ) {
   private val serial = Dispatchers.Default.limitedParallelism(1)
   private val states = MutableStateFlow<Map<Target, RemoteState>>(emptyMap())
@@ -85,9 +85,8 @@ class ExternalPluginClient(
   init {
 
     val sources = manifest.collections.map { name -> ctx.data.raw(name).observe() }
-    if (sources.isNotEmpty()) {
+    if (sources.isNotEmpty())
       scope.launch { sources.merge().drop(sources.size).debounce(400).collect { refreshMounted() } }
-    }
 
     scope.launch {
       snapshotFlow { I18n.language }
@@ -105,14 +104,18 @@ class ExternalPluginClient(
     scope.launch(serial) {
       val n = (mounted[target] ?: 0) + 1
       mounted[target] = n
-      if (n == 1) request(target) { ToRunner.Render(it, target) }
+      if (n == 1)
+        request(target) { ToRunner.Render(it, target) }
     }
   }
 
   fun unmount(target: Target) {
     scope.launch(serial) {
       val n = (mounted[target] ?: 1) - 1
-      if (n <= 0) mounted.remove(target) else mounted[target] = n
+      if (n <= 0)
+        mounted.remove(target)
+      else
+        mounted[target] = n
     }
   }
 
@@ -157,7 +160,6 @@ class ExternalPluginClient(
     pending.remove(id)
     when {
       tree == null -> {
-
         registerCrash(ExternalText.notResponding())
         stopProcess()
         setState(target, RemoteState.Failed(ExternalText.notResponding()))
@@ -208,9 +210,9 @@ class ExternalPluginClient(
         else -> _status.value = null
       }
     } else {
-
       val ready = loaded
-      if (ready != null && !ready.isCompleted) withTimeoutOrNull(LOAD_TIMEOUT_MS) { ready.await() }
+      if (ready != null && !ready.isCompleted)
+        withTimeoutOrNull(LOAD_TIMEOUT_MS) { ready.await() }
     }
     return connection
   }
@@ -229,40 +231,43 @@ class ExternalPluginClient(
     crashes.addLast(now)
     while (crashes.isNotEmpty() && now - crashes.first() > CRASH_WINDOW_MS) crashes.removeFirst()
     _status.value = reason
-    if (crashes.size >= MAX_CRASHES) failure = ExternalText.tooManyCrashes(reason)()
+    if (crashes.size >= MAX_CRASHES)
+      failure = ExternalText.tooManyCrashes(reason)()
   }
 
-  private fun listener(gen: Int) =
-    object : RunnerListener {
-      override fun onMessage(message: FromRunner) {
-        scope.launch(serial) { if (gen == generation) handle(message) }
-      }
+  private fun listener(gen: Int) = object : RunnerListener {
+    override fun onMessage(message: FromRunner) {
+      scope.launch(serial) { if (gen == generation) handle(message) }
+    }
 
-      override fun onExit(reason: String) {
-        scope.launch(serial) {
-          if (gen != generation) return@launch
-          connection = null
-          loaded?.complete(reason.ifEmpty { "exit" })
-          pending.values.forEach {
-            it.complete(FromRunner.Tree(-1, error = ExternalText.crashed(reason)()))
-          }
-          pending.clear()
-          registerCrash(ExternalText.crashed(reason)())
+    override fun onExit(reason: String) {
+      scope.launch(serial) {
+        if (gen != generation)
+          return@launch
+        connection = null
+        loaded?.complete(reason.ifEmpty { "exit" })
+        pending.values.forEach {
+          it.complete(FromRunner.Tree(-1, error = ExternalText.crashed(reason)()))
+        }
+        pending.clear()
+        registerCrash(ExternalText.crashed(reason)())
 
-          if (failure == null && mounted.isNotEmpty()) {
-            delay(500)
-            refreshMounted()
-          } else if (failure != null) {
-            mounted.keys.forEach { setState(it, RemoteState.Failed(failure!!)) }
-          }
+        if (failure == null && mounted.isNotEmpty()) {
+          delay(500)
+          refreshMounted()
+        } else if (failure != null) {
+          mounted.keys.forEach { setState(it, RemoteState.Failed(failure!!)) }
         }
       }
     }
+  }
 
   private fun handle(message: FromRunner) {
     when (message) {
       is FromRunner.Loaded -> loaded?.complete(if (message.ok) null else (message.error ?: "error"))
+
       is FromRunner.Tree -> pending[message.id]?.complete(message)
+
       is FromRunner.Call -> {
         val conn = connection
         scope.launch(Dispatchers.Default) {
@@ -272,6 +277,7 @@ class ExternalPluginClient(
       }
 
       FromRunner.Invalidate -> refreshMounted()
+
       is FromRunner.Log -> AppLog.info("plugin:${manifest.id}", message.message)
     }
   }
@@ -283,6 +289,7 @@ class ExternalPluginClient(
     return try {
       val result: JsonElement? = when (call.method) {
         HostMethods.DATA_NEW_ID -> JsonPrimitive(ctx.data.newId())
+
         HostMethods.DATA_GET ->
           ctx.data.raw(arg("collection")).get(arg("id"))?.fields ?: JsonNull
 
@@ -293,7 +300,7 @@ class ExternalPluginClient(
                 put("id", r.id)
                 put("fields", r.fields)
               }
-            }
+            },
           )
 
         HostMethods.DATA_PUT -> {
@@ -310,6 +317,7 @@ class ExternalPluginClient(
         }
 
         HostMethods.SETTINGS_GET -> ctx.settings.get(arg("key")) ?: JsonNull
+
         HostMethods.SETTINGS_SET -> {
           val value = a["value"] ?: JsonNull
           require(value.toString().length <= MAX_FIELDS_BYTES) { "value is too large" }
@@ -342,8 +350,8 @@ class ExternalPluginClient(
         }
 
         HostMethods.NAV_BACK -> {
-
-          if (ctx.nav.route.value != null) withContext(Dispatchers.Main) { ctx.nav.back() }
+          if (ctx.nav.route.value != null)
+            withContext(Dispatchers.Main) { ctx.nav.back() }
           null
         }
 
@@ -371,7 +379,7 @@ class ExternalPluginClient(
           "network"
         } else {
           "error"
-        }
+        },
       )
     }
   }

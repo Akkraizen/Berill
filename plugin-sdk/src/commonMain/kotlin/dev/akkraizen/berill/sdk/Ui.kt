@@ -9,7 +9,7 @@ enum class TextStyle {
   Title,
   Headline,
   Label,
-  Caption
+  Caption,
 }
 
 @Serializable
@@ -19,7 +19,7 @@ enum class Tone {
   Good,
   Bad,
   Warn,
-  Info
+  Info,
 }
 
 @Serializable
@@ -27,14 +27,14 @@ enum class ButtonStyle {
   Filled,
   Tonal,
   Outlined,
-  Text
+  Text,
 }
 
 @Serializable
 enum class Keyboard {
   Text,
   Number,
-  Decimal
+  Decimal,
 }
 
 @Serializable
@@ -43,7 +43,7 @@ data class Stat(
   val value: String,
   val sub: String? = null,
   val tone: Tone = Tone.Normal,
-  val icon: String? = null
+  val icon: String? = null,
 )
 
 @Serializable
@@ -65,11 +65,7 @@ sealed interface UiNode {
 
   @Serializable
   @SerialName("text")
-  data class Text(
-    val text: String,
-    val style: TextStyle = TextStyle.Body,
-    val tone: Tone = Tone.Normal
-  ) : UiNode
+  data class Text(val text: String, val style: TextStyle = TextStyle.Body, val tone: Tone = Tone.Normal) : UiNode
 
   @Serializable
   @SerialName("header")
@@ -81,7 +77,7 @@ sealed interface UiNode {
     val title: String? = null,
     val icon: String? = null,
     val children: List<UiNode>,
-    val action: String? = null
+    val action: String? = null,
   ) : UiNode
 
   @Serializable
@@ -91,7 +87,7 @@ sealed interface UiNode {
     val action: String,
     val style: ButtonStyle = ButtonStyle.Filled,
     val icon: String? = null,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
   ) : UiNode
 
   @Serializable
@@ -108,7 +104,7 @@ sealed interface UiNode {
     val singleLine: Boolean = true,
     val keyboard: Keyboard = Keyboard.Text,
     val placeholder: String? = null,
-    val submitAction: String? = null
+    val submitAction: String? = null,
   ) : UiNode
 
   @Serializable
@@ -121,8 +117,7 @@ sealed interface UiNode {
 
   @Serializable
   @SerialName("chips")
-  data class Chips(val options: List<ChipOption>, val selected: String?, val action: String) :
-    UiNode
+  data class Chips(val options: List<ChipOption>, val selected: String?, val action: String) : UiNode
 
   @Serializable
   @SerialName("stats")
@@ -139,7 +134,7 @@ sealed interface UiNode {
     val subtitle: String? = null,
     val trailing: String? = null,
     val icon: String? = null,
-    val action: String? = null
+    val action: String? = null,
   ) : UiNode
 
   @Serializable
@@ -168,7 +163,7 @@ annotation class UiDsl
 
 @RequiresOptIn(
   level = RequiresOptIn.Level.ERROR,
-  message = "Berill's internal API: the plugin doesn't need it"
+  message = "Berill's internal API: the plugin doesn't need it",
 )
 annotation class InternalSdkApi
 
@@ -188,33 +183,23 @@ constructor(private val actions: MutableMap<String, (String?) -> Unit>) {
   }
 
   @OptIn(InternalSdkApi::class)
-  private fun children(content: UiBuilder.() -> Unit): List<UiNode> =
-    UiBuilder(actions).apply(content).nodes
+  private fun children(content: UiBuilder.() -> Unit): List<UiNode> = UiBuilder(actions).apply(content).nodes
 
   private fun add(node: UiNode) {
     nodes += node
   }
 
-  fun text(
-    text: String,
-    style: TextStyle = TextStyle.Body,
-    tone: Tone = Tone.Normal
-  ) = add(UiNode.Text(text, style, tone))
+  fun text(text: String, style: TextStyle = TextStyle.Body, tone: Tone = Tone.Normal) =
+    add(UiNode.Text(text, style, tone))
 
   fun header(title: String, icon: String? = null) = add(UiNode.Header(title, icon))
 
-  fun card(
-    title: String? = null,
-    icon: String? = null,
-    onClick: (() -> Unit)? = null,
-    content: UiBuilder.() -> Unit
-  ) = add(UiNode.Card(title, icon, children(content), onClick?.let { h -> action { h() } }))
+  fun card(title: String? = null, icon: String? = null, onClick: (() -> Unit)? = null, content: UiBuilder.() -> Unit) =
+    add(UiNode.Card(title, icon, children(content), onClick?.let { h -> action { h() } }))
 
-  fun column(spacing: Int = 10, content: UiBuilder.() -> Unit) =
-    add(UiNode.Column(children(content), spacing))
+  fun column(spacing: Int = 10, content: UiBuilder.() -> Unit) = add(UiNode.Column(children(content), spacing))
 
-  fun row(spacing: Int = 8, content: UiBuilder.() -> Unit) =
-    add(UiNode.Row(children(content), spacing))
+  fun row(spacing: Int = 8, content: UiBuilder.() -> Unit) = add(UiNode.Row(children(content), spacing))
 
   fun weight(weight: Float = 1f, content: UiBuilder.() -> Unit) {
     val inner = children(content)
@@ -226,14 +211,11 @@ constructor(private val actions: MutableMap<String, (String?) -> Unit>) {
     style: ButtonStyle = ButtonStyle.Filled,
     icon: String? = null,
     enabled: Boolean = true,
-    onClick: () -> Unit
+    onClick: () -> Unit,
   ) = add(UiNode.Button(label, action { onClick() }, style, icon, enabled))
 
-  fun iconButton(
-    icon: String,
-    description: String,
-    onClick: () -> Unit
-  ) = add(UiNode.IconButton(icon, description, action { onClick() }))
+  fun iconButton(icon: String, description: String, onClick: () -> Unit) =
+    add(UiNode.IconButton(icon, description, action { onClick() }))
 
   fun textField(
     value: String,
@@ -243,7 +225,7 @@ constructor(private val actions: MutableMap<String, (String?) -> Unit>) {
     keyboard: Keyboard = Keyboard.Text,
     placeholder: String? = null,
     onSubmit: (() -> Unit)? = null,
-    onChange: (String) -> Unit
+    onChange: (String) -> Unit,
   ) = add(
     UiNode.TextField(
       key = key,
@@ -253,29 +235,23 @@ constructor(private val actions: MutableMap<String, (String?) -> Unit>) {
       singleLine = singleLine,
       keyboard = keyboard,
       placeholder = placeholder,
-      submitAction = onSubmit?.let { h -> action { h() } }
-    )
+      submitAction = onSubmit?.let { h -> action { h() } },
+    ),
   )
 
-  fun checkbox(
-    checked: Boolean,
-    label: String,
-    onChange: (Boolean) -> Unit
-  ) = add(UiNode.Checkbox(checked, label, action { onChange(it == "true") }))
+  fun checkbox(checked: Boolean, label: String, onChange: (Boolean) -> Unit) =
+    add(UiNode.Checkbox(checked, label, action { onChange(it == "true") }))
 
-  fun switch(
-    checked: Boolean,
-    label: String,
-    onChange: (Boolean) -> Unit
-  ) = add(UiNode.Switch(checked, label, action { onChange(it == "true") }))
+  fun switch(checked: Boolean, label: String, onChange: (Boolean) -> Unit) =
+    add(UiNode.Switch(checked, label, action { onChange(it == "true") }))
 
-  fun chips(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) =
-    add(
-      UiNode.Chips(
-        options.map { ChipOption(it.first, it.second) },
-        selected,
-        action { v -> v?.let(onSelect) })
-    )
+  fun chips(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) = add(
+    UiNode.Chips(
+      options.map { ChipOption(it.first, it.second) },
+      selected,
+      action { v -> v?.let(onSelect) },
+    ),
+  )
 
   fun stats(vararg items: Stat) = add(UiNode.Stats(items.toList()))
 
@@ -288,7 +264,7 @@ constructor(private val actions: MutableMap<String, (String?) -> Unit>) {
     subtitle: String? = null,
     trailing: String? = null,
     icon: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
   ) = add(UiNode.ListItem(title, subtitle, trailing, icon, onClick?.let { h -> action { h() } }))
 
   fun divider() = add(UiNode.Divider)

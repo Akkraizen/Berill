@@ -26,7 +26,7 @@ internal fun openAdd(ctx: PluginContext, date: String, meal: String) {
   ctx.nav.openPlugin(
     NutritionPlugin.id,
     "${NutritionPlugin.ADD_ROUTE}$date:$meal",
-    NutritionPlugin.PAGE_DIARY
+    NutritionPlugin.PAGE_DIARY,
   )
 }
 
@@ -38,7 +38,7 @@ internal fun NutritionHomeCard(ctx: PluginContext) {
   val all by remember(foodCollection) { foodCollection.observe() }.collectAsState(emptyList())
   val waterCollection = remember(ctx) { water(ctx) }
   val waterToday by
-  remember(waterCollection, day) { waterCollection.observe(day) }.collectAsState(null)
+    remember(waterCollection, day) { waterCollection.observe(day) }.collectAsState(null)
 
   val totals = all.map { it.value }.filter { it.date == day }.totals()
   val left = prefs.norm.kcal - totals.kcal
@@ -52,15 +52,15 @@ internal fun NutritionHomeCard(ctx: PluginContext) {
         else
           "${NutritionText.over()}: ${(-left).kcalText()}",
         tone = if (left < 0) Tone.Warn else Tone.Normal,
-        icon = Icons.Outlined.LocalFireDepartment
+        icon = Icons.Outlined.LocalFireDepartment,
       ),
       Stat(
         NutritionText.water(),
         NutritionText.litersValue(formatNum((waterToday?.ml ?: 0) / 1000.0))(),
         sub = NutritionText.litersValue(formatNum(prefs.norm.waterMl / 1000.0))(),
-        icon = Icons.Outlined.WaterDrop
-      )
+        icon = Icons.Outlined.WaterDrop,
+      ),
     ),
-    minTileWidth = 140.dp
+    minTileWidth = 140.dp,
   )
 }

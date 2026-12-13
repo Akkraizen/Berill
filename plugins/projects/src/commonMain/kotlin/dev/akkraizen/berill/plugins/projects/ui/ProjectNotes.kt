@@ -5,16 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -46,20 +46,28 @@ import dev.akkraizen.berill.plugins.projects.i18n.ProjectsText
 
 @Composable
 internal fun LinkedNotesCard(ctx: PluginContext, project: Project, onChange: ((Project) -> Project) -> Unit) {
-  if (!ctx.notes.available) return
+  if (!ctx.notes.available)
+    return
   val notes by remember(ctx) { ctx.notes.observe() }.collectAsState(emptyList())
   val byId = notes.associateBy { it.id }
   val linked = project.notes.mapNotNull { byId[it] }
   var picking by remember { mutableStateOf(false) }
 
   SectionCard(ProjectsText.linkedNotes(), Icons.AutoMirrored.Outlined.StickyNote2, collapseKey = "projects/notes") {
-    if (linked.isEmpty()) EmptyHint(ProjectsText.noLinkedNotes())
+    if (linked.isEmpty())
+      EmptyHint(ProjectsText.noLinkedNotes())
     linked.forEach { note ->
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).interactive(bleed = 4.dp) { ctx.nav.openNote(note.id) }) {
           Text(note.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
           if (note.preview.isNotBlank())
-            Text(note.preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+              note.preview,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
         }
         IconButton(onClick = { onChange { it.copy(notes = it.notes - note.id) } }) {
           Icon(Icons.Outlined.LinkOff, ProjectsText.unlink(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -104,19 +112,34 @@ private fun NotePicker(notes: List<NoteRef>, onPick: (String) -> Unit, onDismiss
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SearchField(query, { query = it }, ProjectsText.searchNotes())
-        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          if (found.isEmpty()) EmptyHint(ProjectsText.nothingHere())
+        Column(
+          Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          if (found.isEmpty())
+            EmptyHint(ProjectsText.nothingHere())
           found.forEach { note ->
             Column(Modifier.fillMaxWidth().interactive(bleed = 4.dp) { onPick(note.id) }) {
-              Text(note.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(
+                note.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
               if (note.preview.isNotBlank())
-                Text(note.preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                  note.preview,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
             }
           }
         }
       }
     },
     confirmButton = {},
-    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } }
+    dismissButton = { TextButton(onClick = onDismiss) { Text(UiText.cancel()) } },
   )
 }

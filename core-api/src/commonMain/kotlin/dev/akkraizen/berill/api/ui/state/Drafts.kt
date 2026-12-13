@@ -6,10 +6,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 
 @Composable
-fun rememberDraft(
-  key: String,
-  initial: String = ""
-): MutableState<String> = remember(key, initial) { DraftState(key, initial) }
+fun rememberDraft(key: String, initial: String = ""): MutableState<String> =
+  remember(key, initial) { DraftState(key, initial) }
 
 private class DraftState(private val key: String, private val initial: String) : MutableState<String> {
   override var value: String
@@ -27,7 +25,10 @@ object Drafts {
   fun get(key: String): String? = values[key]
 
   fun set(key: String, value: String?) {
-    if (value == null) values.remove(key) else values[key] = value
+    if (value == null)
+      values.remove(key)
+    else
+      values[key] = value
   }
 
   fun clear(key: String) {

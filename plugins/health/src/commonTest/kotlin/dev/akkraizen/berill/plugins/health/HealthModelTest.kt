@@ -1,5 +1,7 @@
 package dev.akkraizen.berill.plugins.health
 
+import dev.akkraizen.berill.api.i18n.AppLanguage
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.plugins.health.data.Intake
 import dev.akkraizen.berill.plugins.health.data.IntakeStatus
 import dev.akkraizen.berill.plugins.health.data.Medication
@@ -14,15 +16,13 @@ import dev.akkraizen.berill.plugins.health.i18n.HealthText
 import dev.akkraizen.berill.plugins.health.ui.DoseState
 import dev.akkraizen.berill.plugins.health.ui.formatDuration
 import dev.akkraizen.berill.plugins.health.ui.state
-import dev.akkraizen.berill.api.i18n.AppLanguage
-import dev.akkraizen.berill.api.i18n.I18n
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class HealthModelTest {
   private val day = LocalDate(2026, 11, 2)
@@ -43,9 +43,10 @@ class HealthModelTest {
     val meds = listOf(
       "a" to Medication("Magnesium", times = listOf("21:00", "9:00", "bad")),
       "b" to Medication("Omega-3"),
-      "c" to Medication("Old", end = "2026-11-01")
+      "c" to Medication("Old", end = "2026-11-01"),
     )
-    val taken = mapOf(intakeId("a", day.toString(), "09:00") to Intake("a", day.toString(), "09:00", IntakeStatus.TAKEN, 1))
+    val taken =
+      mapOf(intakeId("a", day.toString(), "09:00") to Intake("a", day.toString(), "09:00", IntakeStatus.TAKEN, 1))
     val doses = dosesOn(day, meds, taken)
     assertEquals(listOf("09:00", "21:00", null), doses.map { it.time })
     assertEquals(IntakeStatus.TAKEN, doses.first().intake?.status)

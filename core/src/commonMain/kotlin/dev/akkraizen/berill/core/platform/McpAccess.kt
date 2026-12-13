@@ -7,7 +7,7 @@ data class McpStatus(
   val writable: Boolean = false,
   val running: Boolean = false,
   val url: String? = null,
-  val error: String? = null
+  val error: String? = null,
 )
 
 data class McpClientConfig(val id: String, val title: String, val location: String, val text: String)

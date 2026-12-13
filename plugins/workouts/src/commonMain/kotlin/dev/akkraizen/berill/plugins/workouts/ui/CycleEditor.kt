@@ -101,29 +101,32 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
               WorkoutsText.currentWeek().takeIf { n == now },
               WorkoutsText.deloadWeek().takeIf {
                 c.deloadLast && c.weeks > 1 && n == c.weeks
-              }
+              },
             )
             WorkoutsText.week(n)() + if (marks.isEmpty()) "" else " · " + marks.joinToString(", ")
           },
-          { selected = it }
+          { selected = it },
         )
         FilledTonalButton(onClick = { choosingProgram = true }) { Text(WorkoutsText.assignProgram()) }
         c.weekPrograms[week]?.let { plan ->
           Text(plan.title.ifBlank { WorkoutsText.pageProgram() }, style = MaterialTheme.typography.titleSmall)
           TextButton(onClick = {
-            update { fresh -> fresh.copy(
-              weekPrograms = fresh.weekPrograms - week,
-              overrides = fresh.overrides.filterKeys { it.substringBefore(':') != week.toString() }
-            ) }
+            update { fresh ->
+              fresh.copy(
+                weekPrograms = fresh.weekPrograms - week,
+                overrides = fresh.overrides.filterKeys { it.substringBefore(':') != week.toString() },
+              )
+            }
           }) { Text(WorkoutsText.resetWeekProgram()) }
         }
-        if (c.daysForWeek(week).isEmpty()) EmptyHint(WorkoutsText.programSummaryEmpty())
+        if (c.daysForWeek(week).isEmpty())
+          EmptyHint(WorkoutsText.programSummaryEmpty())
         c.daysForWeek(week).forEachIndexed { d, day ->
           val planned = day.exercises.indices.map { e -> c.planned(week, d, e, prefs.maxes, prefs.rounding) }
           Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
           ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
               DayStartRow(day.title, emptyList()) {
@@ -131,7 +134,7 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
                   ctx,
                   WorkoutsText.fromCycle(c.title, week, day.title)(),
                   "cycle:$id:$week:$d",
-                  logFromPlan(planned)
+                  logFromPlan(planned),
                 )
               }
               planned.forEachIndexed { e, p -> PlannedRow(p) { overriding = Triple(d, e, p) } }
@@ -149,7 +152,7 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
             c.weeks,
             { v -> update { it.copy(weeks = (v ?: 1).coerceIn(1, 52)) } },
             WorkoutsText.weeksCount(),
-            Modifier.weight(1f)
+            Modifier.weight(1f),
           )
           DateField(c.start, { v -> update { it.copy(start = v) } }, WorkoutsText.startDate(), Modifier.weight(2f))
         }
@@ -163,7 +166,7 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
               else -> WorkoutsText.progressionNone()
             }
           },
-          { kind -> update { it.copy(progression = it.progression.copy(kind = kind)) } }
+          { kind -> update { it.copy(progression = it.progression.copy(kind = kind)) } },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           if (c.progression.kind != PROGRESSION_NONE)
@@ -174,27 +177,27 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
                 WorkoutsText.stepPercent()
               else
                 WorkoutsText.stepKg(),
-              Modifier.weight(1f)
+              Modifier.weight(1f),
             )
           IntField(
             c.progression.repsStep,
             { v -> update { it.copy(progression = it.progression.copy(repsStep = v ?: 0)) } },
             WorkoutsText.repsStep(),
-            Modifier.weight(1f)
+            Modifier.weight(1f),
           )
         }
         Row(
           Modifier.fillMaxWidth().interactive(bleed = 6.dp) {
             update { it.copy(deloadLast = !it.deloadLast) }
           },
-          verticalAlignment = Alignment.CenterVertically
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           Column(Modifier.weight(1f)) {
             Text(WorkoutsText.deloadLast())
             Text(
               WorkoutsText.deloadHint(),
               style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
           Switch(checked = c.deloadLast, onCheckedChange = { on -> update { it.copy(deloadLast = on) } })
@@ -208,7 +211,7 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
         Text(
           WorkoutsText.templateHint(),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         DaysEditor(ctx, c.days, percentMode = true) { edit ->
           update { it.copy(days = edit(it.days)) }
@@ -227,7 +230,10 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
     AssignProgramDialog(ctx, c.weeks, week, onDismiss = { choosingProgram = false }) { programId, program, weeks ->
       update { fresh ->
         val validWeeks = weeks.filter { it in 1..fresh.weeks }.toSet()
-        if (validWeeks.isEmpty()) fresh else fresh.applyProgram(program, validWeeks, programId)
+        if (validWeeks.isEmpty())
+          fresh
+        else
+          fresh.applyProgram(program, validWeeks, programId)
       }
       choosingProgram = false
     }
@@ -245,7 +251,7 @@ internal fun CycleEditor(ctx: PluginContext, id: String) {
           it.copy(overrides = if (o == null) it.overrides - key else it.overrides + (key to o))
         }
         overriding = null
-      }
+      },
     )
   }
 }
@@ -256,19 +262,25 @@ private fun PlannedRow(p: PlannedExercise, onClick: () -> Unit) {
   Row(
     Modifier.fillMaxWidth().interactive(bleed = 6.dp, onClick = onClick),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp)
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Column(Modifier.weight(1f)) {
       Text(p.name.ifBlank { WorkoutsText.exercise() })
       val marks = listOfNotNull(
         p.percent?.let { "${formatKg(it)}%" },
         WorkoutsText.overridden().takeIf { p.overridden },
-        WorkoutsText.deloadWeek().takeIf { p.deload }
+        WorkoutsText.deloadWeek().takeIf { p.deload },
       )
       if (marks.isNotEmpty())
         Text(marks.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
-    Text((p.durationSeconds?.let { WorkoutsText.timingSummary(p.sets, it, p.durationPerSet) } ?: WorkoutsText.setsReps(p.sets, p.reps)()), style = MaterialTheme.typography.titleSmall)
+    Text(
+      (
+        p.durationSeconds?.let { WorkoutsText.timingSummary(p.sets, it, p.durationPerSet) }
+          ?: WorkoutsText.setsReps(p.sets, p.reps)()
+        ),
+      style = MaterialTheme.typography.titleSmall,
+    )
     Text(
       when {
         p.weight != null -> WorkoutsText.kgValue(formatKg(p.weight))()
@@ -277,7 +289,7 @@ private fun PlannedRow(p: PlannedExercise, onClick: () -> Unit) {
       },
       style = MaterialTheme.typography.titleSmall,
       fontWeight = FontWeight.SemiBold,
-      color = if (p.missingMax) colors.error else colors.primary
+      color = if (p.missingMax) colors.error else colors.primary,
     )
   }
 }
@@ -288,28 +300,36 @@ private fun OverrideDialog(
   week: Int,
   current: ExerciseOverride?,
   onDismiss: () -> Unit,
-  onSave: (ExerciseOverride?) -> Unit
+  onSave: (ExerciseOverride?) -> Unit,
 ) {
   var duration by remember { mutableStateOf(current?.durationSeconds?.let(::formatDuration).orEmpty()) }
   var sets by remember { mutableStateOf(current?.sets?.toString().orEmpty()) }
   var reps by remember { mutableStateOf(current?.reps.orEmpty()) }
-  var byPercent by remember { mutableStateOf(current?.percent != null || (current?.weight == null && planned.percent != null)) }
+  var byPercent by remember {
+    mutableStateOf(current?.percent != null || (current?.weight == null && planned.percent != null))
+  }
   var weight by remember { mutableStateOf((current?.percent ?: current?.weight)?.let(::formatKg).orEmpty()) }
   val amount = parseAmount(weight)
   val validWeight = weight.isBlank() || (amount != null && if (byPercent) amount in 1.0..120.0 else amount >= 0.0)
   val validDuration = duration.isBlank() || (parseDuration(duration) ?: 0) > 0
   val confirm: () -> Unit = confirm@{
-    if (if (planned.durationSeconds != null) !validDuration else !validWeight) return@confirm
+    if (if (planned.durationSeconds != null) !validDuration else !validWeight)
+      return@confirm
     val o = if (planned.durationSeconds != null) ExerciseOverride(
       durationSeconds = parseDuration(duration)?.takeIf { it > 0 },
-      sets = if (planned.durationPerSet) sets.toIntOrNull()?.coerceIn(1, 50) else null
+      sets = if (planned.durationPerSet) sets.toIntOrNull()?.coerceIn(1, 50) else null,
     ) else ExerciseOverride(
       sets = sets.toIntOrNull()?.coerceIn(1, 50),
       reps = reps.trim().ifEmpty { null },
       weight = amount.takeUnless { byPercent },
-      percent = amount.takeIf { byPercent }
+      percent = amount.takeIf { byPercent },
     )
-    onSave(o.takeIf { it.sets != null || it.reps != null || it.weight != null || it.percent != null || it.durationSeconds != null })
+    onSave(
+      o.takeIf {
+        it.sets != null || it.reps != null || it.weight != null || it.percent != null ||
+          it.durationSeconds != null
+      },
+    )
   }
   val valid = if (planned.durationSeconds != null) validDuration else validWeight
   DialogKeys(onConfirm = confirm, confirmEnabled = valid, onDismiss = onDismiss)
@@ -321,16 +341,29 @@ private fun OverrideDialog(
         Text(
           WorkoutsText.overrideHint(),
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (planned.durationSeconds != null) {
-          BerillTextField(duration, { duration = it.take(8) },
-            label = { Text(WorkoutsText.durationInput(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, isError = !validDuration,
-            placeholder = { Text(formatDuration(planned.durationSeconds), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+          BerillTextField(
+            duration,
+            { duration = it.take(8) },
+            label = {
+              Text(WorkoutsText.durationInput(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            singleLine = true,
+            isError = !validDuration,
+            placeholder = {
+              Text(formatDuration(planned.durationSeconds), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+          )
           if (planned.durationPerSet) {
-            BerillTextField(sets, { sets = it.filter(Char::isDigit).take(2) },
-              label = { Text(WorkoutsText.sets(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
-              placeholder = { Text("${planned.sets}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            BerillTextField(
+              sets,
+              { sets = it.filter(Char::isDigit).take(2) },
+              label = { Text(WorkoutsText.sets(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              singleLine = true,
+              placeholder = { Text("${planned.sets}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
           }
         } else {
           BerillTextField(
@@ -338,30 +371,40 @@ private fun OverrideDialog(
             { sets = it.filter(Char::isDigit).take(2) },
             label = { Text(WorkoutsText.sets(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
-            placeholder = { Text("${planned.sets}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            placeholder = { Text("${planned.sets}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
           )
           BerillTextField(
             reps,
             { reps = it.take(12) },
             label = { Text(WorkoutsText.reps(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
-            placeholder = { Text(planned.reps, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            placeholder = { Text(planned.reps, maxLines = 1, overflow = TextOverflow.Ellipsis) },
           )
           ChoiceChips(
-            listOf(false, true), byPercent,
+            listOf(false, true),
+            byPercent,
             { if (it) WorkoutsText.byPercent() else WorkoutsText.byWeight() },
-            { byPercent = it; weight = "" }
+            {
+              byPercent = it
+              weight = ""
+            },
           )
           BerillTextField(
             weight,
             { weight = it.take(8) },
-            label = { Text(if (byPercent) WorkoutsText.percentOfMax() else WorkoutsText.weightKg(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = {
+              Text(
+                if (byPercent) WorkoutsText.percentOfMax() else WorkoutsText.weightKg(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            },
             singleLine = true,
             isError = !validWeight,
             placeholder = if ((if (byPercent) planned.percent else planned.weight) != null) {
               { Text(formatKg((if (byPercent) planned.percent else planned.weight)!!)) }
             } else
-              null
+              null,
           )
         }
       }
@@ -373,6 +416,6 @@ private fun OverrideDialog(
           TextButton(onClick = { onSave(null) }) { Text(WorkoutsText.resetOverride()) }
         TextButton(onClick = onDismiss) { Text(WorkoutsText.cancel()) }
       }
-    }
+    },
   )
 }

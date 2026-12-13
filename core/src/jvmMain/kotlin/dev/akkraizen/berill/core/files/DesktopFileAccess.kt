@@ -20,61 +20,78 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.FileAccess
 import dev.akkraizen.berill.api.PickedFile
 import dev.akkraizen.berill.api.i18n.Tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.swing.Swing
+import kotlinx.coroutines.withContext
 import java.awt.Color
+import java.awt.FileDialog
+import java.awt.Frame
 import java.awt.RenderingHints
 import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 import javax.imageio.stream.MemoryCacheImageOutputStream
+import javax.swing.JFileChooser
 import kotlin.math.roundToInt
-import kotlinx.coroutines.swing.Swing
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "bmp")
 
 internal class DesktopFileAccess : FileAccess {
   override suspend fun saveFile(name: String, bytes: ByteArray, mimeType: String): Boolean {
     val target = withContext(Dispatchers.Swing) {
-      val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Berill", java.awt.FileDialog.SAVE)
+      val dialog = FileDialog(null as Frame?, "Berill", FileDialog.SAVE)
       try {
-        dialog.file = name; dialog.isVisible = true
-        dialog.file?.let { java.io.File(dialog.directory, it) }
-      } finally { dialog.dispose() }
+        dialog.file = name
+        dialog.isVisible = true
+        dialog.file?.let { File(dialog.directory, it) }
+      } finally {
+        dialog.dispose()
+      }
     } ?: return false
-    return withContext(Dispatchers.IO) { target.writeBytes(bytes); true }
+    return withContext(Dispatchers.IO) {
+      target.writeBytes(bytes)
+      true
+    }
   }
 
   override suspend fun pickFolder(): String? = withContext(Dispatchers.Swing) {
-    val chooser = javax.swing.JFileChooser().apply {
-      fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+    val chooser = JFileChooser().apply {
+      fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
       isAcceptAllFileFilterUsed = false
     }
-    if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile?.absolutePath else null
+    if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
+      chooser.selectedFile?.absolutePath
+    else
+      null
   }
 
-  override fun folderLabel(folder: String): String = java.io.File(folder).let { it.name.ifEmpty { it.path } }
+  override fun folderLabel(folder: String): String = File(folder).let { it.name.ifEmpty { it.path } }
 
-  override suspend fun writeToFolder(folder: String, name: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
-    val directory = java.io.File(folder)
-    if (!directory.isDirectory || name.contains('/') || name.contains('\\')) return@withContext false
-    val temporary = java.io.File(directory, ".$name.part")
-    temporary.writeBytes(bytes)
-    java.nio.file.Files.move(temporary.toPath(), java.io.File(directory, name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-    true
-  }
+  override suspend fun writeToFolder(folder: String, name: String, bytes: ByteArray): Boolean =
+    withContext(Dispatchers.IO) {
+      val directory = File(folder)
+      if (!directory.isDirectory || name.contains('/') || name.contains('\\'))
+        return@withContext false
+      val temporary = File(directory, ".$name.part")
+      temporary.writeBytes(bytes)
+      Files.move(temporary.toPath(), File(directory, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+      true
+    }
 
   override suspend fun listFolder(folder: String): List<String> = withContext(Dispatchers.IO) {
-    java.io.File(folder).listFiles().orEmpty().filter { it.isFile }.map { it.name }
+    File(folder).listFiles().orEmpty().filter { it.isFile }.map { it.name }
   }
 
   override suspend fun deleteFromFolder(folder: String, name: String): Boolean = withContext(Dispatchers.IO) {
-    !name.contains('/') && !name.contains('\\') && java.io.File(folder, name).delete()
+    !name.contains('/') && !name.contains('\\') && File(folder, name).delete()
   }
 
   override val supportsImageDrop: Boolean get() = true
@@ -89,30 +106,47 @@ internal class DesktopFileAccess : FileAccess {
     var importing by remember { mutableStateOf(false) }
     val target = remember {
       object : DragAndDropTarget {
-        override fun onEntered(event: DragAndDropEvent) { hovering = true }
-        override fun onExited(event: DragAndDropEvent) { hovering = false }
-        override fun onEnded(event: DragAndDropEvent) { hovering = false }
+        override fun onEntered(event: DragAndDropEvent) {
+          hovering = true
+        }
+        override fun onExited(event: DragAndDropEvent) {
+          hovering = false
+        }
+        override fun onEnded(event: DragAndDropEvent) {
+          hovering = false
+        }
         override fun onDrop(event: DragAndDropEvent): Boolean {
           hovering = false
-          if (!accepting || importing) return false
+          if (!accepting || importing)
+            return false
           val sources = runCatching { clipboardImageSources(event.awtTransferable) }.getOrDefault(emptyList())
-          if (sources.isEmpty()) return false
+          if (sources.isEmpty())
+            return false
           importing = true
           scope.launch {
             try {
               val files = sources.mapNotNull { convertImage(it, 1600) }
-              if (files.isNotEmpty()) callback(files)
-            } finally { importing = false }
+              if (files.isNotEmpty())
+                callback(files)
+            } finally {
+              importing = false
+            }
           }
           return true
         }
       }
     }
-    val border = if (hovering) Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary), MaterialTheme.shapes.medium)
+    val border = if (hovering) Modifier.border(
+      BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+      MaterialTheme.shapes.medium,
+    )
     else Modifier
     return Modifier.then(border).dragAndDropTarget(
-      shouldStartDragAndDrop = { accepting && !importing && it.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) },
-      target = target
+      shouldStartDragAndDrop = {
+        accepting && !importing &&
+          it.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
+      },
+      target = target,
     )
   }
 
@@ -151,14 +185,15 @@ internal class DesktopFileAccess : FileAccess {
       }
     }
 
-  override suspend fun pickFile(extensions: List<String>, maxBytes: Int): PickedFile? =
-    withContext(Dispatchers.IO) {
-      val allowed = extensions.map { it.lowercase() }.toSet()
-      val file = openDesktopFile(Tr("desktopFileAccess.dialog.2")(), allowed.toList()) ?: return@withContext null
-      if (allowed.isNotEmpty() && file.extension.lowercase() !in allowed) return@withContext null
-      if (!file.isFile || file.length() > maxBytes) return@withContext null
-      PickedFile(file.name, file.readBytes(), "application/octet-stream")
-    }
+  override suspend fun pickFile(extensions: List<String>, maxBytes: Int): PickedFile? = withContext(Dispatchers.IO) {
+    val allowed = extensions.map { it.lowercase() }.toSet()
+    val file = openDesktopFile(Tr("desktopFileAccess.dialog.2")(), allowed.toList()) ?: return@withContext null
+    if (allowed.isNotEmpty() && file.extension.lowercase() !in allowed)
+      return@withContext null
+    if (!file.isFile || file.length() > maxBytes)
+      return@withContext null
+    PickedFile(file.name, file.readBytes(), "application/octet-stream")
+  }
 }
 
 internal fun downscaleToJpeg(bytes: ByteArray, maxSide: Int, quality: Float = 0.85f): ByteArray? {

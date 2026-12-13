@@ -39,5 +39,6 @@ internal fun StatsPage(ctx: PluginContext) {
       }
     }
     item { NutritionHistoryCharts(days, byDay, allWater.map { it.value }, prefs.norm) }
+    item { WeightChartCard(ctx) }
   }
 }

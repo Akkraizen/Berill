@@ -5,12 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,8 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FormatColorReset
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -55,16 +55,28 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.BerillIcons
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.ddMMyyyy
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.hhmm
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
+import dev.akkraizen.berill.api.ui.interaction.RowSwipeAction
+import dev.akkraizen.berill.api.ui.interaction.SwipeActions
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.interaction.mouseAutoScroll
+import dev.akkraizen.berill.api.ui.layout.BulkAction
+import dev.akkraizen.berill.api.ui.layout.CollectionModeBar
+import dev.akkraizen.berill.api.ui.layout.CollectionModeMenuItems
+import dev.akkraizen.berill.api.ui.layout.CollectionModes
 import dev.akkraizen.berill.api.ui.layout.ListLayout
 import dev.akkraizen.berill.api.ui.layout.LocalCompactLayout
 import dev.akkraizen.berill.api.ui.layout.LocalListLayout
+import dev.akkraizen.berill.api.ui.layout.SelectableItem
+import dev.akkraizen.berill.api.ui.layout.applyManualOrder
+import dev.akkraizen.berill.api.ui.layout.mergeManualOrder
+import dev.akkraizen.berill.api.ui.layout.rememberCollectionModes
 import dev.akkraizen.berill.api.ui.localDateTime
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import dev.akkraizen.berill.core.BerillCore
@@ -80,13 +92,13 @@ internal fun NotesList(core: BerillCore, openedId: String?) {
   var tag by rememberDraft("notes/list/tag")
   var templates by remember { mutableStateOf(false) }
   val tags = remember(notes) { notes.flatMap { it.value.tags() }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key } }
-  val modes = dev.akkraizen.berill.api.ui.layout.rememberCollectionModes()
+  val modes = rememberCollectionModes()
   val shown = remember(notes, query, tag, view.sort, view.manualOrder) {
     val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     notes
       .filter { note -> tag.isEmpty() || tag in note.value.tags() }
       .filter { note -> terms.all { it in (note.value.title + "\n" + note.value.body).lowercase() } }
-      .let { list -> if (view.sort == NoteSort.MANUAL) dev.akkraizen.berill.api.ui.layout.applyManualOrder(sortNotes(list, NoteSort.UPDATED), view.manualOrder) { it.id } else sortNotes(list, view.sort) }
+      .let { list -> if (view.sort == NoteSort.MANUAL) applyManualOrder(sortNotes(list, NoteSort.UPDATED), view.manualOrder) { it.id } else sortNotes(list, view.sort) }
   }
   val pinned = shown.filter { it.value.pinned }
   val others = shown.filterNot { it.value.pinned }
@@ -123,18 +135,18 @@ internal fun NotesList(core: BerillCore, openedId: String?) {
       }
       if (!modes.idle)
         item(key = "modes", span = { GridItemSpan(maxLineSpan) }) {
-          dev.akkraizen.berill.api.ui.layout.CollectionModeBar(
+          CollectionModeBar(
             modes,
             listOf(
-              dev.akkraizen.berill.api.ui.layout.BulkAction(CoreText.pinNote(), Icons.Outlined.PushPin) { ids ->
+              BulkAction(CoreText.pinNote(), Icons.Outlined.PushPin) { ids ->
                 val pin = ids.any { id -> core.notes.get(id)?.pinned != true }
                 ids.forEach { core.notes.setPinned(it, pin) }
               },
-              dev.akkraizen.berill.api.ui.layout.BulkAction(
+              BulkAction(
                 CoreText.noteColor(), Icons.Outlined.Palette,
                 choices = (listOf<String?>(null) + NOTE_COLORS).map { name -> colorLabel(name) to { ids: List<String> -> ids.forEach { core.notes.setColor(it, name) } } }
               ),
-              dev.akkraizen.berill.api.ui.layout.BulkAction(dev.akkraizen.berill.api.ui.UiText.bulkDelete(), BerillIcons.Delete, destructive = true) { ids -> ids.forEach(core.notes::delete) }
+              BulkAction(UiText.bulkDelete(), BerillIcons.Delete, destructive = true) { ids -> ids.forEach(core.notes::delete) }
             ),
             shown.map { it.id }
           )
@@ -156,11 +168,13 @@ internal fun NotesList(core: BerillCore, openedId: String?) {
         }
       val split = pinned.isNotEmpty() && others.isNotEmpty()
       if (pinned.isNotEmpty()) {
-        if (split) header("pinned", CoreText.pinnedNotes())
+        if (split)
+          header("pinned", CoreText.pinnedNotes())
         cards(core, pinned, openedId, !rows, modes)
       }
       if (others.isNotEmpty()) {
-        if (split) header("others", CoreText.otherNotes())
+        if (split)
+          header("others", CoreText.otherNotes())
         cards(core, others, openedId, !rows, modes)
       }
     }
@@ -171,7 +185,8 @@ internal fun NotesList(core: BerillCore, openedId: String?) {
       modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
     )
   }
-  if (templates) NoteTemplatesDialog(core, notes, onDismiss = { templates = false })
+  if (templates)
+    NoteTemplatesDialog(core, notes, onDismiss = { templates = false })
 }
 
 private fun LazyGridScope.header(key: String, title: String) {
@@ -180,20 +195,20 @@ private fun LazyGridScope.header(key: String, title: String) {
   }
 }
 
-private fun LazyGridScope.cards(core: BerillCore, list: List<Item<Note>>, openedId: String?, grid: Boolean, modes: dev.akkraizen.berill.api.ui.layout.CollectionModes) {
+private fun LazyGridScope.cards(core: BerillCore, list: List<Item<Note>>, openedId: String?, grid: Boolean, modes: CollectionModes) {
   val ids = list.map { it.id }
   items(list, key = { it.id }) { item ->
     Box(if (modes.reorder.dragging == null) Modifier.animateItem() else Modifier) {
-      dev.akkraizen.berill.api.ui.layout.SelectableItem(modes, item.id, { ids }, { order ->
+      SelectableItem(modes, item.id, { ids }, { order ->
         val view = core.notesView.state.value
-        core.notesView.set(view.copy(manualOrder = dev.akkraizen.berill.api.ui.layout.mergeManualOrder(view.manualOrder.ifEmpty { core.notes.all().map { it.id } }, order)))
+        core.notesView.set(view.copy(manualOrder = mergeManualOrder(view.manualOrder.ifEmpty { core.notes.all().map { it.id } }, order)))
       }) {
-        dev.akkraizen.berill.api.ui.interaction.SwipeActions(
-          start = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(
-            if (item.value.pinned) dev.akkraizen.berill.api.ui.UiText.swipeUnpin() else dev.akkraizen.berill.api.ui.UiText.swipePin(),
+        SwipeActions(
+          start = RowSwipeAction(
+            if (item.value.pinned) UiText.swipeUnpin() else UiText.swipePin(),
             Icons.Outlined.PushPin
           ) { core.notes.setPinned(item.id, !item.value.pinned) },
-          end = dev.akkraizen.berill.api.ui.interaction.RowSwipeAction(CoreText.delete(), BerillIcons.Delete, destructive = true) { core.notes.delete(item.id) },
+          end = RowSwipeAction(CoreText.delete(), BerillIcons.Delete, destructive = true) { core.notes.delete(item.id) },
           enabled = modes.idle,
           shape = MaterialTheme.shapes.large
         ) {
@@ -204,7 +219,7 @@ private fun LazyGridScope.cards(core: BerillCore, list: List<Item<Note>>, opened
   }
 }
 
-private fun colorLabel(name: String?): String = name?.let { dev.akkraizen.berill.api.i18n.I18n.text("notes.color.$it") } ?: CoreText.noColor()
+private fun colorLabel(name: String?): String = name?.let { I18n.text("notes.color.$it") } ?: CoreText.noColor()
 
 internal fun sortNotes(list: List<Item<Note>>, sort: NoteSort): List<Item<Note>> = when (sort) {
   NoteSort.UPDATED -> list.sortedByDescending { it.value.updatedAt }
@@ -221,7 +236,7 @@ private fun sortLabel(sort: NoteSort): String = when (sort) {
 }
 
 @Composable
-private fun SortMenu(current: NoteSort, modes: dev.akkraizen.berill.api.ui.layout.CollectionModes, onChange: (NoteSort) -> Unit) {
+private fun SortMenu(current: NoteSort, modes: CollectionModes, onChange: (NoteSort) -> Unit) {
   var open by remember { mutableStateOf(false) }
   Box {
     IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, CoreText.sortNotes()) }
@@ -234,7 +249,7 @@ private fun SortMenu(current: NoteSort, modes: dev.akkraizen.berill.api.ui.layou
         )
       }
       HorizontalDivider()
-      dev.akkraizen.berill.api.ui.layout.CollectionModeMenuItems(modes, current == NoteSort.MANUAL) { open = false }
+      CollectionModeMenuItems(modes, current == NoteSort.MANUAL) { open = false }
     }
   }
 }
@@ -297,7 +312,8 @@ private fun NoteCard(core: BerillCore, item: Item<Note>, selected: Boolean, grid
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f)
             )
-            if (note.pinned) Ic(Icons.Outlined.PushPin, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
+            if (note.pinned)
+              Ic(Icons.Outlined.PushPin, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
           }
           val preview = note.preview()
           if (preview.isNotEmpty())
@@ -308,7 +324,8 @@ private fun NoteCard(core: BerillCore, item: Item<Note>, selected: Boolean, grid
               maxLines = if (grid) (if (compact) 3 else 4) else 2,
               overflow = TextOverflow.Ellipsis
             )
-          if (grid) Spacer(Modifier.weight(1f))
+          if (grid)
+            Spacer(Modifier.weight(1f))
           if (note.updatedAt > 0) {
             val t = localDateTime(note.updatedAt)
             Text(
