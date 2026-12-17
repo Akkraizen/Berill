@@ -45,6 +45,7 @@ import dev.akkraizen.berill.api.ui.parseAmount
 import dev.akkraizen.berill.api.ui.state.rememberDraft
 import dev.akkraizen.berill.plugins.workouts.data.estimateOneRepMax
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
+import dev.akkraizen.berill.plugins.workouts.data.formatKgInput
 import dev.akkraizen.berill.plugins.workouts.data.loadPlates
 import dev.akkraizen.berill.plugins.workouts.data.repsAtPercent
 import dev.akkraizen.berill.plugins.workouts.data.roundTo
@@ -169,7 +170,7 @@ private fun OneRepMaxCard(ctx: PluginContext, prefs: WorkoutPrefs) {
 @Composable
 private fun PlatesCard(prefs: WorkoutPrefs) {
   var target by rememberDraft("workouts/plates/target", "100")
-  var bar by rememberSaveable(prefs.bar) { mutableStateOf(formatKg(prefs.bar)) }
+  var bar by rememberSaveable(prefs.bar) { mutableStateOf(formatKgInput(prefs.bar)) }
   val t = parseAmount(target)
   val b = parseAmount(bar)
 

@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
+import dev.akkraizen.berill.api.ui.formatDecimal
 
 @Serializable
 data class Exercise(
@@ -304,23 +305,15 @@ fun loadPlates(target: Double, bar: Double, plates: List<Double>): PlateLoad {
   return PlateLoad(result, total, ((target - total).coerceAtLeast(0.0) * 1000).let { round(it) / 1000 })
 }
 
-fun formatKg(weight: Double): String {
+/** A weight for reading: "107,5" in Russian, thousands grouped ("3 420"). Input fields use [formatKgInput]. */
+fun formatKg(weight: Double): String = formatDecimal(weight, 2)
+
+/** A weight as plain digits for an input field to start from, e.g. "107.5". */
+fun formatKgInput(weight: Double): String {
   val r = round(weight * 100) / 100
   return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().trimEnd('0').trimEnd('.')
 }
 
-/**
- * A display-only total such as volume: [formatKg] with its whole part grouped by thousands ("12 480.5"). The
- * separator is a no-break space so the number never wraps; never feed the result back into a number field.
- */
-fun formatVolume(weight: Double): String {
-  val plain = formatKg(weight)
-  val sign = if (plain.startsWith('-')) "-" else ""
-  val whole = plain.removePrefix("-").substringBefore('.')
-  val fraction = plain.substringAfter('.', "")
-  val grouped = whole.reversed().chunked(3).joinToString("\u00A0").reversed()
-  return sign + grouped + if (fraction.isEmpty()) "" else ".$fraction"
-}
 
 val DEFAULT_PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
 const val DEFAULT_BAR = 20.0

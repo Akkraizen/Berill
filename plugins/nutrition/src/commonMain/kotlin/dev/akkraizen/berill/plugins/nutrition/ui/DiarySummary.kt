@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
+import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.plugins.nutrition.data.Norm
 import dev.akkraizen.berill.plugins.nutrition.data.Totals
 import dev.akkraizen.berill.plugins.nutrition.data.formatNum
@@ -73,7 +74,7 @@ internal fun SummaryCard(totals: Totals, norm: Norm) {
             MaterialTheme.colorScheme.error,
         )
         Text(
-          "${NutritionText.target()}: ${NutritionText.kcalValue(norm.kcal.toString())()}",
+          "${NutritionText.target()}: ${NutritionText.kcalValue(formatInt(norm.kcal))()}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

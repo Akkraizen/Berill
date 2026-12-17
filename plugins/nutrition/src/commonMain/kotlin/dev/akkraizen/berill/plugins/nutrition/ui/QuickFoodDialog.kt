@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.i18n.I18n
+import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.layout.*
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.state.*
@@ -130,7 +131,7 @@ internal fun QuickFoodDialog(ctx: PluginContext, onDismiss: () -> Unit, onError:
           Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("${value.date} · ${NutritionText.mealLabel(value.meal)}")
+          Text("${value.date.toDateOrNull()?.dayMonth() ?: value.date} · ${NutritionText.mealLabel(value.meal)}")
           template.foods.forEach { Text("${it.name} · ${formatNum(it.grams)} ${NutritionText.grams()}") }
         }
       },

@@ -12,8 +12,10 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.*
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.formatRub
 import dev.akkraizen.berill.api.ui.selection.DropdownField
+import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.finance.data.*
 import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
@@ -68,7 +70,9 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
             style = MaterialTheme.typography.titleSmall,
           )
           Text(
-            "${formatRub(item.value.operation.amount)} · ${item.value.nextDate}",
+            "${formatRub(
+              item.value.operation.amount,
+            )} · ${item.value.nextDate.toDateOrNull()?.dayMonth() ?: item.value.nextDate}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

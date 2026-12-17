@@ -65,6 +65,7 @@ import dev.akkraizen.berill.plugins.nutrition.data.OpenFoodFacts
 import dev.akkraizen.berill.plugins.nutrition.data.Product
 import dev.akkraizen.berill.plugins.nutrition.data.foods
 import dev.akkraizen.berill.plugins.nutrition.data.formatNum
+import dev.akkraizen.berill.plugins.nutrition.data.formatNumInput
 import dev.akkraizen.berill.plugins.nutrition.data.kcalText
 import dev.akkraizen.berill.plugins.nutrition.data.toProduct
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
@@ -428,8 +429,8 @@ private fun PortionDialog(
   enabled: Boolean = true,
 ) {
   var grams by if (LocalFoodDraft.current != null)
-    rememberFoodField(FoodInput.GRAMS, "nutrition/add/portion", formatNum(product.defaultGrams))
-  else remember(product) { mutableStateOf(formatNum(product.defaultGrams)) }
+    rememberFoodField(FoodInput.GRAMS, "nutrition/add/portion", formatNumInput(product.defaultGrams))
+  else remember(product) { mutableStateOf(formatNumInput(product.defaultGrams)) }
   val g = parseAmount(grams)?.takeIf { it > 0 }
   val confirm: () -> Unit = { if (g != null && enabled) onAdd(g) }
   DialogKeys(onConfirm = confirm, confirmEnabled = g != null && enabled, onDismiss = onDismiss)
@@ -457,12 +458,12 @@ private fun PortionDialog(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           product.servingGrams?.let { s ->
             BerillChip(onClick = {
-              grams = formatNum(s)
+              grams = formatNumInput(s)
             }, label = { Text(NutritionText.serving(formatNum(s))(), maxLines = 1, overflow = TextOverflow.Ellipsis) })
           }
           listOf(50.0, 100.0, 200.0).forEach { v ->
             BerillChip(onClick = {
-              grams = formatNum(v)
+              grams = formatNumInput(v)
             }, label = { Text(formatNum(v), maxLines = 1, overflow = TextOverflow.Ellipsis) })
           }
         }

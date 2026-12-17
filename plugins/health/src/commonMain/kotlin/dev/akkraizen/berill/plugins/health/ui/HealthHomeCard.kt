@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.health.data.IntakeStatus
 import dev.akkraizen.berill.plugins.health.data.rememberHealthPrefs
@@ -30,7 +31,7 @@ internal fun HealthHomeCard(ctx: PluginContext) {
     if (prefs.homeSummary) {
       summary(ctx, today())?.let { day ->
         val parts = listOfNotNull(
-          day.steps?.let { HealthText.stepsOfGoal(it, prefs.stepsGoal)() },
+          day.steps?.let { HealthText.stepsOfGoal(formatInt(it), formatInt(prefs.stepsGoal))() },
           day.sleepMinutes?.let { HealthText.sleptValue(formatDuration(it.toInt()))() },
         )
         if (parts.isNotEmpty())

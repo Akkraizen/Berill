@@ -110,7 +110,7 @@ internal object HealthText {
   val morning = pluginI18n.tr("health.morning")
   val afternoon = pluginI18n.tr("health.afternoon")
   val evening = pluginI18n.tr("health.evening")
-  fun stepsOfGoal(v: Any, goal: Int) = pluginI18n.tr("health.stepsOfGoal", "v" to v, "goal" to goal)
+  fun stepsOfGoal(v: Any, goal: Any) = pluginI18n.tr("health.stepsOfGoal", "v" to v, "goal" to goal)
   val settingDoseStyle = pluginI18n.tr("health.settingDoseStyle")
   val settingDoseStyleHint = pluginI18n.tr("health.settingDoseStyleHint")
   val styleCards = pluginI18n.tr("health.styleCards")

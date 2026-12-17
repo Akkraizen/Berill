@@ -85,7 +85,6 @@ import dev.akkraizen.berill.plugins.workouts.data.cycleSource
 import dev.akkraizen.berill.plugins.workouts.data.cycles
 import dev.akkraizen.berill.plugins.workouts.data.daysForWeek
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
-import dev.akkraizen.berill.plugins.workouts.data.formatVolume
 import dev.akkraizen.berill.plugins.workouts.data.logFromPlan
 import dev.akkraizen.berill.plugins.workouts.data.logs
 import dev.akkraizen.berill.plugins.workouts.data.planned
@@ -464,9 +463,9 @@ private fun WeekPlanFact(p: WeekProgress) {
       Text(
         WorkoutsText.weekTonnage() + ": " +
           if (p.plannedTonnage > 0)
-            WorkoutsText.tonnageOf(formatVolume(p.tonnage), formatVolume(p.plannedTonnage))()
+            WorkoutsText.tonnageOf(formatKg(p.tonnage), formatKg(p.plannedTonnage))()
           else
-            WorkoutsText.kgValue(formatVolume(p.tonnage))(),
+            WorkoutsText.kgValue(formatKg(p.tonnage))(),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
       )
@@ -486,7 +485,7 @@ private fun DayFact(d: DayProgress) {
     listOfNotNull(
       label,
       WorkoutsText.weekSets(d.doneSets, d.plannedSets)().takeIf { d.plannedSets > 0 && d.status != DayStatus.MISSED },
-      WorkoutsText.kgValue(formatVolume(d.tonnage))().takeIf { d.tonnage > 0 },
+      WorkoutsText.kgValue(formatKg(d.tonnage))().takeIf { d.tonnage > 0 },
     ).joinToString(" · "),
     style = MaterialTheme.typography.bodySmall,
     color = color,

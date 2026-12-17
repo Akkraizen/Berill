@@ -45,7 +45,6 @@ import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
 import dev.akkraizen.berill.plugins.workouts.data.doneSets
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
-import dev.akkraizen.berill.plugins.workouts.data.formatVolume
 import dev.akkraizen.berill.plugins.workouts.data.logs
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.data.tonnage
@@ -149,7 +148,7 @@ private fun LogRow(log: WorkoutLog, onClick: () -> Unit) {
           listOf(
             WorkoutsText.exercises(log.exercises.size),
             WorkoutsText.setsDone(log.doneSets(), log.totalSets())(),
-            WorkoutsText.tonnage(formatVolume(log.tonnage()))(),
+            WorkoutsText.tonnage(formatKg(log.tonnage()))(),
           )
             .joinToString(" · "),
           style = MaterialTheme.typography.bodySmall,

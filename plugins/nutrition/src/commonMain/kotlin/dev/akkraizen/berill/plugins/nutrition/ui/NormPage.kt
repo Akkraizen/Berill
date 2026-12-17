@@ -22,6 +22,7 @@ import dev.akkraizen.berill.api.ui.cards.StatTiles
 import dev.akkraizen.berill.api.ui.feedback.Tone
 import dev.akkraizen.berill.api.ui.fields.DoubleField
 import dev.akkraizen.berill.api.ui.fields.IntField
+import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.layout.TwoPane
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
@@ -156,11 +157,11 @@ private fun CalculationCard(prefs: NutritionPrefs) {
   SectionCard(NutritionText.calculation(), Icons.Outlined.Calculate) {
     StatTiles(
       listOf(
-        Stat(NutritionText.bmr(), NutritionText.kcalValue(c.bmr.toString())(), sub = NutritionText.bmrHint()),
-        Stat(NutritionText.tdee(), NutritionText.kcalValue(c.tdee.toString())(), sub = NutritionText.tdeeHint()),
+        Stat(NutritionText.bmr(), NutritionText.kcalValue(formatInt(c.bmr))(), sub = NutritionText.bmrHint()),
+        Stat(NutritionText.tdee(), NutritionText.kcalValue(formatInt(c.tdee))(), sub = NutritionText.tdeeHint()),
         Stat(
           NutritionText.dailyTarget(),
-          NutritionText.kcalValue(prefs.norm.kcal.toString())(),
+          NutritionText.kcalValue(formatInt(prefs.norm.kcal))(),
           sub =
           "${NutritionText.proteinShort()} ${prefs.norm.protein} · ${NutritionText.fatShort()} ${prefs.norm.fat} · ${NutritionText.carbsShort()} ${prefs.norm.carbs}",
           tone = Tone.Good,

@@ -42,6 +42,7 @@ import dev.akkraizen.berill.plugins.nutrition.data.MEALS
 import dev.akkraizen.berill.plugins.nutrition.data.NutritionPrefs
 import dev.akkraizen.berill.plugins.nutrition.data.WaterDay
 import dev.akkraizen.berill.plugins.nutrition.data.formatNum
+import dev.akkraizen.berill.plugins.nutrition.data.formatNumInput
 import dev.akkraizen.berill.plugins.nutrition.data.kcalText
 import dev.akkraizen.berill.plugins.nutrition.data.totals
 import dev.akkraizen.berill.plugins.nutrition.data.water
@@ -111,7 +112,7 @@ internal fun EditEntryDialog(
   onSave: (Double, String) -> Unit,
   onDelete: () -> Unit,
 ) {
-  var grams by remember { mutableStateOf(formatNum(entry.grams)) }
+  var grams by remember { mutableStateOf(formatNumInput(entry.grams)) }
   var meal by remember { mutableStateOf(entry.meal) }
   val g = parseAmount(grams)?.takeIf { it > 0 }
   val confirm: () -> Unit = { if (g != null) onSave(g, meal) }

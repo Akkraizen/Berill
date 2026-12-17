@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.RawRecord
+import dev.akkraizen.berill.api.ui.formatDecimal
 import dev.akkraizen.berill.api.ui.formatMinutes
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
 import dev.akkraizen.berill.plugins.health.data.MedicationKind
@@ -27,10 +28,8 @@ private fun <T> RawRecord.decode(serializer: KSerializer<T>): T? = runCatching {
   json.decodeFromJsonElement(serializer, fields)
 }.getOrNull()
 
-fun formatNumber(value: Double): String {
-  val rounded = (value * 10).roundToLong() / 10.0
-  return if (abs(rounded % 1.0) < 1e-9) rounded.toLong().toString() else rounded.toString()
-}
+/** A measurement for reading: one decimal at most, the language's separator, thousands grouped ("10 120"). */
+fun formatNumber(value: Double): String = formatDecimal(value, 1)
 
 fun formatDuration(minutes: Int): String = formatMinutes(minutes)
 

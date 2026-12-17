@@ -3,6 +3,7 @@ package dev.akkraizen.berill.plugins.nutrition.widgets
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.i18n.Tr
 import dev.akkraizen.berill.api.ui.ddMM
+import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.api.widgets.WidgetAction
@@ -109,7 +110,7 @@ private class CaloriesWidget(private val ctx: PluginContext) : WidgetProvider {
     return WidgetRow(
       title = NutritionText.title(),
       subtitle = "${NutritionText.water()}: ${liters(waterMl)} / ${liters(norm.waterMl)}",
-      trailing = "${eaten.kcalText()} / ${norm.kcal}",
+      trailing = "${eaten.kcalText()} / ${formatInt(norm.kcal)}",
       action = WidgetAction.Open(pluginId = NutritionPlugin.id, page = NutritionPlugin.PAGE_DIARY),
       tone = if (eaten > norm.kcal) WidgetTone.Warn else WidgetTone.Normal,
       icon = WidgetIcon.Food,

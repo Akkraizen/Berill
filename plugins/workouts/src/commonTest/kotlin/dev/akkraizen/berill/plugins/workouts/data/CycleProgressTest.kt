@@ -45,15 +45,6 @@ class CycleProgressTest {
   }
 
   @Test
-  fun volumeGroupsThousandsWithANoBreakSpace() {
-    assertEquals("0", formatVolume(0.0))
-    assertEquals("950", formatVolume(950.0))
-    assertEquals("4\u00A0875", formatVolume(4875.0))
-    assertEquals("1\u00A0250\u00A0000.5", formatVolume(1_250_000.5))
-    assertEquals("-12\u00A0480", formatVolume(-12_480.0))
-  }
-
-  @Test
   fun weekStateSummarizesItsDays() {
     val day = DayProgress(0, DayStatus.PLANNED, null, 0, 0, 0.0, 0.0)
     assertEquals(WeekState.EMPTY, WeekProgress(1, emptyList(), ended = true).state)

@@ -58,7 +58,6 @@ import dev.akkraizen.berill.plugins.workouts.data.completeTimer
 import dev.akkraizen.berill.plugins.workouts.data.doneSets
 import dev.akkraizen.berill.plugins.workouts.data.estimateOneRepMax
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
-import dev.akkraizen.berill.plugins.workouts.data.formatVolume
 import dev.akkraizen.berill.plugins.workouts.data.logs
 import dev.akkraizen.berill.plugins.workouts.data.markAllSetsDone
 import dev.akkraizen.berill.plugins.workouts.data.mode
@@ -192,7 +191,7 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
         Text(
           listOf(
             WorkoutsText.setsDone(w.doneSets(), w.totalSets())(),
-            WorkoutsText.tonnage(formatVolume(w.tonnage()))(),
+            WorkoutsText.tonnage(formatKg(w.tonnage()))(),
           )
             .joinToString(" · "),
           color = MaterialTheme.colorScheme.onSurfaceVariant,

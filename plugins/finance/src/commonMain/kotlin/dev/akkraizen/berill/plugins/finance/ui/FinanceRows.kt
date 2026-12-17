@@ -23,6 +23,7 @@ import dev.akkraizen.berill.api.ui.ddMM
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.feedback.color
+import dev.akkraizen.berill.api.ui.formatDecimal
 import dev.akkraizen.berill.api.ui.formatRub
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.toDateOrNull
@@ -44,7 +45,7 @@ internal fun AccountRow(account: Account, balance: Double, onClick: () -> Unit) 
     Row(verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
         Text(account.title, style = MaterialTheme.typography.titleSmall)
-        val meta = listOfNotNull(account.bank, account.rate?.let { "$it%" }).joinToString(" · ")
+        val meta = listOfNotNull(account.bank, account.rate?.let { "${formatDecimal(it, 2)}%" }).joinToString(" · ")
         if (meta.isNotEmpty())
           Text(
             meta,

@@ -30,7 +30,22 @@ fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
 fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
-fun String?.toDateOrNull(): LocalDate? = this?.trim()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+/** Reads a stored ISO date (also the date part of a date-time) or a date typed as day.month.year, e.g. "17.12.2026". */
+fun String?.toDateOrNull(): LocalDate? {
+  val text = this?.trim() ?: return null
+  typedDate(text)?.let { return it }
+  return runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
+}
+
+private val TYPED_DATE = Regex("""(\d{1,2})\.(\d{1,2})\.(\d{4})""")
+
+private fun typedDate(text: String): LocalDate? {
+  val (day, month, year) = TYPED_DATE.matchEntire(text)?.destructured ?: return null
+  return runCatching { LocalDate(year.toInt(), month.toInt(), day.toInt()) }.getOrNull()
+}
+
+/** How a date field shows a date: "17.12.2026". Text that is not a date is left as typed. */
+fun dateInputText(text: String?): String = text.toDateOrNull()?.ddMMyyyy() ?: text?.trim().orEmpty()
 
 fun LocalDate.dayMonth(): String = I18n.text("dates.dayMonth", "day" to day, "month" to MONTHS_GEN[month.ordinal])
 

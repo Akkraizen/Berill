@@ -1,6 +1,8 @@
 package dev.akkraizen.berill.plugins.nutrition.data
 
 import dev.akkraizen.berill.api.PluginContext
+import dev.akkraizen.berill.api.ui.formatDecimal
+import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.plugins.nutrition.NutritionPlugin
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -160,14 +162,18 @@ data class Totals(val kcal: Double = 0.0, val protein: Double = 0.0, val fat: Do
 
 fun List<FoodEntry>.totals(): Totals = fold(Totals()) { acc, e -> acc + e }
 
-fun formatNum(value: Double, decimals: Int = 1): String {
+/** A quantity for reading: "0,75" in Russian, thousands grouped. Input fields use [formatNumInput]. */
+fun formatNum(value: Double, decimals: Int = 1): String = formatDecimal(value, decimals)
+
+/** A quantity as plain digits for an input field to start from, e.g. "250" or "0.5". */
+fun formatNumInput(value: Double, decimals: Int = 1): String {
   var f = 1.0
   repeat(decimals) { f *= 10 }
   val r = round(value * f) / f
   return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString()
 }
 
-fun Double.kcalText(): String = roundToInt().toString()
+fun Double.kcalText(): String = formatInt(roundToInt())
 
 internal fun foods(ctx: PluginContext) = ctx.data.collection(NutritionPlugin.FOODS, FoodEntry.serializer())
 
