@@ -1,9 +1,9 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
 import dev.akkraizen.berill.api.Item
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.datetime.LocalDate
 
 class CycleProgressTest {
   private val cycle = Cycle(
@@ -41,6 +41,26 @@ class CycleProgressTest {
     assertEquals(2, week.doneSets)
     assertEquals(1500.0, week.plannedTonnage)
     assertEquals(1000.0, week.tonnage)
+    assertEquals(WeekState.PARTIAL, week.state)
+  }
+
+  @Test
+  fun volumeGroupsThousandsWithANoBreakSpace() {
+    assertEquals("0", formatVolume(0.0))
+    assertEquals("950", formatVolume(950.0))
+    assertEquals("4\u00A0875", formatVolume(4875.0))
+    assertEquals("1\u00A0250\u00A0000.5", formatVolume(1_250_000.5))
+    assertEquals("-12\u00A0480", formatVolume(-12_480.0))
+  }
+
+  @Test
+  fun weekStateSummarizesItsDays() {
+    val day = DayProgress(0, DayStatus.PLANNED, null, 0, 0, 0.0, 0.0)
+    assertEquals(WeekState.EMPTY, WeekProgress(1, emptyList(), ended = true).state)
+    assertEquals(WeekState.DONE, WeekProgress(1, listOf(day.copy(status = DayStatus.DONE))).state)
+    assertEquals(WeekState.PARTIAL, WeekProgress(1, listOf(day.copy(status = DayStatus.STARTED), day)).state)
+    assertEquals(WeekState.MISSED, WeekProgress(1, listOf(day.copy(status = DayStatus.MISSED)), ended = true).state)
+    assertEquals(WeekState.UPCOMING, WeekProgress(1, listOf(day)).state)
   }
 
   @Test
@@ -55,7 +75,10 @@ class CycleProgressTest {
     assertEquals(listOf(DayStatus.MISSED, DayStatus.MISSED), weeks[0].days.map { it.status })
     assertEquals(listOf(DayStatus.DONE, DayStatus.STARTED), weeks[1].days.map { it.status })
     assertEquals("final", weeks[1].days[0].logId)
-    assertEquals(DayStatus.PLANNED, cycle.weekProgress("c", 2, emptyList(), emptyMap(), 2.5, LocalDate(2026, 11, 12)).days[0].status)
+    assertEquals(
+      DayStatus.PLANNED,
+      cycle.weekProgress("c", 2, emptyList(), emptyMap(), 2.5, LocalDate(2026, 11, 12)).days[0].status,
+    )
   }
 
   @Test

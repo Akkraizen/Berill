@@ -309,6 +309,19 @@ fun formatKg(weight: Double): String {
   return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().trimEnd('0').trimEnd('.')
 }
 
+/**
+ * A display-only total such as volume: [formatKg] with its whole part grouped by thousands ("12 480.5"). The
+ * separator is a no-break space so the number never wraps; never feed the result back into a number field.
+ */
+fun formatVolume(weight: Double): String {
+  val plain = formatKg(weight)
+  val sign = if (plain.startsWith('-')) "-" else ""
+  val whole = plain.removePrefix("-").substringBefore('.')
+  val fraction = plain.substringAfter('.', "")
+  val grouped = whole.reversed().chunked(3).joinToString("\u00A0").reversed()
+  return sign + grouped + if (fraction.isEmpty()) "" else ".$fraction"
+}
+
 val DEFAULT_PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
 const val DEFAULT_BAR = 20.0
 const val DEFAULT_ROUNDING = 2.5

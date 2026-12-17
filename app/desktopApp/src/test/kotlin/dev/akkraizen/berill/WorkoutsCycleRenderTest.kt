@@ -19,7 +19,10 @@ import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.Cycle
 import dev.akkraizen.berill.plugins.workouts.data.Exercise
+import dev.akkraizen.berill.plugins.workouts.data.ProgramWeek
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutDay
+import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
+import dev.akkraizen.berill.plugins.workouts.data.cycleSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,23 +37,33 @@ import kotlin.test.assertTrue
 class WorkoutsCycleRenderTest {
   private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
 
-  @Test fun cycleCardShowsWeekSlider() = runBlocking(Dispatchers.Main) {
+  @Test fun cycleCardShowsWeekStrip() = runBlocking(Dispatchers.Main) {
     val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
     BerillDatabase.Schema.create(driver)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val core = BerillCore(driver, listOf(WorkoutsPlugin), scope)
     core.appearance.setLanguage("ru")
     val ctx = core.plugins.context(WorkoutsPlugin)
+    val days = listOf(
+      WorkoutDay("День 1", listOf(Exercise("Присед", 5, "5", 100.0))),
+      WorkoutDay("День 2", listOf(Exercise("Жим", 5, "5", 80.0))),
+    )
     ctx.data.collection(WorkoutsPlugin.CYCLES, Cycle.serializer()).save(
       "c",
       Cycle(
         title = "Силовой блок",
         weeks = 8,
-        start = today().mondayOfWeek().minusDays(14).toString(),
-        days = listOf(WorkoutDay("День 1", listOf(Exercise("Присед", 5, "5", 100.0)))),
+        start = today().mondayOfWeek().minusDays(21).toString(),
+        days = days,
         deloadLast = true,
+        weekPrograms = (5..7).associateWith { ProgramWeek("Пиковая фаза", days) },
       ),
     )
+    val logs = ctx.data.collection(WorkoutsPlugin.LOGS, WorkoutLog.serializer())
+    // Week 1 fully done, week 2 half done, week 3 missed, week 4 is the current one.
+    listOf(1 to 0, 1 to 1, 2 to 0).forEach { (week, day) ->
+      logs.save("log-$week-$day", WorkoutLog(source = cycleSource("c", week, day), finished = true))
+    }
     val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_CYCLE }
     val scene = ImageComposeScene(520, 900) {
       MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { page.content(ctx) } }
@@ -64,7 +77,7 @@ class WorkoutsCycleRenderTest {
       try {
         val data = image.encodeToData()!!
         try {
-          File(System.getProperty("berill.uiEvidenceDir"), "workouts-cycle-slider.png").apply {
+          File(System.getProperty("berill.uiEvidenceDir"), "workouts-cycle-weeks.png").apply {
             parentFile.mkdirs()
             writeBytes(data.bytes)
           }
@@ -74,9 +87,13 @@ class WorkoutsCycleRenderTest {
       } finally {
         image.close()
       }
-      val hasSlider = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
-        .any { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null }
-      assertTrue(hasSlider, "week slider is missing")
+      val descriptions = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+        .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+      assertTrue("Неделя 1: выполнена" in descriptions, "week 1 is not shown as done: $descriptions")
+      assertTrue("Неделя 2: частично" in descriptions, "week 2 is not shown as partly done")
+      assertTrue("Неделя 3: пропущена" in descriptions, "week 3 is not shown as missed")
+      assertTrue("Неделя 8: впереди" in descriptions, "week 8 is missing from the strip")
+      assertTrue("Недели 5–7: Пиковая фаза" in descriptions, "the program band is missing: $descriptions")
     } finally {
       scene.close()
       scope.cancel()

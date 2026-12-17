@@ -123,8 +123,13 @@ internal object WorkoutsText {
 
   fun weekRange(from: Int, to: Int) = pluginI18n.tr("workouts.weekRange", "from" to from, "to" to to)
 
-  val weeksOverview = pluginI18n.tr("workouts.weeksOverview")
-  val toCurrentWeek = pluginI18n.tr("workouts.toCurrentWeek")
+  val weekStateDone = pluginI18n.tr("workouts.weekStateDone")
+  val weekStatePartial = pluginI18n.tr("workouts.weekStatePartial")
+  val weekStateMissed = pluginI18n.tr("workouts.weekStateMissed")
+  val weekStateUpcoming = pluginI18n.tr("workouts.weekStateUpcoming")
+
+  fun weekCell(n: Int, state: String) = pluginI18n.tr("workouts.weekCell", "n" to n, "state" to state)
+
   val weekPrevious = pluginI18n.tr("workouts.weekPrevious")
   val weekNext = pluginI18n.tr("workouts.weekNext")
   val currentWeek = pluginI18n.tr("workouts.currentWeek")

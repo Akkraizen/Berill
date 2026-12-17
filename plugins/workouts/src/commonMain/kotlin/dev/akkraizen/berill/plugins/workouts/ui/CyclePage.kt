@@ -1,16 +1,23 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -21,11 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,10 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
@@ -68,13 +77,15 @@ import dev.akkraizen.berill.plugins.workouts.data.DayStatus
 import dev.akkraizen.berill.plugins.workouts.data.PlannedExercise
 import dev.akkraizen.berill.plugins.workouts.data.ProgramWeek
 import dev.akkraizen.berill.plugins.workouts.data.WeekProgress
+import dev.akkraizen.berill.plugins.workouts.data.WeekState
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutDay
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
-import dev.akkraizen.berill.plugins.workouts.data.cycleSource
 import dev.akkraizen.berill.plugins.workouts.data.currentWeek
+import dev.akkraizen.berill.plugins.workouts.data.cycleSource
 import dev.akkraizen.berill.plugins.workouts.data.cycles
 import dev.akkraizen.berill.plugins.workouts.data.daysForWeek
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
+import dev.akkraizen.berill.plugins.workouts.data.formatVolume
 import dev.akkraizen.berill.plugins.workouts.data.logFromPlan
 import dev.akkraizen.berill.plugins.workouts.data.logs
 import dev.akkraizen.berill.plugins.workouts.data.planned
@@ -164,7 +175,6 @@ private fun CycleCard(ctx: PluginContext, item: Item<Cycle>, history: List<Item<
     Text(
       listOfNotNull(
         WorkoutsText.weeks(c.weeks),
-        now?.let { WorkoutsText.week(it)() + " — " + WorkoutsText.currentWeek() },
         WorkoutsText.cycleDone(progress.sumOf { it.doneDays }, plannedDays)().takeIf { plannedDays > 0 },
       )
         .joinToString(" · "),
@@ -172,13 +182,9 @@ private fun CycleCard(ctx: PluginContext, item: Item<Cycle>, history: List<Item<
     )
 
     if (total > 1)
-      WeeksOverview(c, progress, week, now) { shown = it }
+      WeekStrip(c, progress, week, now) { shown = it }
 
     WeekSwitcher(c, week, now, onPrevious = { shown = week - 1 }, onNext = { shown = week + 1 })
-    if (total > 1)
-      WeekSlider(week, total) { shown = it }
-    if (now != null && week != now)
-      TextButton(onClick = { shown = now }) { Text(WorkoutsText.toCurrentWeek()) }
 
     val weekProgress = progress[week - 1]
     if (weekProgress.days.isNotEmpty())
@@ -221,49 +227,179 @@ private fun Cycle.isDeload(week: Int) = deloadLast && weeks > 1 && week == weeks
 private fun weekPlanTitle(plan: ProgramWeek?): String =
   plan?.title?.ifBlank { WorkoutsText.pageProgram() } ?: WorkoutsText.template()
 
-/** Which program runs in which weeks; tapping a row shows that week below. */
+private val WEEK_CELL_MIN = 32.dp
+private val WEEK_CELL_GAP = 4.dp
+
+/**
+ * Every week of the cycle as one cell, filled by how it went, under bands naming the program each run of weeks
+ * follows. Tapping a cell shows that week; a dot marks the current one. When the cells would get narrower than
+ * a tap target the strip scrolls sideways and keeps the shown week in view.
+ */
 @Composable
-private fun WeeksOverview(c: Cycle, progress: List<WeekProgress>, shown: Int, now: Int?, onSelect: (Int) -> Unit) {
+private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: Int?, onSelect: (Int) -> Unit) {
+  val total = progress.size
+  val spans = c.weekSpans()
+  val scroll = rememberScrollState()
+  val density = LocalDensity.current
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val cell = maxOf((maxWidth - WEEK_CELL_GAP * (total - 1)) / total, WEEK_CELL_MIN)
+      val viewport = maxWidth
+      LaunchedEffect(shown, cell, viewport) {
+        val step = with(density) { (cell + WEEK_CELL_GAP).toPx() }
+        val centered = step * (shown - 1) - (with(density) { viewport.toPx() } - step) / 2
+        scroll.animateScrollTo(centered.roundToInt().coerceAtLeast(0))
+      }
+      Column(Modifier.horizontalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (spans.size > 1 || spans.first().plan != null)
+          Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
+            val programs = spans.mapNotNull { programKey(it.plan) }.distinct()
+            val named = mutableSetOf<String?>()
+            spans.forEach { span ->
+              val n = span.to - span.from + 1
+              val key = programKey(span.plan)
+              val weeks = if (span.from == span.to)
+                WorkoutsText.week(span.from)()
+              else
+                WorkoutsText.weekRange(span.from, span.to)()
+              ProgramBand(
+                weekPlanTitle(span.plan),
+                weeks,
+                tone = key?.let { programs.indexOf(it) },
+                labelled = named.add(key),
+                modifier = Modifier.width(cell * n + WEEK_CELL_GAP * (n - 1)),
+              )
+            }
+          }
+        Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
+          progress.forEach { p ->
+            WeekCell(p, selected = p.week == shown, current = p.week == now, Modifier.width(cell)) { onSelect(p.week) }
+          }
+        }
+      }
+    }
+    WeekLegend(progress.map { it.state }.toSet())
+  }
+}
+
+/** Bands of the same program share a key, so they share a tone and only the first one is named. */
+private fun programKey(plan: ProgramWeek?): String? = plan?.let { it.programId ?: it.title }
+
+/**
+ * A program over the weeks it runs. Each program keeps one tone wherever it recurs and the cycle's template is
+ * neutral, so a repeated band needs no name of its own: only the first band of a program is labelled, which keeps
+ * one-week bands from showing a cut-off name.
+ */
+@Composable
+private fun ProgramBand(title: String, weeks: String, tone: Int?, labelled: Boolean, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
-  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(WorkoutsText.weeksOverview(), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-    c.weekSpans().forEach { span ->
-      val selected = shown in span.from..span.to
-      Row(
-        Modifier
-          .fillMaxWidth()
-          .clip(MaterialTheme.shapes.small)
-          .background(if (selected) colors.secondaryContainer else Color.Transparent)
-          .interactive { onSelect(if (now != null && now in span.from..span.to) now else span.from) }
-          .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Text(
-          if (span.from == span.to) WorkoutsText.week(span.from)() else WorkoutsText.weekRange(span.from, span.to)(),
-          style = MaterialTheme.typography.bodyMedium,
-          color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-          modifier = Modifier.width(112.dp),
+  val (background, content) = when (tone?.rem(3)) {
+    null -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+    0 -> colors.secondaryContainer to colors.onSecondaryContainer
+    1 -> colors.tertiaryContainer to colors.onTertiaryContainer
+    else -> colors.primaryContainer to colors.onPrimaryContainer
+  }
+  Text(
+    if (labelled) title else "",
+    modifier
+      .clip(MaterialTheme.shapes.extraSmall)
+      .background(background)
+      .semantics { contentDescription = "$weeks: $title" }
+      .padding(horizontal = 6.dp, vertical = 2.dp),
+    style = MaterialTheme.typography.labelSmall,
+    color = content,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+  )
+}
+
+/** How much of a partly done week is filled, so one workout of three reads differently from two. */
+private fun WeekProgress.filled(): Float =
+  if (days.isEmpty()) 0f else (doneDays.toFloat() / days.size).coerceAtLeast(0.2f)
+
+@Composable
+private fun WeekCell(p: WeekProgress, selected: Boolean, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val shape = MaterialTheme.shapes.small
+  val state = p.state
+  val base = when (state) {
+    WeekState.DONE -> colors.primary
+    WeekState.MISSED -> colors.errorContainer
+    WeekState.EMPTY -> Color.Transparent
+    else -> colors.surfaceContainerHighest
+  }
+  val content = when (state) {
+    WeekState.DONE -> colors.onPrimary
+    WeekState.MISSED -> colors.onErrorContainer
+    else -> colors.onSurface
+  }
+  Column(
+    modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(3.dp),
+  ) {
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .height(36.dp)
+        .clip(shape)
+        .background(base)
+        .then(
+          when {
+            selected -> Modifier.border(2.dp, colors.onSurface, shape)
+            state == WeekState.EMPTY -> Modifier.border(1.dp, colors.outlineVariant, shape)
+            else -> Modifier
+          },
         )
-        Text(
-          weekPlanTitle(span.plan),
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-          color = if (selected) colors.onSecondaryContainer else colors.onSurface,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f),
+        .semantics(mergeDescendants = true) {
+          contentDescription = WorkoutsText.weekCell(p.week, weekStateLabel(state))()
+          this.selected = selected
+        }
+        .interactive(onClick = onClick),
+      contentAlignment = Alignment.Center,
+    ) {
+      if (state == WeekState.PARTIAL)
+        Box(
+          Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .fillMaxHeight(p.filled())
+            .background(colors.primary.copy(alpha = 0.45f)),
         )
-        if (now != null && now in span.from..span.to)
-          Text(WorkoutsText.currentWeek(), style = MaterialTheme.typography.labelMedium, color = colors.primary)
-        val weeks = progress.filter { it.week in span.from..span.to }
-        val planned = weeks.sumOf { it.days.size }
-        if (planned > 0)
-          Text(
-            "${weeks.sumOf { it.doneDays }}/$planned",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-          )
+      Text(
+        p.week.toString(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        color = content,
+      )
+    }
+    Box(Modifier.size(5.dp).clip(CircleShape).background(if (current) colors.primary else Color.Transparent))
+  }
+}
+
+private fun weekStateLabel(state: WeekState): String = when (state) {
+  WeekState.DONE -> WorkoutsText.weekStateDone()
+  WeekState.PARTIAL -> WorkoutsText.weekStatePartial()
+  WeekState.MISSED -> WorkoutsText.weekStateMissed()
+  WeekState.UPCOMING, WeekState.EMPTY -> WorkoutsText.weekStateUpcoming()
+}
+
+/** Names the fills that appear in the strip, so the colours need no guessing; nothing to explain before the first week. */
+@Composable
+private fun WeekLegend(states: Set<WeekState>) {
+  val colors = MaterialTheme.colorScheme
+  val shown = listOf(
+    WeekState.DONE to colors.primary,
+    WeekState.PARTIAL to colors.primary.copy(alpha = 0.45f),
+    WeekState.MISSED to colors.errorContainer,
+  ).filter { it.first in states }
+  if (shown.isEmpty())
+    return
+  Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    shown.forEach { (state, color) ->
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(MaterialTheme.shapes.extraSmall).background(color))
+        Text(weekStateLabel(state), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
       }
     }
   }
@@ -305,43 +441,6 @@ private fun WeekSwitcher(c: Cycle, week: Int, now: Int?, onPrevious: () -> Unit,
   }
 }
 
-/** Drag across all weeks of the cycle; each step is one week. */
-@Composable
-private fun WeekSlider(week: Int, total: Int, onSelect: (Int) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val interaction = remember { MutableInteractionSource() }
-  Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-    Slider(
-      value = week.toFloat(),
-      onValueChange = { value ->
-        val picked = value.roundToInt().coerceIn(1, total)
-        if (picked != week)
-          onSelect(picked)
-      },
-      modifier = Modifier.height(24.dp),
-      valueRange = 1f..total.toFloat(),
-      steps = (total - 2).coerceAtLeast(0),
-      interactionSource = interaction,
-      thumb = {
-        SliderDefaults.Thumb(interaction, thumbSize = DpSize(4.dp, 20.dp))
-      },
-      track = { state ->
-        SliderDefaults.Track(
-          state,
-          modifier = Modifier.height(6.dp),
-          thumbTrackGapSize = 4.dp,
-          trackInsideCornerSize = 2.dp,
-        )
-      },
-    )
-    Row(Modifier.fillMaxWidth()) {
-      Text("1", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-      Spacer(Modifier.weight(1f))
-      Text(total.toString(), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-    }
-  }
-}
-
 /** What the journal holds for the shown week against what the plan asked for. */
 @Composable
 private fun WeekPlanFact(p: WeekProgress) {
@@ -365,9 +464,9 @@ private fun WeekPlanFact(p: WeekProgress) {
       Text(
         WorkoutsText.weekTonnage() + ": " +
           if (p.plannedTonnage > 0)
-            WorkoutsText.tonnageOf(formatKg(p.tonnage), formatKg(p.plannedTonnage))()
+            WorkoutsText.tonnageOf(formatVolume(p.tonnage), formatVolume(p.plannedTonnage))()
           else
-            WorkoutsText.kgValue(formatKg(p.tonnage))(),
+            WorkoutsText.kgValue(formatVolume(p.tonnage))(),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
       )
@@ -387,7 +486,7 @@ private fun DayFact(d: DayProgress) {
     listOfNotNull(
       label,
       WorkoutsText.weekSets(d.doneSets, d.plannedSets)().takeIf { d.plannedSets > 0 && d.status != DayStatus.MISSED },
-      WorkoutsText.kgValue(formatKg(d.tonnage))().takeIf { d.tonnage > 0 },
+      WorkoutsText.kgValue(formatVolume(d.tonnage))().takeIf { d.tonnage > 0 },
     ).joinToString(" · "),
     style = MaterialTheme.typography.bodySmall,
     color = color,

@@ -7,6 +7,9 @@ import kotlinx.datetime.daysUntil
 
 enum class DayStatus { DONE, STARTED, MISSED, PLANNED }
 
+/** How a whole week went: every day done, some, none though the week is over, or not yet. */
+enum class WeekState { DONE, PARTIAL, MISSED, UPCOMING, EMPTY }
+
 /** One training day of a cycle week: what was planned and what the journal recorded for it. */
 data class DayProgress(
   val day: Int,
@@ -15,10 +18,19 @@ data class DayProgress(
   val plannedSets: Int,
   val doneSets: Int,
   val plannedTonnage: Double,
-  val tonnage: Double
+  val tonnage: Double,
 )
 
-data class WeekProgress(val week: Int, val days: List<DayProgress>) {
+data class WeekProgress(val week: Int, val days: List<DayProgress>, val ended: Boolean = false) {
+  val state: WeekState
+    get() = when {
+      days.isEmpty() -> WeekState.EMPTY
+      doneDays == days.size -> WeekState.DONE
+      days.any { it.status == DayStatus.DONE || it.status == DayStatus.STARTED } -> WeekState.PARTIAL
+      ended -> WeekState.MISSED
+      else -> WeekState.UPCOMING
+    }
+
   val doneDays get() = days.count { it.status == DayStatus.DONE }
   val missedDays get() = days.count { it.status == DayStatus.MISSED }
   val plannedSets get() = days.sumOf { it.plannedSets }
@@ -41,14 +53,18 @@ fun Cycle.weekProgress(
   logs: List<Item<WorkoutLog>>,
   maxes: Map<String, Double>,
   rounding: Double,
-  today: LocalDate
+  today: LocalDate,
 ): WeekProgress {
   val ended = weekEnded(week, today)
   val days = daysForWeek(week).mapIndexed { d, day ->
     val planned = day.exercises.indices.map { planned(week, d, it, maxes, rounding) }
     val source = cycleSource(cycleId, week, d)
     val log = logs.filter { it.value.source == source }
-      .maxWithOrNull(compareBy<Item<WorkoutLog>> { it.value.finished }.thenBy { it.value.doneSets() }.thenBy { it.value.createdAt })
+      .maxWithOrNull(
+        compareBy<Item<WorkoutLog>> {
+          it.value.finished
+        }.thenBy { it.value.doneSets() }.thenBy { it.value.createdAt },
+      )
     DayProgress(
       day = d,
       status = when {
@@ -61,10 +77,10 @@ fun Cycle.weekProgress(
       plannedSets = planned.sumOf { it.sets },
       doneSets = log?.value?.doneSets() ?: 0,
       plannedTonnage = planned.sumOf { it.plannedTonnage() },
-      tonnage = log?.value?.tonnage() ?: 0.0
+      tonnage = log?.value?.tonnage() ?: 0.0,
     )
   }
-  return WeekProgress(week, days)
+  return WeekProgress(week, days, ended)
 }
 
 fun Cycle.progress(
@@ -72,7 +88,7 @@ fun Cycle.progress(
   logs: List<Item<WorkoutLog>>,
   maxes: Map<String, Double>,
   rounding: Double,
-  today: LocalDate
+  today: LocalDate,
 ): List<WeekProgress> {
   val own = logs.filter { it.value.source?.startsWith("cycle:$cycleId:") == true }
   return (1..weeks.coerceAtLeast(1)).map { weekProgress(cycleId, it, own, maxes, rounding, today) }
