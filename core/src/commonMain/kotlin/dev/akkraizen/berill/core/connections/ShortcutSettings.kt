@@ -1,19 +1,18 @@
 package dev.akkraizen.berill.core.connections
 
 import androidx.compose.ui.input.key.*
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.ui.interaction.*
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.log.AppLog
 import dev.akkraizen.berill.core.nav.Destination
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 class ShortcutSettings(private val store: LocalStore) {
-  private val json = Json { ignoreUnknownKeys = true }
+  private val json = BerillJson.tolerant
   private val _state = MutableStateFlow(read())
   val state = _state.asStateFlow()
   private fun read(): ShortcutProfile = try {
@@ -23,7 +22,10 @@ class ShortcutSettings(private val store: LocalStore) {
       loaded.copy(overrides = loaded.overrides + (focus to null)) else loaded
     require(ShortcutAction.entries.all { action -> profile.binding(action)?.let { it.valid && profile.conflict(action, it) == null } ?: true })
     profile
-  } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.warn("shortcuts", "invalid saved profile; using defaults", e); ShortcutProfile() }
+  } catch (e: Exception) {
+    AppLog.warn("shortcuts", "invalid saved profile; using defaults", e)
+    ShortcutProfile()
+  }
   fun set(action: ShortcutAction, chord: ShortcutChord?) {
     require(chord == null || chord.valid && _state.value.conflict(action, chord) == null)
     save(_state.value.copy(overrides = _state.value.overrides + (action to chord)))

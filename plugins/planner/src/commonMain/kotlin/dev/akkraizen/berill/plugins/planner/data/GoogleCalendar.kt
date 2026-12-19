@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.plugins.planner.data
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.HttpException
 import dev.akkraizen.berill.api.HttpFailureKind
 import dev.akkraizen.berill.api.HttpRequest
@@ -10,6 +11,7 @@ import dev.akkraizen.berill.api.arr
 import dev.akkraizen.berill.api.formBody
 import dev.akkraizen.berill.api.int
 import dev.akkraizen.berill.api.obj
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.api.str
 import dev.akkraizen.berill.api.string
 import dev.akkraizen.berill.api.stringList
@@ -80,7 +82,7 @@ data class GoogleSignInState(val running: Boolean = false, val error: String? = 
 
 class GoogleApiException(status: Int, message: String) : HttpException(status, message)
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json = BerillJson.tolerant
 private val calendarsSerializer = ListSerializer(GoogleCalendarInfo.serializer())
 
 fun googleEventIdFor(docId: String): String? {
@@ -384,7 +386,7 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
   suspend fun signOut() {
     val refresh = ctx.secrets.get(REFRESH_TOKEN)
     if (refresh != null)
-      runCatching {
+      runCatchingCancellable {
         ctx.http.send(HttpRequest("POST", REVOKE_URL, body = formBody(mapOf("token" to refresh)), contentType = FORM))
       }
     listOf(REFRESH_TOKEN, ACCESS_TOKEN, ACCESS_EXPIRES, ACCOUNT).forEach { ctx.secrets.set(it, null) }
@@ -479,9 +481,8 @@ internal class GoogleCalendarSync private constructor(private val ctx: PluginCon
 
   /** UI/background entry point: failures remain visible in state; cancellation propagates. */
   suspend fun syncSafely() {
-    try { sync() }
-    catch (e: CancellationException) { throw e }
-    catch (e: Exception) { _state.value = _state.value.copy(running = false, error = networkErrorText(e)) }
+    runCatchingCancellable { sync() }
+      .onFailure { _state.value = _state.value.copy(running = false, error = networkErrorText(it)) }
   }
 
   suspend fun sync() {

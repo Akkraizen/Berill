@@ -2,6 +2,7 @@ package dev.akkraizen.berill.core.data
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.core.db.BerillDatabase
 import dev.akkraizen.berill.core.db.Record
 import dev.akkraizen.berill.core.sync.ConflictChoice
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -42,7 +42,7 @@ class LocalStore(
   private val index: SearchIndex? = null,
 ) {
   private val q = db.recordsQueries
-  private val json = Json { ignoreUnknownKeys = true }
+  private val json = BerillJson.tolerant
   val conflicts = ConflictJournal(::meta, ::setMeta)
   private val clocksSerializer = MapSerializer(String.serializer(), String.serializer())
 

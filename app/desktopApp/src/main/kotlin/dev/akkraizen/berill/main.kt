@@ -20,6 +20,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import dev.akkraizen.berill.api.i18n.I18n
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.api.ui.interaction.HotKeys
 import dev.akkraizen.berill.api.ui.interaction.ShortcutCapture
 import dev.akkraizen.berill.core.BerillCore
@@ -175,7 +176,7 @@ private fun app(
         BerillStartup(
           initialAppearance = cached,
           load = {
-            preload?.let { runCatching { it.await() }.getOrNull() }
+            preload?.let { runCatchingCancellable { it.await() }.getOrNull() }
               ?: withContext(Dispatchers.IO) { createCore(desktop, dir) }
           },
           onReady = { core = it },

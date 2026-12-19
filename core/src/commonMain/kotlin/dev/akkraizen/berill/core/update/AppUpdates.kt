@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.update
 
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.core.BuildInfo
 import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.log.AppLog
@@ -158,7 +159,7 @@ class AppUpdates(
       _state.value = UpdateCheck.Available(saved.update)
     } else if (saved != null && installer.available) {
       store.setMeta(KEY_PACKAGE, "")
-      scope.launch { runCatching { installer.remove(saved.path) } }
+      scope.launch { runCatchingCancellable { installer.remove(saved.path) } }
     }
   }
 

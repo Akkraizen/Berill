@@ -1,12 +1,12 @@
 package dev.akkraizen.berill.plugins.nutrition.data
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.formatDecimal
 import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.plugins.nutrition.NutritionPlugin
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.math.round
 import kotlin.math.roundToInt
 
@@ -181,9 +181,6 @@ internal fun weights(ctx: PluginContext) = ctx.data.collection(NutritionPlugin.W
 
 internal fun water(ctx: PluginContext) = ctx.data.collection(NutritionPlugin.WATER, WaterDay.serializer())
 
-internal val NutritionJson = Json {
-  ignoreUnknownKeys = true
-  encodeDefaults = true
-}
+internal val NutritionJson = BerillJson.stored
 
 internal fun LocalDate.iso(): String = toString()

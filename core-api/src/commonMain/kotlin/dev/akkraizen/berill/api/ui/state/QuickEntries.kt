@@ -1,11 +1,11 @@
 package dev.akkraizen.berill.api.ui.state
 
 import androidx.compose.runtime.*
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.DataCollection
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /** Device-local drafts and templates; never written into synced user collections. */
 enum class QuickEntryKind { NOTE, OPERATION, FOOD, FOOD_MEAL, WORKOUT, TASK }
@@ -18,10 +18,7 @@ class QuickEntries(
   },
   val onError: (Exception) -> Unit,
 ) {
-  private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-  }
+  private val json = BerillJson.stored
   var revision by mutableStateOf(0)
     private set
   var saved by mutableStateOf<QuickSaved?>(null)

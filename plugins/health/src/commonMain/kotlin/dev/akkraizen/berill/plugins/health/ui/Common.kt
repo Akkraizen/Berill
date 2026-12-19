@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.RawRecord
 import dev.akkraizen.berill.api.ui.formatDecimal
 import dev.akkraizen.berill.api.ui.formatMinutes
@@ -18,11 +19,10 @@ import dev.akkraizen.berill.plugins.health.data.VitalType
 import dev.akkraizen.berill.plugins.health.data.WellbeingDay
 import dev.akkraizen.berill.plugins.health.i18n.HealthText
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json = BerillJson.tolerant
 
 private fun <T> RawRecord.decode(serializer: KSerializer<T>): T? = runCatching {
   json.decodeFromJsonElement(serializer, fields)

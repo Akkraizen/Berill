@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.sync
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.protocol.SyncRecord
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -7,7 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -25,10 +25,7 @@ enum class ConflictChoice { LOCAL, REMOTE, MERGED }
 
 class ConflictJournal(private val read: (String) -> String?, private val storeValue: (String, String) -> Unit) {
   private val lock = SynchronizedObject()
-  private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-  }
+  private val json = BerillJson.stored
   private fun load(): List<SyncConflict> =
     read(KEY)?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(ListSerializer(SyncConflict.serializer()), it) }
       ?: emptyList()

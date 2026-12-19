@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 interface ReminderScheduler {
   suspend fun requestPermission(): Boolean
@@ -31,12 +30,12 @@ object NoReminderScheduler : ReminderScheduler {
 
 class ReminderCenter(private val store: LocalStore, private val scheduler: ReminderScheduler,
   private val preferences: LocalPreferences<NotificationPreferences> = LocalPreferences(store, "notifications.preferences", NotificationPreferences.serializer(), NotificationPreferences()),
-  private val onFailure: (Exception) -> Unit = { AppLog.error("reminders", "schedule", it) }
+  private val onFailure: (Throwable) -> Unit = { AppLog.error("reminders", "schedule", it) }
 ) : ReminderAccess {
   var onDaily: (List<Reminder>) -> Unit = {}
   var onTimer: (Reminder) -> Unit = {}
   var onCancel: (String) -> Unit = {}
-  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+  private val json = BerillJson.stored
   private val timers = try { store.meta("reminders.timers")?.let { json.decodeFromString<Map<String, Reminder>>(it) }.orEmpty().toMutableMap() } catch (e: Exception) { mutableMapOf<String, Reminder>() }
   private val timerLock = SynchronizedObject()
   private val activePlugins = MutableStateFlow<Set<String>?>(null)
@@ -54,7 +53,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
     }
   }
   override suspend fun schedule(reminder: Reminder) {
-    try {
+    runCatchingCancellable {
       if (allowed(reminder) && !scheduler.requestPermission())
         throw FeatureException(FailureReason.ACCESS_DENIED)
       synchronized(timerLock) {
@@ -62,11 +61,11 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
         scheduler.replace("timer:${reminder.id}", listOf(reminder).filter(::allowed))
         onTimer(reminder)
       }
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { onFailure(e) }
+    }.onFailure(onFailure)
   }
   override fun cancel(id: String) {
-    try { synchronized(timerLock) { timers.remove(id); saveTimers(); scheduler.cancel(id); onCancel(id) } }
-    catch (e: CancellationException) { throw e } catch (e: Exception) { onFailure(e) }
+    runCatchingCancellable { synchronized(timerLock) { timers.remove(id); saveTimers(); scheduler.cancel(id); onCancel(id) } }
+      .onFailure(onFailure)
   }
 
   suspend fun refresh(plugins: PluginHost) {
@@ -87,7 +86,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
     }
     val reminders = mutableListOf<Reminder>()
     for (plugin in plugins.enabled.value) {
-      try {
+      runCatchingCancellable {
         val sources = plugin.provides(plugins.context(plugin))
         sources.filterIsInstance<ReminderSource>().forEach { source -> reminders += source.reminders().map { it.copy(pluginId = plugin.id) } }
         sources.filterIsInstance<DeadlineSource>().forEach { source ->
@@ -98,7 +97,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
               reminders += Reminder("deadline:${deadline.pluginId}:${deadline.route}:${deadline.date}", plugin.title, deadline.title, at, WidgetAction.Open(pluginId = deadline.pluginId, route = deadline.route), pluginId = plugin.id, event = ReminderEvent.DEADLINE)
           }
         }
-      } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("reminders", plugin.id, e) }
+      }.onFailure { AppLog.error("reminders", plugin.id, it) }
     }
     val unique = reminders.distinctBy { it.id }
     scheduler.replace("daily", unique.filter(::allowed))
@@ -109,9 +108,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
     scope.launch {
       combine(preferences.state, plugins.enabled) { policy, active -> policy to active.map { it.id }.toSet() }.collect { (policy, active) ->
         activePlugins.value = active
-        try { scheduler.configure(policy, active) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { onFailure(e) }
+        runCatchingCancellable { scheduler.configure(policy, active) }.onFailure(onFailure)
       }
     }
     scope.launch {
@@ -119,9 +116,7 @@ class ReminderCenter(private val store: LocalStore, private val scheduler: Remin
         .collectLatest {
           // Every autosaved keystroke emits a change; reschedule once the burst is over.
           delay(REFRESH_DEBOUNCE_MILLIS)
-          try { refresh(plugins) }
-          catch (e: CancellationException) { throw e }
-          catch (e: Exception) { AppLog.error("reminders", "refresh", e) }
+          runCatchingCancellable { refresh(plugins) }.onFailure { AppLog.error("reminders", "refresh", it) }
         }
     }
   }

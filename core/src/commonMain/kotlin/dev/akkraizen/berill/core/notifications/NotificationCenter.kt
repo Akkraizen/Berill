@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.notifications
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.Reminder
 import dev.akkraizen.berill.api.ReminderEvent
 import dev.akkraizen.berill.api.widgets.WidgetAction
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable enum class NoticeKind { OPERATION, ERROR, SYNC, CONFLICT, UPDATE, REMINDER }
@@ -25,7 +25,7 @@ data class Notice(val id: String, val kind: NoticeKind, val status: NoticeStatus
   val title: String? = null, val detail: String? = null, val operation: FailureOperation? = null, val reason: FailureReason? = null, val open: WidgetAction? = null, val pluginId: String? = null, val reminderEvent: ReminderEvent = ReminderEvent.REMINDER)
 
 class NotificationCenter(private val store: LocalStore, private val preferences: () -> NotificationPreferences = { NotificationPreferences() }) {
-  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+  private val json = BerillJson.stored
   private val lock = SynchronizedObject()
   private val mutable = MutableStateFlow(try {
     val saved = store.meta(KEY)?.let { json.decodeFromString(ListSerializer(Notice.serializer()), it) }.orEmpty()

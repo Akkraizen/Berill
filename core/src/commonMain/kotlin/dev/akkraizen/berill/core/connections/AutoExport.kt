@@ -1,6 +1,7 @@
 package dev.akkraizen.berill.core.connections
 
 import dev.akkraizen.berill.api.FileAccess
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.core.data.LocalStore
 import dev.akkraizen.berill.core.log.AppLog
 import dev.akkraizen.berill.core.preferences.LocalPreferences
@@ -86,7 +87,7 @@ class AutoExport(
   private suspend fun prune(folder: String, keep: Int) {
     val old = files.listFolder(folder).filter { NAME.matches(it) }.sortedDescending().drop(keep)
     for (name in old) {
-      runCatching {
+      runCatchingCancellable {
         files.deleteFromFolder(folder, name)
       }.onFailure { AppLog.warn(TAG, "could not remove $name", it) }
     }

@@ -7,6 +7,7 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.TodayItem
 import dev.akkraizen.berill.api.all
 import dev.akkraizen.berill.api.mcp.*
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.core.BerillCore
 import dev.akkraizen.berill.core.connections.FailureOperation
 import dev.akkraizen.berill.core.notes.Note
@@ -154,7 +155,7 @@ class BerillTools(private val core: BerillCore) {
   private suspend fun deadlinesAfter(weekEnd: LocalDate): List<Deadline> {
     val nextWeekEnd = weekEnd.plus(DAYS_PER_WEEK, DateTimeUnit.DAY)
     return core.plugins.capabilities.all<DeadlineSource>()
-      .flatMap { source -> runCatching { source.deadlines().first() }.getOrDefault(emptyList()) }
+      .flatMap { source -> runCatchingCancellable { source.deadlines().first() }.getOrDefault(emptyList()) }
       .filter { it.date > weekEnd && it.date <= nextWeekEnd }
       .sortedBy { it.date }
   }

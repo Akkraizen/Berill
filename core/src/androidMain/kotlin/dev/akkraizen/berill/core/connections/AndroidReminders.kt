@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.Reminder
 import dev.akkraizen.berill.api.widgets.WidgetAction
 import dev.akkraizen.berill.core.notifications.*
@@ -17,7 +18,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlin.coroutines.resume
 
 object ReminderPermission {
@@ -55,7 +55,7 @@ class AndroidReminderScheduler(private val context: Context) : ReminderScheduler
   override fun configure(preferences: NotificationPreferences, activePlugins: Set<String>) {
     prefs.edit().putString(
       "policy",
-      Json.encodeToString(NotificationPreferences.serializer(), preferences),
+      BerillJson.tolerant.encodeToString(NotificationPreferences.serializer(), preferences),
     ).putStringSet("activePlugins", activePlugins).apply()
   }
   private fun intent(id: String): PendingIntent = PendingIntent.getBroadcast(
@@ -79,7 +79,7 @@ class AndroidReminderScheduler(private val context: Context) : ReminderScheduler
     val ids = entries.map { it.id }.toSet()
     (previous - ids).forEach(::cancel)
     for (reminder in entries) {
-      val encoded = Json.encodeToString(Reminder.serializer(), reminder)
+      val encoded = BerillJson.tolerant.encodeToString(Reminder.serializer(), reminder)
       if (prefs.getString("item:${reminder.id}", null) == encoded)
         continue
       prefs.edit().putString("item:${reminder.id}", encoded).apply()
@@ -91,7 +91,8 @@ class AndroidReminderScheduler(private val context: Context) : ReminderScheduler
     for ((key, value) in prefs.all) {
       if (!key.startsWith("item:") || value !is String)
         continue
-      val reminder = runCatching { Json.decodeFromString(Reminder.serializer(), value) }.getOrNull() ?: continue
+      val reminder =
+        runCatching { BerillJson.tolerant.decodeFromString(Reminder.serializer(), value) }.getOrNull() ?: continue
       if (reminder.atMillis > System.currentTimeMillis())
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.atMillis, intent(reminder.id))
       else
@@ -112,13 +113,13 @@ class ReminderReceiver : BroadcastReceiver() {
     val prefs = context.getSharedPreferences("reminder-queue", Context.MODE_PRIVATE)
     val reminder =
       prefs.getString("item:$id", null)?.let {
-        runCatching { Json.decodeFromString(Reminder.serializer(), it) }.getOrNull()
+        runCatching { BerillJson.tolerant.decodeFromString(Reminder.serializer(), it) }.getOrNull()
       }
         ?: return
     prefs.edit().remove("item:$id").apply()
     val policy =
       prefs.getString("policy", null)?.let {
-        runCatching { Json.decodeFromString(NotificationPreferences.serializer(), it) }.getOrNull()
+        runCatching { BerillJson.tolerant.decodeFromString(NotificationPreferences.serializer(), it) }.getOrNull()
       }
         ?: NotificationPreferences()
     if (!policy.allows(reminder) ||
@@ -146,7 +147,7 @@ class ReminderReceiver : BroadcastReceiver() {
     )
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-      .putExtra("berill.reminder.action", Json.encodeToString(WidgetAction.serializer(), reminder.open))
+      .putExtra("berill.reminder.action", BerillJson.tolerant.encodeToString(WidgetAction.serializer(), reminder.open))
     val open = PendingIntent.getActivity(
       context,
       id.hashCode(),

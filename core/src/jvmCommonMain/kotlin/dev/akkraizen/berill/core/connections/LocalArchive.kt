@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.connections
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.core.attachments.attachmentHash
 import dev.akkraizen.berill.protocol.SyncRecord
 import kotlinx.serialization.json.*
@@ -24,7 +25,7 @@ actual fun encodeLocalArchive(records: List<SyncRecord>, attachments: Map<String
       zip.closeEntry()
     }
     entry("manifest.json", "{\"format\":\"berill-local\",\"version\":1}")
-    entry("records.json", Json.encodeToString(records))
+    entry("records.json", BerillJson.tolerant.encodeToString(records))
     attachments.forEach { (hash, bytes) ->
       require(attachmentHash(bytes) == hash)
       expandedSize += bytes.size
@@ -79,7 +80,7 @@ actual fun decodeLocalArchive(bytes: ByteArray): List<SyncRecord> {
     }
   }
   require(version == 1) { "Unsupported archive version" }
-  return Json.decodeFromString<List<SyncRecord>>(requireNotNull(records)).also { data ->
+  return BerillJson.tolerant.decodeFromString<List<SyncRecord>>(requireNotNull(records)).also { data ->
     require(data.map { it.collection to it.id }.toSet().size == data.size) { "Duplicate records" }
   }
 }

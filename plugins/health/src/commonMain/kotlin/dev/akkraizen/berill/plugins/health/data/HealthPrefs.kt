@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.PluginContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 enum class DoseStyle { CARDS, TIMELINE, CHIPS }
@@ -26,10 +26,7 @@ val SLEEP_GOALS = listOf(360, 420, 450, 480, 510, 540)
 val STEP_GOALS = listOf(5000, 6000, 8000, 10000, 12000, 15000)
 
 private const val PREFS_KEY = "prefs"
-private val json = Json {
-  ignoreUnknownKeys = true
-  encodeDefaults = true
-}
+private val json = BerillJson.stored
 
 internal fun healthPrefs(ctx: PluginContext): HealthPrefs = ctx.settings.get(PREFS_KEY)?.let {
   runCatching { json.decodeFromJsonElement(HealthPrefs.serializer(), it) }.getOrNull()

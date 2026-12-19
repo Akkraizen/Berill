@@ -137,10 +137,7 @@ class TypedMcpCollection<T>(
   private val normalize: (T?, T) -> T = { _, next -> next },
   private val validate: (T) -> Unit = {},
 ) : McpCollection {
-  private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-  }
+  private val json = BerillJson.stored
   private val raw
     get() = ctx.data.raw(name)
 

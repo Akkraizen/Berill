@@ -1,12 +1,12 @@
 package dev.akkraizen.berill.core.preferences
 
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.ui.layout.ListLayout
 import dev.akkraizen.berill.core.data.LocalStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class HomePreferences(
@@ -36,10 +36,7 @@ class LocalPreferences<T>(
   private val serializer: KSerializer<T>,
   val defaults: T,
 ) {
-  private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-  }
+  private val json = BerillJson.stored
   private val mutable = MutableStateFlow(
     try {
       store.meta(key)?.let { json.decodeFromString(serializer, it) }

@@ -2,6 +2,7 @@ package dev.akkraizen.berill.core.connections
 
 import dev.akkraizen.berill.api.HttpException
 import dev.akkraizen.berill.api.HttpFailureKind
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.core.log.AppLog
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -69,7 +70,7 @@ class FeatureErrors(private val onProgress: (FailureOperation, FeatureProgress) 
   private val _problem = MutableStateFlow<FeatureProblem?>(null)
   val problem = _problem.asStateFlow()
   fun dismiss() { _problem.value = null }
-  fun report(operation: FailureOperation, error: Exception) {
+  fun report(operation: FailureOperation, error: Throwable) {
     if (error is CancellationException)
       throw error
     AppLog.error("features", operation.name, error)
@@ -77,9 +78,8 @@ class FeatureErrors(private val onProgress: (FailureOperation, FeatureProgress) 
     _problem.value = problem
     onReport(problem)
   }
-  fun run(operation: FailureOperation, block: () -> Unit): Boolean = try {
-    block(); true
-  } catch (e: CancellationException) { throw e } catch (e: Exception) { report(operation, e); false }
+  fun run(operation: FailureOperation, block: () -> Unit): Boolean =
+    runCatchingCancellable(block).onFailure { report(operation, it) }.isSuccess
   suspend fun runSuspending(operation: FailureOperation, block: suspend () -> Unit): Boolean {
     onProgress(operation, FeatureProgress.RUNNING)
     return try {
