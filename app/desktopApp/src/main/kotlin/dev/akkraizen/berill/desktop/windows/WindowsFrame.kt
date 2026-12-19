@@ -14,10 +14,8 @@ import java.awt.event.WindowEvent
  * Keeps the native Windows frame (shadow, snap layouts, resize borders) but hides its title bar,
  * so the Compose toolbar acts as the caption.
  */
-internal class WindowsFrame private constructor(
-  private val handle: WinDef.HWND,
-  private val caption: CaptionArea,
-) : WinUser.WindowProc {
+internal class WindowsFrame private constructor(private val handle: WinDef.HWND, private val caption: CaptionArea) :
+  WinUser.WindowProc {
   private val api = WindowFrameApi.INSTANCE
   private var previous: Pointer? = null
   private val children = mutableMapOf<Pointer, ChildProcedure>()

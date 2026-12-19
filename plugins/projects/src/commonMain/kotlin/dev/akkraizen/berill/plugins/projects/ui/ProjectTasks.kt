@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -36,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -227,24 +231,14 @@ private fun TaskMeta(task: ProjectTask, steps: List<Item<Milestone>>) {
   val step = steps.firstOrNull { it.id == task.milestone }?.value
   if (task.due == null && task.priority == TaskPriority.NORMAL && step == null && task.status != TaskStatus.DOING)
     return
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+  // Every piece starts with its own icon, so status, priority, due date and stage read as separate facts
+  // rather than one run of differently coloured words.
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     if (task.status == TaskStatus.DOING)
-      Text(
-        ProjectsText.statusDoing(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.tertiary,
-      )
+      MetaLabel(Icons.Outlined.PlayCircle, ProjectsText.statusDoing(), MaterialTheme.colorScheme.tertiary)
     PriorityMark(task.priority)
     DueLabel(task.due, task.done)
-    step?.let {
-      Text(
-        it.title,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
+    step?.let { MetaLabel(Icons.Outlined.Flag, it.title, MaterialTheme.colorScheme.onSurfaceVariant) }
   }
 }
 
@@ -427,4 +421,18 @@ private fun TaskDialog(
   )
   if (confirmDelete)
     ConfirmDialog(ProjectsText.deleteTask(), initial.title, onConfirm = onDelete, onDismiss = { confirmDelete = false })
+}
+
+@Composable
+private fun MetaLabel(icon: ImageVector, text: String, color: Color) {
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Ic(icon, size = 14.dp, tint = color)
+    Text(
+      text,
+      style = MaterialTheme.typography.labelMedium,
+      color = color,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
 }

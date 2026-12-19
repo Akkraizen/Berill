@@ -120,7 +120,11 @@ class MuscleRadarRenderTest {
         assertTrue(descriptions().any { it.contains("План на неделю") && it.contains("4 / 5") && it.contains("6 / 3") })
         selectTab("Тоннаж, кг")
         render(scene, "muscle-program-volume-$width.png")
-        assertTrue(descriptions().any { it.contains("1\u00A0600 / 2\u00A0000") && it.contains("2\u00A0160 / 1\u00A0080") })
+        assertTrue(
+          descriptions().any {
+            it.contains("1\u00A0600 / 2\u00A0000") && it.contains("2\u00A0160 / 1\u00A0080")
+          },
+        )
         selectTab("Записи")
         render(scene, "workout-entries-restored-$width.png")
         assertTrue(text(scene).contains("Journal fixture"))

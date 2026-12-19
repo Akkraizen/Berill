@@ -30,6 +30,7 @@
     "habits.halfYearActivity": "Активность за полгода",
     "habits.icon": "Иконка",
     "habits.last7Days": "Последние 7 дней",
+    "habits.last7DaysHint": "Сколько привычек выполнено за день",
     "habits.less": "меньше",
     "habits.monthAndTotal": "в месяце {month} · всего {total}",
     "habits.monthGoal": "цель месяца {amount}",

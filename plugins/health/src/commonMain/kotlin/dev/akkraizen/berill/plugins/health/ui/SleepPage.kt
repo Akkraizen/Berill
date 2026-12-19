@@ -9,6 +9,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,8 @@ import dev.akkraizen.berill.api.ui.charts.StatisticsPeriod
 import dev.akkraizen.berill.api.ui.charts.recentDates
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.dayMonthShort
+import dev.akkraizen.berill.api.ui.display.Fact
+import dev.akkraizen.berill.api.ui.display.Facts
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.fields.DateField
@@ -154,9 +158,9 @@ private fun SleepHistoryRow(id: String, sleep: SleepEntry?, day: ActivityDay?, o
   ) {
     Column(Modifier.weight(1f)) {
       Text(id.toDateOrNull()?.dayMonth() ?: id, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      val details = sleepDetails(sleep, day)
+      val details = sleepFacts(sleep, day)
       if (details.isNotEmpty())
-        Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Facts(details)
     }
     Text(sleep?.minutes()?.let(::formatDuration) ?: "", style = MaterialTheme.typography.titleSmall)
     if (sleep != null)
@@ -166,14 +170,13 @@ private fun SleepHistoryRow(id: String, sleep: SleepEntry?, day: ActivityDay?, o
   }
 }
 
-private fun sleepDetails(sleep: SleepEntry?, day: ActivityDay?): String = listOfNotNull(
-  sleep?.let { "${it.bedtime}–${it.wake}" },
-  sleep?.quality?.let { HealthText.quality() + " $it/5" },
-  day?.steps?.let { steps ->
-    val source = if (day.manualSteps) "" else " · Health Connect"
-    HealthText.stepsValue(formatNumber(steps.toDouble()))() + source
-  },
-).joinToString(" · ")
+@Composable
+private fun sleepFacts(sleep: SleepEntry?, day: ActivityDay?): List<Fact> = listOfNotNull(
+  sleep?.let { Fact(Icons.Outlined.Bedtime, "${it.bedtime}–${it.wake}") },
+  sleep?.quality?.let { Fact(Icons.Outlined.StarOutline, "$it/5", HealthText.quality()) },
+  day?.steps?.let { Fact(Icons.Outlined.DirectionsWalk, formatNumber(it.toDouble()), HealthText.steps()) },
+  day?.takeIf { it.steps != null && !it.manualSteps }?.let { Fact(Icons.Outlined.Sync, "Health Connect") },
+)
 
 @Composable
 private fun StepsForm(ctx: PluginContext) {

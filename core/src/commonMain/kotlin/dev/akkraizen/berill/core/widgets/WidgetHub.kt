@@ -224,6 +224,14 @@ class WidgetHub(
       json.decodeFromString(WidgetContent.serializer(), text)
     }.getOrNull()
 
+    /** Same as [encode], without a hub: widget processes use it before the core is built. */
+    fun encodeContent(content: WidgetContent): String = json.encodeToString(WidgetContent.serializer(), content)
+
+    /** Same as [decodeAction], without a hub. */
+    fun parseAction(text: String): WidgetAction? = runCatching {
+      json.decodeFromString(WidgetAction.serializer(), text)
+    }.getOrNull()
+
     fun instanceId(instance: WidgetInstance) = if (instance.choice ==
       null
     ) instance.key else "${instance.key}:${instance.choice}"

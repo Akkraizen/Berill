@@ -117,6 +117,15 @@ private fun ProgramCard(ctx: PluginContext, item: Item<Program>) {
   ) {
     if (p.days.isEmpty())
       EmptyHint(WorkoutsText.programSummaryEmpty())
+    // A missing 1RM is said once for the program, not on every exercise that needs it.
+    val missing = p.days.flatMap { it.exercises }.filter { it.needsMax(prefs.maxes, prefs.rounding) }
+      .map { it.name.ifBlank { WorkoutsText.exercise() } }.distinct()
+    if (missing.isNotEmpty())
+      Text(
+        WorkoutsText.missingMaxes(missing.joinToString(", "))(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     p.days.forEachIndexed { d, day ->
       DayStartRow(
         day.title,
@@ -136,6 +145,10 @@ private fun ProgramCard(ctx: PluginContext, item: Item<Program>) {
   }
 }
 
+/** Whether the weight is set in % of a 1RM that is not known, so it cannot be shown in kilograms. */
+private fun Exercise.needsMax(maxes: Map<String, Double>, rounding: Double) =
+  durationSeconds == null && percent != null && resolvedWeight(maxes, rounding) == null
+
 internal fun exerciseSummary(
   e: Exercise,
   maxes: Map<String, Double> = emptyMap(),
@@ -144,7 +157,7 @@ internal fun exerciseSummary(
   val weight = if (e.durationSeconds !=
     null
   ) null else e.resolvedWeight(maxes, rounding)?.let { WorkoutsText.kgValue(formatKg(it))() }
-    ?: e.percent?.let { "${formatKg(it)}% · ${WorkoutsText.noMax()}" }
+    ?: e.percent?.let { WorkoutsText.percentOfMaxShort(formatKg(it))() }
   return listOfNotNull(
     e.name.ifBlank { WorkoutsText.exercise() } +
       " " +

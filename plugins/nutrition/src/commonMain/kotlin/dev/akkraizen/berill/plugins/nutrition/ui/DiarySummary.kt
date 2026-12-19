@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.plugins.nutrition.data.Norm
@@ -88,19 +90,27 @@ internal fun SummaryCard(totals: Totals, norm: Norm) {
 
 @Composable
 internal fun MacroLine(label: String, value: Double, target: Int, color: Color) {
+  val over = target > 0 && value > target * 1.1
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row {
       Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
       Text(
         NutritionText.ofTarget(formatNum(value, 0), NutritionText.gramsValue(target.toString())())(),
         style = MaterialTheme.typography.labelLarge,
-        color = if (value > target * 1.1)
-          MaterialTheme.colorScheme.error
-        else
-          MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     ProgressLine(if (target > 0) (value / target).toFloat() else 0f, color = color)
+    // Red alone is easy to miss: an overrun is also said in words, with an icon.
+    if (over)
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Ic(Icons.Outlined.WarningAmber, size = 14.dp, tint = MaterialTheme.colorScheme.error)
+        Text(
+          NutritionText.overBy(formatNum(value - target, 0))(),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
   }
 }
 
@@ -141,7 +151,6 @@ private fun KcalRing(fraction: Float, over: Boolean, modifier: Modifier = Modifi
   }
 }
 
+/** Protein, fat and carbs written out with grams: "Б 8 Ж 4 У 38" asks the reader to decode it. */
 internal fun macroText(p: Double, f: Double, c: Double): String =
-  "${NutritionText.proteinShort()} ${formatNum(p, 0)} ${NutritionText.fatShort()} ${
-    formatNum(f, 0)
-  } ${NutritionText.carbsShort()} ${formatNum(c, 0)}"
+  NutritionText.macros(formatNum(p, 0), formatNum(f, 0), formatNum(c, 0))()

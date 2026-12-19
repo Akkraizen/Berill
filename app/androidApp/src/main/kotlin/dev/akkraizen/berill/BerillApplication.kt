@@ -20,6 +20,7 @@ class BerillApplication : Application() {
     createAndroidCore(this, BerillPlugins).also {
       it.healthImport = HealthConnectBridge(this, it)
       WidgetHost.observe(this, it, scope)
+      BackgroundSync.follow(this, it, scope)
     }
   }
 }

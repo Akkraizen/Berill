@@ -36,6 +36,7 @@ internal object NutritionText {
   val proteinShort = pluginI18n.tr("nutrition.proteinShort")
   val fatShort = pluginI18n.tr("nutrition.fatShort")
   val carbsShort = pluginI18n.tr("nutrition.carbsShort")
+  fun macros(p: String, f: String, c: String) = pluginI18n.tr("nutrition.macros", "p" to p, "f" to f, "c" to c)
   val add = pluginI18n.tr("nutrition.add")
   val save = pluginI18n.tr("nutrition.save")
   val cancel = pluginI18n.tr("nutrition.cancel")
@@ -59,6 +60,7 @@ internal object NutritionText {
   val eaten = pluginI18n.tr("nutrition.eaten")
   val left = pluginI18n.tr("nutrition.left")
   val over = pluginI18n.tr("nutrition.over")
+  fun overBy(value: String) = pluginI18n.tr("nutrition.overBy", "value" to value)
 
   fun ofTarget(eaten: String, target: String) =
     pluginI18n.tr("nutrition.ofTarget", "eaten" to eaten, "target" to target)

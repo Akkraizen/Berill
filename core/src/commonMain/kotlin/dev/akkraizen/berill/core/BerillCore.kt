@@ -67,6 +67,7 @@ import dev.akkraizen.berill.core.update.UpdateInstaller
 import dev.akkraizen.berill.core.widgets.WidgetHub
 import dev.akkraizen.berill.core.widgets.coreWidgets
 import dev.akkraizen.berill.protocol.HybridClock
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -246,7 +247,24 @@ class BerillCore(
     }
   }
 
+  private val dataStarted = atomic(false)
+  private val servicesStarted = atomic(false)
+
+  /**
+   * Starts what keeps the data consistent (reminders follow every change). Enough for widgets, tiles and
+   * workers, which run in a short-lived process and must not pay for sync, update checks or MCP.
+   */
+  fun startData() {
+    if (!dataStarted.compareAndSet(false, true))
+      return
+    reminders.start(this.plugins, scope)
+  }
+
+  /** Starts everything the open app needs; safe to call more than once. */
   fun start() {
+    startData()
+    if (!servicesStarted.compareAndSet(false, true))
+      return
     scope.launch {
       while (true) {
         for (plugin in this@BerillCore.plugins.enabled.value) {
@@ -284,7 +302,6 @@ class BerillCore(
         delay(60L * 60 * 1000)
       }
     }
-    reminders.start(this.plugins, scope)
     sync.start()
     updates.start(scope)
     desktop?.start()

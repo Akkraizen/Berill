@@ -20,8 +20,13 @@ class BerillGlanceWidget : GlanceAppWidget() {
 
   override val sizeMode: SizeMode = SizeMode.Exact
 
+  /**
+   * Draws the content [WidgetHost] stored last and never rebuilds it here: rebuilding needs the whole core and
+   * the database, which made every redraw, resize and launcher restart slow. Content is kept fresh by
+   * [WidgetHost.refreshChanged] and the refresh workers; only a widget that has none yet is built first.
+   */
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    if (!WidgetHost.recentlyPrepared(id))
+    if (!WidgetHost.hasContent(context, id))
       WidgetHost.prepare(context, id)
     provideContent {
       val schemes = remember(currentState<Preferences>()) { widgetColorSchemes(cachedAndroidAppearance(context)) }

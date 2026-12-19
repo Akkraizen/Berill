@@ -30,6 +30,7 @@
     "habits.halfYearActivity": "Activity over six months",
     "habits.icon": "Icon",
     "habits.last7Days": "Last 7 days",
+    "habits.last7DaysHint": "Habits done each day",
     "habits.less": "less",
     "habits.monthAndTotal": "this month {month} · total {total}",
     "habits.monthGoal": "monthly goal {amount}",

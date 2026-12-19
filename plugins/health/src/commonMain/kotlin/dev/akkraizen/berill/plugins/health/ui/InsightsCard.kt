@@ -101,11 +101,15 @@ private fun InsightRow(insight: Insight) {
           color = colors.onSurfaceVariant,
         )
       }
-      Text(
-        (if (better) "+" else "−") + formatNumber(abs(insight.difference)),
-        style = MaterialTheme.typography.titleMedium,
-        color = if (better) colors.primary else colors.error,
-      )
+      // The difference gets its scale: a bare "+3" leaves the reader to guess what it counts.
+      Column(horizontalAlignment = Alignment.End) {
+        Text(
+          (if (better) "+" else "−") + formatNumber(abs(insight.difference)),
+          style = MaterialTheme.typography.titleMedium,
+          color = if (better) colors.primary else colors.error,
+        )
+        Text(HealthText.insightScale(), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+      }
     }
   }
 }

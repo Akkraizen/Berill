@@ -321,7 +321,7 @@ private fun WeekStrip(item: Item<Medication>, intakes: Map<String, Intake>, toda
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          DayCell(mark, isToday = date == today)
+          DayCell(mark, isToday = date == today, count = "${t.taken}/${t.total}")
           Text(
             DAYS_SHORT[date.weekdayIndex],
             style = MaterialTheme.typography.labelSmall,
@@ -335,7 +335,7 @@ private fun WeekStrip(item: Item<Medication>, intakes: Map<String, Intake>, toda
 }
 
 @Composable
-private fun DayCell(mark: DayMark, isToday: Boolean) {
+private fun DayCell(mark: DayMark, isToday: Boolean, count: String) {
   val colors = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(8.dp)
   val fill = when (mark) {
@@ -363,7 +363,17 @@ private fun DayCell(mark: DayMark, isToday: Boolean) {
   ) {
     when (mark) {
       DayMark.DONE -> Ic(Icons.Outlined.Check, size = 16.dp, tint = colors.onPrimary)
+
       DayMark.MISSED -> Ic(Icons.Outlined.Close, size = 14.dp, tint = colors.error)
+
+      // A lighter fill alone does not say "part of the doses": the cell also shows how many were taken.
+      DayMark.PARTIAL -> Text(
+        count,
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.onSurface,
+        maxLines = 1,
+      )
+
       else -> Unit
     }
   }

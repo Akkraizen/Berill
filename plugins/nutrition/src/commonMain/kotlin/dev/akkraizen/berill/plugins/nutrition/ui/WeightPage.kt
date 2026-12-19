@@ -56,6 +56,7 @@ internal fun WeightPage(ctx: PluginContext) {
 
   PluginList {
     item { WeighInCard(ctx) }
+    item { WeightChartCard(ctx) }
     if (entries.isNotEmpty())
       item {
         SectionCard(NutritionText.history(), Icons.Outlined.History) {
@@ -90,7 +91,7 @@ internal fun WeightPage(ctx: PluginContext) {
   }
 }
 
-/** Weight trend over a selectable range; shown on the nutrition statistics page. */
+/** Weight trend over a selectable range; shown on the weight page, above the history. */
 @Composable
 internal fun WeightChartCard(ctx: PluginContext) {
   val collection = remember(ctx) { weights(ctx) }

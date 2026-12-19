@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Scale
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,8 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dayMonth
+import dev.akkraizen.berill.api.ui.display.Fact
+import dev.akkraizen.berill.api.ui.display.Facts
 import dev.akkraizen.berill.api.ui.display.HealthSummary
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
@@ -43,6 +48,7 @@ import dev.akkraizen.berill.api.ui.layout.TabsToolbar
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
+import dev.akkraizen.berill.plugins.workouts.data.cycles
 import dev.akkraizen.berill.plugins.workouts.data.doneSets
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
 import dev.akkraizen.berill.plugins.workouts.data.logs
@@ -105,6 +111,9 @@ private fun JournalList(ctx: PluginContext) {
           val prefs = rememberWorkoutPrefs(ctx)
           val templates = remember(ctx) { dev.akkraizen.berill.plugins.workouts.data.programs(ctx) }
           val programs by remember(templates) { templates.observe() }.collectAsState(emptyList())
+          val cycleCollection = remember(ctx) { cycles(ctx) }
+          val cycleItems by remember(cycleCollection) { cycleCollection.observe() }.collectAsState(emptyList())
+          val savedPlan = rememberRadarPlan(ctx)
           PluginList(Modifier.weight(1f)) {
             item { HealthSummary(ctx) }
             item {
@@ -114,6 +123,9 @@ private fun JournalList(ctx: PluginContext) {
                 },
                 catalog.visible + catalog.hidden,
                 programs,
+                cycleItems,
+                savedPlan,
+                { setRadarPlan(ctx, it) },
                 prefs.maxes,
                 prefs.rounding,
               )
@@ -144,22 +156,17 @@ private fun LogRow(log: WorkoutLog, onClick: () -> Unit) {
       }
       Column(Modifier.weight(1f)) {
         Text(log.title.ifBlank { WorkoutsText.workoutTitle() }, style = MaterialTheme.typography.titleMedium)
-        Text(
+        Facts(
           listOf(
-            WorkoutsText.exercises(log.exercises.size),
-            WorkoutsText.setsDone(log.doneSets(), log.totalSets())(),
-            WorkoutsText.tonnage(formatKg(log.tonnage()))(),
-          )
-            .joinToString(" · "),
-          style = MaterialTheme.typography.bodySmall,
-          color = colors.onSurfaceVariant,
+            Fact(Icons.Outlined.FitnessCenter, WorkoutsText.exercises(log.exercises.size)),
+            Fact(Icons.Outlined.TaskAlt, WorkoutsText.setsDone(log.doneSets(), log.totalSets())()),
+            Fact(Icons.Outlined.Scale, WorkoutsText.tonnage(formatKg(log.tonnage()))()),
+          ),
         )
       }
-      Text(
-        if (log.finished) WorkoutsText.finished() else WorkoutsText.inProgress(),
-        style = MaterialTheme.typography.labelLarge,
-        color = if (log.finished) colors.primary else colors.tertiary,
-      )
+      // Finished is the usual case: only a workout still in progress is marked.
+      if (!log.finished)
+        Text(WorkoutsText.inProgress(), style = MaterialTheme.typography.labelLarge, color = colors.tertiary)
     }
   }
 }

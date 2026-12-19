@@ -70,16 +70,11 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
     ) { args -> setStatus(args) },
   )
 
-  private fun subjectTitles(): Map<String, String> = subjects(ctx).all().associate { it.id to it.value.title }
-
-  private fun describe(item: Item<StudyTask>, titles: Map<String, String>): JsonObject = buildJsonObject {
+  private fun describe(item: Item<StudyTask>): JsonObject = buildJsonObject {
     val task = item.value
     put("id", item.id)
     put("title", task.title)
-    task.subject?.let { id ->
-      put("subjectId", id)
-      titles[id]?.let { put("subject", it) }
-    }
+    task.subject?.let { put("subject", it) }
     task.type?.let { put("type", it) }
     task.deadline?.let { deadline ->
       put("deadline", deadline)
@@ -92,7 +87,6 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
   private fun upcoming(args: JsonObject): JsonElement {
     val days = args.mcpOptionalInt("days", 0..365) ?: 7
     val until = today().plus(days, DateTimeUnit.DAY)
-    val titles = subjectTitles()
     val due = tasks(ctx).all()
       .filter { it.value.normalizedStatus != TaskStatus.SUBMITTED }
       .mapNotNull { item -> item.value.deadline.toDateOrNull()?.takeIf { it <= until }?.let { item to it } }
@@ -100,17 +94,18 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
     return buildJsonObject {
       put("today", today().toString())
       put("overdue", due.count { it.second < today() })
-      put("tasks", JsonArray(due.map { describe(it.first, titles) }))
+      put("tasks", JsonArray(due.map { describe(it.first) }))
     }
   }
 
+  /** Tasks name their subject by title, as the app's own screens do. */
   private fun resolveSubject(reference: String): String {
     val all = subjects(ctx).all()
-    all.firstOrNull { it.id == reference }?.let { return it.id }
-    all.firstOrNull { it.value.title.trim().equals(reference.trim(), ignoreCase = true) }?.let { return it.id }
-    val id = ctx.data.newId()
-    subjects(ctx).save(id, Subject(title = reference.trim()))
-    return id
+    all.firstOrNull { it.id == reference }?.let { return it.value.title }
+    all.firstOrNull { it.value.title.trim().equals(reference.trim(), ignoreCase = true) }?.let { return it.value.title }
+    val title = reference.trim()
+    subjects(ctx).save(ctx.data.newId(), Subject(title = title))
+    return title
   }
 
   private fun addDeadline(args: JsonObject): JsonElement {
@@ -125,7 +120,7 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
       body = args.mcpOptionalString("details")?.trim()?.takeIf { it.isNotEmpty() },
     )
     tasks(ctx).save(id, task)
-    return describe(Item(id, task), subjectTitles())
+    return describe(Item(id, task))
   }
 
   private fun setStatus(args: JsonObject): JsonElement {
@@ -145,6 +140,6 @@ internal class StudyMcp(private val ctx: PluginContext) : McpSource {
       args.mcpOptionalString("grade")?.trim()?.takeIf { it.isNotEmpty() } ?: current.grade,
     )
     tasks(ctx).save(id, next)
-    return describe(Item(id, next), subjectTitles())
+    return describe(Item(id, next))
   }
 }

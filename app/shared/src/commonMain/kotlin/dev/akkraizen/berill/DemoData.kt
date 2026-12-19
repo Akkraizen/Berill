@@ -54,6 +54,7 @@ import dev.akkraizen.berill.plugins.projects.data.Project
 import dev.akkraizen.berill.plugins.projects.data.ProjectStatus
 import dev.akkraizen.berill.plugins.projects.data.ProjectTask
 import dev.akkraizen.berill.plugins.projects.data.TaskPriority
+import dev.akkraizen.berill.plugins.recipes.data.RecipeCategory
 import dev.akkraizen.berill.plugins.recipes.RecipesPlugin
 import dev.akkraizen.berill.plugins.recipes.data.Recipe
 import dev.akkraizen.berill.plugins.study.StudyPlugin
@@ -226,18 +227,37 @@ object DemoData {
 
   private fun recipes(d: DataAccess) {
     val recipes = d.collection(RecipesPlugin.RECIPES, Recipe.serializer())
-    recipes.save(d.newId(), Recipe("Сырники", "Завтрак", 25, "2", favorite = true, tags = listOf("быстро"),
-      body = "## Ингредиенты\n- Творог 5% — 400 г\n- Яйцо — 1 шт.\n- Мука — 3 ст. л.\n- Сахар — 1 ст. л.\n\n## Приготовление\n1. Смешать творог, яйцо и сахар.\n2. Добавить муку, сформировать сырники.\n3. Обжарить по 3 минуты с каждой стороны."))
-    recipes.save(d.newId(), Recipe("Паста с курицей и шпинатом", "Обед", 30, "3", tags = listOf("паста"),
-      body = "## Ингредиенты\n- Паста — 250 г\n- Куриное филе — 300 г\n- Шпинат — 100 г\n- Сливки 20% — 200 мл\n\n## Приготовление\n1. Отварить пасту.\n2. Обжарить курицу, добавить шпинат и сливки.\n3. Смешать с пастой."))
-    recipes.save(d.newId(), Recipe("Овощной суп", "Обед", 45, "4", tags = listOf("постное"),
-      body = "Картофель, морковь, лук, кабачок, зелень. Варить 30 минут."))
+    listOf(
+      Recipe("Сырники", RecipeCategory.BREAKFAST.wire, 25, "2", favorite = true, tags = listOf("быстро"),
+        body = "## Ингредиенты\n- Творог 5% — 400 г\n- Яйцо — 1 шт.\n- Мука — 3 ст. л.\n- Сахар — 1 ст. л.\n\n## Приготовление\n1. Смешать творог, яйцо и сахар.\n2. Добавить муку, сформировать сырники.\n3. Обжарить по 3 минуты с каждой стороны."),
+      Recipe("Овощной суп", RecipeCategory.SOUP.wire, 45, "4", tags = listOf("постное"),
+        body = "## Ингредиенты\n- Картофель — 3 шт.\n- Морковь — 1 шт.\n- Лук — 1 шт.\n- Кабачок — 1 шт.\n- Зелень\n\n## Приготовление\n1. Нарезать овощи.\n2. Варить 30 минут, в конце добавить зелень."),
+      Recipe("Паста с курицей и шпинатом", RecipeCategory.MAIN.wire, 30, "3", tags = listOf("паста"),
+        body = "## Ингредиенты\n- Паста — 250 г\n- Куриное филе — 300 г\n- Шпинат — 100 г\n- Сливки 20% — 200 мл\n\n## Приготовление\n1. Отварить пасту.\n2. Обжарить курицу, добавить шпинат и сливки.\n3. Смешать с пастой."),
+      Recipe("Гречка с грибами", RecipeCategory.SIDE.wire, 30, "4", tags = listOf("постное"),
+        body = "## Ингредиенты\n- Гречка — 200 г\n- Шампиньоны — 250 г\n- Лук — 1 шт.\n\n## Приготовление\n1. Отварить гречку.\n2. Обжарить лук с грибами.\n3. Смешать и прогреть 2 минуты."),
+      Recipe("Греческий салат", RecipeCategory.SALAD.wire, 15, "2", favorite = true, tags = listOf("быстро"),
+        body = "## Ингредиенты\n- Огурец — 1 шт.\n- Помидоры — 2 шт.\n- Перец болгарский — 1 шт.\n- Фета — 100 г\n- Маслины — 10 шт.\n- Оливковое масло — 2 ст. л.\n\n## Приготовление\n1. Крупно нарезать овощи.\n2. Добавить фету и маслины, заправить маслом."),
+      Recipe("Брускетта с томатами", RecipeCategory.SNACK.wire, 15, "4", tags = listOf("быстро"),
+        body = "## Ингредиенты\n- Багет — 1 шт.\n- Помидоры — 3 шт.\n- Чеснок — 1 зубчик\n- Базилик\n\n## Приготовление\n1. Подсушить ломтики багета, натереть чесноком.\n2. Выложить нарезанные томаты с базиликом."),
+      Recipe("Банановый хлеб", RecipeCategory.BAKING.wire, 70, "8",
+        body = "## Ингредиенты\n- Бананы спелые — 3 шт.\n- Яйца — 2 шт.\n- Мука — 200 г\n- Сахар — 80 г\n- Сливочное масло — 80 г\n- Разрыхлитель — 1 ч. л.\n\n## Приготовление\n1. Размять бананы, смешать с яйцами, сахаром и маслом.\n2. Добавить муку с разрыхлителем.\n3. Выпекать 55 минут при 180 °C."),
+      Recipe("Панна-котта", RecipeCategory.DESSERT.wire, 20, "4", tags = listOf("на праздник"),
+        body = "## Ингредиенты\n- Сливки 33% — 500 мл\n- Сахар — 60 г\n- Желатин — 10 г\n- Ягоды для соуса — 150 г\n\n## Приготовление\n1. Замочить желатин.\n2. Нагреть сливки с сахаром, растворить желатин.\n3. Разлить по формам и убрать в холодильник на 4 часа."),
+      Recipe("Имбирный чай с лимоном", RecipeCategory.DRINK.wire, 10, "2", tags = listOf("быстро"),
+        body = "## Ингредиенты\n- Имбирь — 3 см\n- Лимон — ½ шт.\n- Мёд — 2 ч. л.\n- Вода — 500 мл\n\n## Приготовление\n1. Залить нарезанный имбирь кипятком на 7 минут.\n2. Добавить лимон и мёд."),
+      Recipe("Соус песто", RecipeCategory.SAUCE.wire, 10, "4",
+        body = "## Ингредиенты\n- Базилик — 50 г\n- Пармезан — 50 г\n- Кедровые орехи — 30 г\n- Чеснок — 1 зубчик\n- Оливковое масло — 100 мл\n\n## Приготовление\n1. Измельчить всё в блендере, добавляя масло постепенно.\n2. Посолить по вкусу."),
+    ).forEach { recipes.save(d.newId(), it) }
   }
+
 
   private fun study(d: DataAccess, day: LocalDate) {
     val subjects = d.collection(StudyPlugin.SUBJECTS, Subject.serializer())
-    val math = d.newId().also { subjects.save(it, Subject("Математический анализ", 5, "Экзамен", "Иванов И. И.", "3", 36, 36)) }
-    val db = d.newId().also { subjects.save(it, Subject("Базы данных", 4, "Зачёт", "Петрова А. С.", "3", 18, 18, 18)) }
+    val math = "Математический анализ"
+    val db = "Базы данных"
+    subjects.save(d.newId(), Subject(math, 5, "Экзамен", "Иванов И. И.", "3", 36, 36))
+    subjects.save(d.newId(), Subject(db, 4, "Зачёт", "Петрова А. С.", "3", 18, 18, 18))
     val tasks = d.collection(StudyPlugin.TASKS, StudyTask.serializer())
     tasks.save(d.newId(), StudyTask("Типовой расчёт №2", math, "ДЗ", day.at(4), StudyTaskStatus.DOING))
     tasks.save(d.newId(), StudyTask("Лабораторная работа 3", db, "Лабораторная", day.at(9)))

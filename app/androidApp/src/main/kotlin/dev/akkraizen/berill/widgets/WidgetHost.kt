@@ -16,9 +16,12 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dev.akkraizen.berill.BackgroundSync
 import dev.akkraizen.berill.BerillApplication
 import dev.akkraizen.berill.MainActivity
+import dev.akkraizen.berill.api.BerillJson
 import dev.akkraizen.berill.api.i18n.I18n
+import dev.akkraizen.berill.api.runCatchingCancellable
 import dev.akkraizen.berill.api.widgets.WidgetAction
 import dev.akkraizen.berill.api.widgets.WidgetEffect
 import dev.akkraizen.berill.core.BerillCore
@@ -29,13 +32,15 @@ import dev.akkraizen.berill.core.widgets.WidgetInstance
 import dev.akkraizen.berill.core.widgets.WidgetText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.concurrent.ConcurrentHashMap
@@ -51,9 +56,14 @@ internal object WidgetHost {
   const val EXTRA_WIDGET_ID = "dev.akkraizen.berill.widget.ID"
   const val EXTRA_WIDGET_ACTION = "dev.akkraizen.berill.widget.ACTION"
 
-  private val json = Json { ignoreUnknownKeys = true }
+  private val json = BerillJson.tolerant
   private val stateSerializer = MapSerializer(String.serializer(), String.serializer())
-  private val refreshLock = Mutex()
+
+  /** One lock per widget: a widget is rebuilt by one coroutine at a time, different widgets in parallel. */
+  private val locks = ConcurrentHashMap<String, Mutex>()
+  private val refreshDispatcher = Dispatchers.IO.limitedParallelism(REFRESH_PARALLELISM)
+
+  private fun lockOf(glanceId: GlanceId): Mutex = locks.getOrPut(glanceId.toString()) { Mutex() }
 
   fun core(context: Context): BerillCore = (context.applicationContext as BerillApplication).core
 
@@ -81,12 +91,11 @@ internal object WidgetHost {
     return WidgetInstance(key, prefs[CHOICE], decodeState(prefs[STATE]))
   }
 
-  private val prepared = ConcurrentHashMap<String, Long>()
   private val pendingAll = AtomicBoolean(false)
 
-  /** Whether [provideGlance] can reuse content that [refresh] stored a moment ago. */
-  fun recentlyPrepared(glanceId: GlanceId): Boolean =
-    prepared[glanceId.toString()]?.let { System.currentTimeMillis() - it < FRESH_MS } == true
+  /** Whether the widget already has content to draw, so [BerillGlanceWidget] need not build it first. */
+  suspend fun hasContent(context: Context, glanceId: GlanceId): Boolean =
+    getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[CONTENT] != null
 
   /** Rebuilds the content of one widget; returns false when it did not change. */
   suspend fun prepare(context: Context, glanceId: GlanceId): Boolean = withContext(Dispatchers.IO) {
@@ -106,15 +115,17 @@ internal object WidgetHost {
       if (instance != null && prefs[KEY] != instance.key)
         prefs[KEY] = instance.key
     }
-    prepared[glanceId.toString()] = System.currentTimeMillis()
     changed
   }
 
-  suspend fun refresh(context: Context, glanceId: GlanceId, force: Boolean = true) {
-    runCatching {
-      if (prepare(context, glanceId) || force)
-        BerillGlanceWidget().update(context, glanceId)
-    }.onFailure { AppLog.error("widgets", "refresh failed", it) }
+  /** Rebuilds one widget and redraws it when its content changed (always when [force]). */
+  suspend fun refresh(context: Context, glanceId: GlanceId, force: Boolean = false) {
+    lockOf(glanceId).withLock {
+      runCatchingCancellable {
+        if (prepare(context, glanceId) || force)
+          BerillGlanceWidget().update(context, glanceId)
+      }.onFailure { AppLog.error("widgets", "refresh failed", it) }
+    }
   }
 
   private suspend fun installed(context: Context): List<Pair<GlanceId, String?>> {
@@ -137,7 +148,7 @@ internal object WidgetHost {
     if (glanceId == null)
       refreshAll(context)
     else
-      refreshLock.withLock { refresh(context, glanceId) }
+      refresh(context, glanceId, force = true)
   }
 
   /** Refreshes the widgets that read [collections] (all when null), redrawing only those whose content changed. */
@@ -145,16 +156,16 @@ internal object WidgetHost {
     if (collections == null && !pendingAll.compareAndSet(false, true))
       return
     try {
-      refreshLock.withLock {
-        pendingAll.set(false)
-        val hub = core(context).widgets
-        for ((glanceId, fixedKey) in installed(context)) {
-          val key = fixedKey ?: runCatching {
-            getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[KEY]
-          }.getOrNull()
-          if (key == null || hub.affects(key, collections))
-            refresh(context, glanceId, force)
-        }
+      pendingAll.set(false)
+      val hub = core(context).widgets
+      val targets = installed(context).filter { (glanceId, fixedKey) ->
+        val key = fixedKey ?: runCatchingCancellable {
+          getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[KEY]
+        }.getOrNull()
+        key == null || hub.affects(key, collections)
+      }
+      coroutineScope {
+        targets.map { (glanceId, _) -> async(refreshDispatcher) { refresh(context, glanceId, force) } }.awaitAll()
       }
     } finally {
       if (collections == null)
@@ -181,19 +192,42 @@ internal object WidgetHost {
         prefs[CHOICE] = choice
       prefs.remove(STATE)
     }
-    refresh(context, glanceId)
+    refresh(context, glanceId, force = true)
   }
 
   suspend fun perform(context: Context, glanceId: GlanceId, actionJson: String): WidgetEffect? =
     withContext(Dispatchers.IO) {
+      val action = WidgetHub.parseAction(actionJson) ?: return@withContext null
+      showOptimistic(context, glanceId, action)
       prepareLanguage(context)
       val hub = core(context).widgets
-      val action = hub.decodeAction(actionJson) ?: return@withContext null
       val instance = instanceOf(context, glanceId) ?: return@withContext null
       val effect = hub.perform(instance, action)
       apply(context, glanceId, effect)
+      if (action is WidgetAction.Run)
+        BackgroundSync.runOnce(context, ACTION_SYNC_DELAY_SECONDS)
       effect
     }
+
+  /**
+   * Draws the expected result of [action] right away, before the core is built and the real rebuild confirms
+   * it: in a cold widget process that takes long enough for a tap to feel lost.
+   */
+  private suspend fun showOptimistic(context: Context, glanceId: GlanceId, action: WidgetAction) {
+    lockOf(glanceId).withLock {
+      runCatchingCancellable {
+        var shown = false
+        updateAppWidgetState(context, glanceId) { prefs ->
+          val current = prefs[CONTENT]?.let(WidgetHub::decodeContent) ?: return@updateAppWidgetState
+          val expected = WidgetOptimism.expected(current, action) ?: return@updateAppWidgetState
+          prefs[CONTENT] = WidgetHub.encodeContent(expected)
+          shown = true
+        }
+        if (shown)
+          BerillGlanceWidget().update(context, glanceId)
+      }.onFailure { AppLog.error("widgets", "optimistic update failed", it) }
+    }
+  }
 
   suspend fun perform(context: Context, appWidgetId: Int, actionJson: String) {
     val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull()
@@ -206,6 +240,8 @@ internal object WidgetHost {
       val action = hub.decodeAction(actionJson) ?: return@withContext
       val key = specOf(context, appWidgetId)?.key ?: return@withContext
       hub.perform(WidgetInstance(key), action)
+      if (action is WidgetAction.Run)
+        BackgroundSync.runOnce(context, ACTION_SYNC_DELAY_SECONDS)
     }
   }
 
@@ -237,6 +273,14 @@ internal object WidgetHost {
     ).enqueueUniqueWork("berill-widget-$appWidgetId", ExistingWorkPolicy.REPLACE, request)
   }
 
+  /** Rebuilds every widget from data in the background; calls within [REFRESH_ALL_DELAY_SECONDS] are merged. */
+  fun scheduleRefreshAll(context: Context) {
+    val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+      .setInitialDelay(REFRESH_ALL_DELAY_SECONDS, TimeUnit.SECONDS)
+      .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(REFRESH_ALL_WORK, ExistingWorkPolicy.KEEP, request)
+  }
+
   fun openIntent(context: Context, appWidgetId: Int, action: WidgetAction, actionJson: String): Intent =
     Intent(context, MainActivity::class.java).apply {
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -251,7 +295,7 @@ internal object WidgetHost {
     intent.removeExtra(EXTRA_WIDGET_ACTION)
     val app = context.applicationContext
     scope.launch(Dispatchers.IO) {
-      runCatching { perform(app, appWidgetId, actionJson) }
+      runCatchingCancellable { perform(app, appWidgetId, actionJson) }
         .onFailure { AppLog.error("widgets", "open action failed", it) }
     }
   }
@@ -264,6 +308,11 @@ internal object WidgetHost {
     }
   }
 
-  private const val FRESH_MS = 3_000L
+  private const val REFRESH_PARALLELISM = 3
+
+  /** Taps within this time are sent to the server in one sync. */
+  private const val ACTION_SYNC_DELAY_SECONDS = 5L
+  private const val REFRESH_ALL_DELAY_SECONDS = 2L
+  private const val REFRESH_ALL_WORK = "berill-widgets-refresh-all"
   private const val MIDNIGHT_WORK = "berill-widgets-midnight"
 }

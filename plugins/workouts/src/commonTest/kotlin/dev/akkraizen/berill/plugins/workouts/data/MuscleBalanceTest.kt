@@ -44,6 +44,28 @@ class MuscleBalanceTest {
     assertEquals(0, volume.missingVolumeSets)
   }
 
+  @Test fun cycleWeekPlanUsesThatWeeksProgramAndProgression() {
+    val cycle = Cycle(
+      weeks = 4,
+      start = "2026-11-02",
+      days = listOf(WorkoutDay("A", listOf(Exercise("press", sets = 3, reps = "10", weight = 40.0)))),
+      progression = Progression(PROGRESSION_KG, 5.0),
+      weekPrograms = mapOf(
+        3 to
+          ProgramWeek("Arms", listOf(WorkoutDay("B", listOf(Exercise("curl", sets = 2, reps = "10", weight = 10.0))))),
+      ),
+    )
+    assertEquals(1, cycle.weekOf(LocalDate(2026, 11, 2)))
+    assertEquals(2, cycle.weekOf(LocalDate(2026, 11, 9)))
+    assertNull(cycle.weekOf(LocalDate(2026, 11, 1)))
+    assertNull(cycle.weekOf(LocalDate(2026, 11, 30)))
+    val second = plannedMuscleLoad(cycle, 2, catalog, MuscleMetric.VOLUME)
+    assertEquals(3 * 10 * 45.0, second.values[MuscleRegion.CHEST.ordinal])
+    val third = plannedMuscleLoad(cycle, 3, catalog, MuscleMetric.SETS)
+    assertEquals(0.0, third.values[MuscleRegion.CHEST.ordinal])
+    assertEquals(2.0, third.values[MuscleRegion.ARMS.ordinal])
+  }
+
   @Test fun plannedTonnageDoesNotGuessRepetitionRangesOrMissingMaxima() {
     val program = Program(
       days = listOf(

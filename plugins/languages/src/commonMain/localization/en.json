@@ -75,6 +75,7 @@
     "languages.tapToReveal": "tap to reveal the answer",
     "languages.title": "Languages",
     "languages.trainer": "Flashcards",
+    "languages.trainerScore": "{ok} right, {bad} wrong",
     "languages.translation": "Translation",
     "languages.untitled": "Untitled",
     "languages.wordOfDay": "Word of the day",

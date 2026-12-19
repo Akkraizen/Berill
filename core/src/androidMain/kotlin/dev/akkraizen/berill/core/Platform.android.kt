@@ -39,7 +39,7 @@ fun createAndroidCore(context: Context, plugins: List<BerillPlugin>): BerillCore
     oauth = LoopbackRedirects(),
     appearanceCache = PreferencesAppearanceCache(context),
   )
-    .also { it.start() }
+    .also { it.startData() }
 }
 
 @Composable

@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,25 +138,39 @@ internal fun WatchBoard(ctx: PluginContext) {
     item { ChoiceChips(FILTERS, filter, ::filterLabel, { filter = it }, icon = ::filterIcon) }
     item {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        FlowRow(
-          Modifier.weight(1f),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          FilledTonalButton(onClick = { searching = if (searching == "anime") null else "anime" }) {
-            Ic(mediaIcon(ANIME), size = 18.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(WatchingText.findAnime())
-          }
-          FilledTonalButton(onClick = { searching = if (searching == "kp") null else "kp" }) {
-            Ic(mediaIcon(MOVIE), size = 18.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(WatchingText.findMovieOrSeries())
-          }
-          OutlinedButton(onClick = { adding = true }) {
+        // One button for every way to add a title keeps the list a row closer to the top.
+        Box(Modifier.weight(1f)) {
+          var menu by remember { mutableStateOf(false) }
+          FilledTonalButton(onClick = { menu = true }) {
             Ic(BerillIcons.Add, size = 18.dp)
             Spacer(Modifier.width(8.dp))
-            Text(WatchingText.manually())
+            Text(WatchingText.add())
+          }
+          DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+              text = { Text(WatchingText.findAnime()) },
+              leadingIcon = { Ic(mediaIcon(ANIME)) },
+              onClick = {
+                menu = false
+                searching = "anime"
+              },
+            )
+            DropdownMenuItem(
+              text = { Text(WatchingText.findMovieOrSeries()) },
+              leadingIcon = { Ic(mediaIcon(MOVIE)) },
+              onClick = {
+                menu = false
+                searching = "kp"
+              },
+            )
+            DropdownMenuItem(
+              text = { Text(WatchingText.manually()) },
+              leadingIcon = { Ic(Icons.Outlined.Edit) },
+              onClick = {
+                menu = false
+                adding = true
+              },
+            )
           }
         }
         ListLayoutSwitcher(ctx, WATCHING_LAYOUT, modes.takeIf { layout != ListLayout.BOARD })

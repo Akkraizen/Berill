@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -158,8 +160,12 @@ private fun IntakeHistory(log: List<Intake>, meds: List<Item<Medication>>) {
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+          val state = if (taken) HealthText.taken() else HealthText.skipped()
           Box(
-            Modifier.size(22.dp).background(if (taken) colors.primary else colors.surfaceContainerHighest, CircleShape),
+            Modifier
+              .size(22.dp)
+              .background(if (taken) colors.primary else colors.surfaceContainerHighest, CircleShape)
+              .semantics { contentDescription = state },
             contentAlignment = Alignment.Center,
           ) {
             Ic(
@@ -183,11 +189,9 @@ private fun IntakeHistory(log: List<Intake>, meds: List<Item<Medication>>) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
           )
-          Text(
-            if (taken) HealthText.taken() else HealthText.skipped(),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-          )
+          // Taken is the usual case and the check already says it: only a skipped dose is spelled out.
+          if (!taken)
+            Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)
         }
       }
     }

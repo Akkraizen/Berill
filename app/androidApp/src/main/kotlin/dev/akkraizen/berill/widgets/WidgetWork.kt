@@ -23,7 +23,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
   override suspend fun doWork(): Result {
     val appWidgetId = inputData.getInt(APP_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID)
-      WidgetHost.refreshAll(applicationContext)
+      WidgetHost.refreshChanged(applicationContext, null)
     else
       WidgetHost.refreshOne(applicationContext, appWidgetId)
     return Result.success()

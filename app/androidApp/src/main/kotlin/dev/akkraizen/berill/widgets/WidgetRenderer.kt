@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -75,7 +77,7 @@ private val WarnColor = ColorProvider(day = Color(0xFFB26A00), night = Color(0xF
 
 private class WidgetEnv(val context: Context, val appWidgetId: Int, val width: Dp, val height: Dp) {
   val narrow: Boolean
-    get() = width < 220.dp
+    get() = WidgetLayout.narrow(width.value)
 }
 
 @Composable
@@ -149,8 +151,10 @@ private fun WidgetLabel(
 
 @Composable
 internal fun WidgetSurface(prefs: Preferences) {
-  val content = prefs[WidgetHost.CONTENT]?.let(WidgetHub::decodeContent)
-    ?: WidgetHub.notice(WidgetText.appName(), WidgetText.loading())
+  val encoded = prefs[WidgetHost.CONTENT]
+  val content = remember(encoded) {
+    encoded?.let(WidgetHub::decodeContent) ?: WidgetHub.notice(WidgetText.appName(), WidgetText.loading())
+  }
   WidgetFrame(content)
 }
 
@@ -161,23 +165,55 @@ internal fun WidgetFrame(content: WidgetContent) {
   val size = LocalSize.current
   val appWidgetId = runCatching { WidgetHost.appWidgetId(context, glanceId) }.getOrDefault(0)
   val env = WidgetEnv(context, appWidgetId, size.width, size.height)
+  val compact = WidgetLayout.compact(size.height.value)
   Column(
     modifier = GlanceModifier
       .fillMaxSize()
       .appWidgetBackground()
       .cornerRadius(20.dp)
       .background(GlanceTheme.colors.widgetBackground)
-      .padding(horizontal = 12.dp, vertical = 10.dp),
+      .padding(
+        horizontal = WidgetLayout.PADDING_H.dp,
+        vertical = (if (compact) WidgetLayout.COMPACT_PADDING_V else WidgetLayout.PADDING_V).dp,
+      ),
+    verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
   ) {
     env.Header(content)
-    Spacer(GlanceModifier.height(6.dp))
-    if (content.blocks.isEmpty()) {
+    if (compact)
+      return@Column
+    Spacer(GlanceModifier.height(WidgetLayout.HEADER_GAP.dp))
+    if (content.blocks.isEmpty())
       WidgetLabel(content.empty ?: "", color = GlanceTheme.colors.onSurfaceVariant, maxLines = 4)
-    } else {
-      LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-        items(content.blocks.flatMap(::split)) { block ->
-          Column(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)) { env.Block(block) }
-        }
+    else if (WidgetLayout.fits(content.blocks, size.width.value, size.height.value))
+      env.Blocks(content.blocks, GlanceModifier.fillMaxWidth().defaultWeight())
+    else
+      env.ScrollingBlocks(content.blocks, GlanceModifier.fillMaxWidth().defaultWeight())
+  }
+}
+
+/** Everything fits: a plain column, cheaper than a list, and a month may stretch over the free height. */
+@Composable
+private fun WidgetEnv.Blocks(blocks: List<WidgetBlock>, modifier: GlanceModifier) {
+  Column(modifier) {
+    blocks.forEachIndexed { index, block ->
+      if (index > 0)
+        Spacer(GlanceModifier.height(WidgetLayout.BLOCK_GAP.dp))
+      val box = if (block is WidgetBlock.Month)
+        GlanceModifier.fillMaxWidth().defaultWeight()
+      else
+        GlanceModifier.fillMaxWidth()
+      Column(box) { Block(block, stretch = true) }
+    }
+  }
+}
+
+/** More than fits: a scrolling list, one row or check per item so each can be reached. */
+@Composable
+private fun WidgetEnv.ScrollingBlocks(blocks: List<WidgetBlock>, modifier: GlanceModifier) {
+  LazyColumn(modifier = modifier) {
+    items(blocks.flatMap(::split)) { block ->
+      Column(GlanceModifier.fillMaxWidth().padding(vertical = (WidgetLayout.BLOCK_GAP / 2).dp)) {
+        Block(block, stretch = false)
       }
     }
   }
@@ -213,16 +249,17 @@ private fun WidgetEnv.Header(content: WidgetContent) {
       }
       Column {
         WidgetLabel(content.title, size = 15.sp, bold = true)
-        content.subtitle?.let { WidgetLabel(it, size = 12.sp, color = GlanceTheme.colors.onSurfaceVariant) }
+        if (height.value >= WidgetLayout.SUBTITLE_MIN_HEIGHT)
+          content.subtitle?.let { WidgetLabel(it, size = 12.sp, color = GlanceTheme.colors.onSurfaceVariant) }
       }
     }
-    content.buttons.take(2).forEach { button ->
+    content.buttons.take(WidgetLayout.headerButtons(width.value)).forEach { button ->
       Spacer(GlanceModifier.width(4.dp))
       CircleIconButton(
         imageProvider = ImageProvider(iconRes(button.icon ?: WidgetIcon.Open)),
         contentDescription = button.label,
         onClick = action(button.action),
-        modifier = GlanceModifier.size(36.dp),
+        modifier = GlanceModifier.size(if (WidgetLayout.compact(height.value)) 32.dp else 36.dp),
         backgroundColor = GlanceTheme.colors.secondaryContainer,
         contentColor = GlanceTheme.colors.onSecondaryContainer,
       )
@@ -231,7 +268,7 @@ private fun WidgetEnv.Header(content: WidgetContent) {
 }
 
 @Composable
-private fun WidgetEnv.Block(block: WidgetBlock) {
+private fun WidgetEnv.Block(block: WidgetBlock, stretch: Boolean) {
   when (block) {
     is WidgetBlock.Text -> WidgetLabel(
       block.text,
@@ -241,9 +278,9 @@ private fun WidgetEnv.Block(block: WidgetBlock) {
       maxLines = if (block.large) 2 else 6,
     )
 
-    is WidgetBlock.Rows -> block.items.forEach { RowItem(it) }
+    is WidgetBlock.Rows -> Spaced(block.items) { RowItem(it) }
 
-    is WidgetBlock.Checks -> block.items.forEach { CheckItem(it) }
+    is WidgetBlock.Checks -> Spaced(block.items) { CheckItem(it) }
 
     is WidgetBlock.Buttons -> Buttons(block.items)
 
@@ -257,11 +294,20 @@ private fun WidgetEnv.Block(block: WidgetBlock) {
 
     is WidgetBlock.Grid -> GridItem(block)
 
-    is WidgetBlock.Month -> MonthItem(block)
+    is WidgetBlock.Month -> MonthItem(block, stretch)
 
     is WidgetBlock.Countdown -> CountdownItem(block)
 
     is WidgetBlock.Card -> CardItem(block)
+  }
+}
+
+@Composable
+private fun <T> Spaced(items: List<T>, item: @Composable (T) -> Unit) {
+  items.forEachIndexed { index, it ->
+    if (index > 0)
+      Spacer(GlanceModifier.height(WidgetLayout.BLOCK_GAP.dp))
+    item(it)
   }
 }
 
@@ -304,11 +350,7 @@ private fun WidgetEnv.RowItem(row: WidgetRow) {
     }
     row.button?.let { button ->
       Spacer(GlanceModifier.width(6.dp))
-      FilledButton(
-        text = button.label,
-        onClick = action(button.action),
-        modifier = GlanceModifier.height(32.dp),
-      )
+      FilledButton(text = button.label, onClick = action(button.action), maxLines = 1)
     }
   }
 }
@@ -318,7 +360,7 @@ private fun WidgetEnv.CheckItem(check: WidgetCheck) {
   Row(
     modifier = GlanceModifier.fillMaxWidth().cornerRadius(
       12.dp,
-    ).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = 4.dp, vertical = 2.dp),
+    ).background(GlanceTheme.colors.surfaceVariant).padding(start = 6.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     CheckBox(
@@ -338,18 +380,14 @@ private fun WidgetEnv.CheckItem(check: WidgetCheck) {
         side,
         size = 11.sp,
         color = GlanceTheme.colors.onSurfaceVariant,
-        modifier = GlanceModifier.padding(end = 6.dp),
+        modifier = GlanceModifier.padding(start = 6.dp),
       )
   }
 }
 
 @Composable
 private fun WidgetEnv.Buttons(buttons: List<WidgetButton>) {
-  val perRow = when {
-    buttons.all { it.label.length <= 3 } -> if (narrow) 3 else 5
-    narrow -> 2
-    else -> 3
-  }
+  val perRow = WidgetLayout.buttonsPerRow(buttons.map { it.label }, width.value)
   Column(GlanceModifier.fillMaxWidth()) {
     buttons.chunked(perRow).forEachIndexed { index, chunk ->
       if (index > 0)
@@ -358,7 +396,7 @@ private fun WidgetEnv.Buttons(buttons: List<WidgetButton>) {
         chunk.forEachIndexed { i, button ->
           if (i > 0)
             Spacer(GlanceModifier.width(4.dp))
-          val modifier = GlanceModifier.defaultWeight().height(36.dp)
+          val modifier = GlanceModifier.defaultWeight()
           val icon = button.icon?.takeIf { button.label.length > 3 }?.let { ImageProvider(iconRes(it)) }
           if (button.primary || button.selected)
             FilledButton(
@@ -422,16 +460,17 @@ private fun WidgetEnv.RingItem(metric: WidgetMetric) {
   val ringColor = toneColor(metric.tone).getColor(context)
   val trackColor = GlanceTheme.colors.surfaceVariant.getColor(context)
   val density = context.resources.displayMetrics.density
+  val ring = if (narrow) 56 else 72
   val bitmap = WidgetBitmaps.ring(
-    (72 * density).roundToInt(),
+    (ring * density).roundToInt(),
     metric.progress ?: 0f,
     ringColor.toArgb(),
     trackColor.toArgb(),
-    8 * density,
+    (if (narrow) 6 else 8) * density,
   )
   Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Box(GlanceModifier.size(72.dp), contentAlignment = Alignment.Center) {
-      Image(provider = ImageProvider(bitmap), contentDescription = null, modifier = GlanceModifier.size(72.dp))
+    Box(GlanceModifier.size(ring.dp), contentAlignment = Alignment.Center) {
+      Image(provider = ImageProvider(bitmap), contentDescription = null, modifier = GlanceModifier.size(ring.dp))
       WidgetLabel(
         "${((metric.progress ?: 0f) * 100).roundToInt()}%",
         size = 13.sp,
@@ -439,10 +478,10 @@ private fun WidgetEnv.RingItem(metric: WidgetMetric) {
         align = TextAlign.Center,
       )
     }
-    Spacer(GlanceModifier.width(12.dp))
+    Spacer(GlanceModifier.width(if (narrow) 8.dp else 12.dp))
     Column(GlanceModifier.defaultWeight()) {
       WidgetLabel(metric.label, size = 12.sp, color = GlanceTheme.colors.onSurfaceVariant)
-      WidgetLabel(metric.value, size = 22.sp, bold = true, color = toneColor(metric.tone))
+      WidgetLabel(metric.value, size = if (narrow) 18.sp else 22.sp, bold = true, color = toneColor(metric.tone))
       metric.subtitle?.let { WidgetLabel(it, size = 12.sp, color = GlanceTheme.colors.onSurfaceVariant, maxLines = 2) }
     }
   }
@@ -480,50 +519,60 @@ private fun WidgetEnv.SparklineItem(block: WidgetBlock.Sparkline) {
 
 @Composable
 private fun WidgetEnv.GridItem(block: WidgetBlock.Grid) {
-  val cell = if (narrow) 14.dp else 18.dp
-  val labelWidth = if (narrow) 70.dp else 110.dp
+  val layout = WidgetLayout.grid(width.value, block.rows.any { it.trailing != null })
+  val slot = GlanceModifier.width(layout.slot.dp)
   if (block.header.isNotEmpty())
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Spacer(GlanceModifier.width(labelWidth))
+      Spacer(GlanceModifier.width(layout.label.dp))
       block.header.take(7).forEach { day ->
         WidgetLabel(
           day.take(2),
           size = 10.sp,
           color = GlanceTheme.colors.onSurfaceVariant,
           align = TextAlign.Center,
-          modifier = GlanceModifier.width(cell + 4.dp),
+          modifier = slot,
         )
       }
+      if (layout.trailing > 0f)
+        Spacer(GlanceModifier.width(layout.trailing.dp))
     }
   val primary = GlanceTheme.colors.primary.getColor(context)
   val empty = GlanceTheme.colors.surfaceVariant
   block.rows.forEach { row ->
     Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-      WidgetLabel(row.label, size = 12.sp, modifier = GlanceModifier.width(labelWidth))
+      WidgetLabel(row.label, size = 12.sp, modifier = GlanceModifier.width(layout.label.dp).padding(end = 4.dp))
       row.cells.take(7).forEach { value ->
-        Box(GlanceModifier.width(cell + 4.dp), contentAlignment = Alignment.Center) {
+        Box(slot, contentAlignment = Alignment.Center) {
           val fill = value ?: 0f
           Box(
             GlanceModifier
-              .size(cell)
+              .size(layout.cell.dp)
               .cornerRadius(5.dp)
               .background(if (fill <= 0f) empty else ColorProvider(primary.copy(alpha = 0.3f + 0.7f * fill))),
           ) {}
         }
       }
-      row.trailing?.let {
-        Spacer(GlanceModifier.defaultWeight())
-        WidgetLabel(it, size = 11.sp, color = GlanceTheme.colors.onSurfaceVariant)
-      }
+      if (layout.trailing > 0f)
+        WidgetLabel(
+          row.trailing ?: "",
+          size = 11.sp,
+          color = GlanceTheme.colors.onSurfaceVariant,
+          align = TextAlign.End,
+          modifier = GlanceModifier.width(layout.trailing.dp),
+        )
     }
   }
 }
 
+/** With [stretch] the weeks share the free height; inside a scrolling list they get a fixed one. */
 @Composable
-private fun WidgetEnv.MonthItem(block: WidgetBlock.Month) {
+private fun WidgetEnv.MonthItem(block: WidgetBlock.Month, stretch: Boolean) {
   val weeks = block.days.chunked(7).filter { week -> week.any { it.inMonth } }
-  val cellHeight = ((height.value - 190f) / (weeks.size + 1)).coerceIn(28f, 46f).dp
-  Column(GlanceModifier.fillMaxWidth()) {
+  Column(if (stretch) GlanceModifier.fillMaxSize() else GlanceModifier.fillMaxWidth()) {
+    val week = if (stretch)
+      GlanceModifier.fillMaxWidth().defaultWeight()
+    else
+      GlanceModifier.fillMaxWidth().height((WidgetLayout.MONTH_MIN_CELL + 8f).dp)
     Row(GlanceModifier.fillMaxWidth()) {
       block.weekdays.take(7).forEach {
         WidgetLabel(
@@ -535,9 +584,9 @@ private fun WidgetEnv.MonthItem(block: WidgetBlock.Month) {
         )
       }
     }
-    weeks.forEach { week ->
-      Row(GlanceModifier.fillMaxWidth()) {
-        week.forEach { day -> DayCell(day, GlanceModifier.defaultWeight().height(cellHeight)) }
+    weeks.forEach { days ->
+      Row(week) {
+        days.forEach { day -> DayCell(day, GlanceModifier.defaultWeight().fillMaxHeight()) }
       }
     }
   }

@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
       }
       BerillStartup(
         initialAppearance = cached,
-        load = { withContext(Dispatchers.IO) { app.core } },
+        load = { withContext(Dispatchers.IO) { app.core.also { it.start() } } },
         onReady = { core = it },
         overlay = { ImagePicker.Content() },
       )
@@ -98,6 +98,13 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     val app = application as BerillApplication
     app.scope.launch { app.core.healthImport?.refresh() }
+  }
+
+  /** Whatever was edited last is sent even if the system stops the process soon after the app is left. */
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations)
+      BackgroundSync.runOnce(this)
   }
 
   override fun onNewIntent(intent: Intent) {

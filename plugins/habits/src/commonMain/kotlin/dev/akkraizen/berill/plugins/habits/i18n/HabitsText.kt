@@ -36,6 +36,8 @@ internal object HabitsText {
 
   val last7Days = pluginI18n.tr("habits.last7Days")
 
+  val last7DaysHint = pluginI18n.tr("habits.last7DaysHint")
+
   fun valueLabel(unit: String, norm: Int) = pluginI18n.tr("habits.valueLabel", "unit" to unit, "norm" to norm)
 
   val save = pluginI18n.tr("habits.save")

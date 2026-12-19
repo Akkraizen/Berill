@@ -16,9 +16,6 @@ internal object PlannerText {
 
   fun weekNumber(n: Int) = pluginI18n.tr("planner.weekNumber", "n" to n)
 
-  val week = pluginI18n.tr("planner.week")
-  val day = pluginI18n.tr("planner.day")
-
   val today = pluginI18n.tr("planner.today")
   val noTasks = pluginI18n.tr("planner.noTasks")
 
@@ -37,7 +34,12 @@ internal object PlannerText {
   fun deadline(title: String) = pluginI18n.tr("planner.deadline", "title" to title)
 
   val empty = pluginI18n.tr("planner.empty")
+  val free = pluginI18n.tr("planner.free")
+  val taskLink = pluginI18n.tr("planner.taskLink")
+  val weekTaskHint = pluginI18n.tr("planner.weekTaskHint")
+  val weekTaskSyntax = pluginI18n.tr("planner.weekTaskSyntax")
   val taskShort = pluginI18n.tr("planner.taskShort")
+  val newTask = pluginI18n.tr("planner.newTask")
   val newTaskHint = pluginI18n.tr("planner.newTaskHint")
   val addTask = pluginI18n.tr("planner.addTask")
   val toTomorrow = pluginI18n.tr("planner.toTomorrow")

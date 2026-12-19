@@ -280,9 +280,13 @@ private fun AddRecipeDialog(onDismiss: () -> Unit, onAdd: (Recipe) -> Unit) {
     title = { Text(RecipesText.newRecipe()) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BerillTextField(title, {
-          title = it
-        }, label = { Text(RecipesText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true)
+        BerillTextField(
+          title,
+          { title = it },
+          label = { Text(RecipesText.name(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
         DropdownField(
           RecipesText.category(),
           CATEGORY_ICONS.keys.map { it.wire },

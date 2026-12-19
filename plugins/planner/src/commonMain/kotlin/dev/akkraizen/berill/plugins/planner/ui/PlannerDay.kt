@@ -135,25 +135,7 @@ internal fun DayCard(
         }
         if (totals.planned == 0 && dayDeadlines.isEmpty())
           EmptyHint(PlannerText.empty())
-        tasks.forEach { item ->
-          SwipeActions(
-            start = RowSwipeAction(
-              if (item.value.done) UiText.swipeUndo() else UiText.swipeDone(),
-              if (item.value.done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle,
-            ) { data.edit(item.id) { it.copy(done = !it.done) } },
-            end = RowSwipeAction(UiText.bulkDelete(), BerillIcons.Delete, destructive = true) {
-              data.tasks.delete(item.id)
-            },
-          ) {
-            TaskRow(
-              item.value,
-              compact = compact,
-              onToggle = { data.edit(item.id) { it.copy(done = !it.done) } },
-              onNextDay = { data.edit(item.id) { it.rescheduled(date.plusDays(1)) } },
-              onDelete = { data.tasks.delete(item.id) },
-            )
-          }
-        }
+        tasks.forEach { item -> DayTaskRow(data, item, date, compact) }
       }
 
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,11 +144,13 @@ internal fun DayCard(
           { input = it },
           placeholder = {
             Text(
-              if (compact) PlannerText.taskShort() else PlannerText.newTaskHint(),
+              if (compact) PlannerText.taskShort() else PlannerText.newTask(),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
           },
+          // The syntax goes under the field, where it is read in full, not cut off in the placeholder.
+          supportingText = if (compact) null else ({ Text(PlannerText.newTaskHint()) }),
           singleLine = true,
           modifier = Modifier.weight(1f),
           onSubmit = {
@@ -187,6 +171,28 @@ internal fun DayCard(
         }
       }
     }
+  }
+}
+
+/** A day's task with swipe to finish or delete. */
+@Composable
+internal fun DayTaskRow(data: PlannerData, item: Item<PlannerTask>, date: LocalDate, compact: Boolean) {
+  SwipeActions(
+    start = RowSwipeAction(
+      if (item.value.done) UiText.swipeUndo() else UiText.swipeDone(),
+      if (item.value.done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle,
+    ) { data.edit(item.id) { it.copy(done = !it.done) } },
+    end = RowSwipeAction(UiText.bulkDelete(), BerillIcons.Delete, destructive = true) {
+      data.tasks.delete(item.id)
+    },
+  ) {
+    TaskRow(
+      item.value,
+      compact = compact,
+      onToggle = { data.edit(item.id) { it.copy(done = !it.done) } },
+      onNextDay = { data.edit(item.id) { it.rescheduled(date.plusDays(1)) } },
+      onDelete = { data.tasks.delete(item.id) },
+    )
   }
 }
 

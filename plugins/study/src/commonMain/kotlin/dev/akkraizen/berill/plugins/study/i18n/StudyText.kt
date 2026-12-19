@@ -86,6 +86,10 @@ internal object StudyText {
   val practiceShort = pluginI18n.tr("study.practiceShort")
   val labsShort = pluginI18n.tr("study.labsShort")
   val selfStudyShort = pluginI18n.tr("study.selfStudyShort")
+  fun lecturesBadge(n: Int) = pluginI18n.tr("study.lecturesBadge", "n" to n)
+  fun practiceBadge(n: Int) = pluginI18n.tr("study.practiceBadge", "n" to n)
+  fun labsBadge(n: Int) = pluginI18n.tr("study.labsBadge", "n" to n)
+  fun selfStudyBadge(n: Int) = pluginI18n.tr("study.selfStudyBadge", "n" to n)
   val noTasksLower = pluginI18n.tr("study.noTasksLower")
 
   fun openClosed(open: Int, closed: Int) = pluginI18n.tr("study.openClosed", "open" to open, "closed" to closed)

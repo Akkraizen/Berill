@@ -151,6 +151,8 @@ internal object WorkoutsText {
   fun weekMissed(n: Int) = pluginI18n.tr("workouts.weekMissed", "n" to n)
 
   val noMax = pluginI18n.tr("workouts.noMax")
+  fun percentOfMaxShort(value: String) = pluginI18n.tr("workouts.percentOfMaxShort", "value" to value)
+  fun missingMaxes(names: String) = pluginI18n.tr("workouts.missingMaxes", "names" to names)
   val overridden = pluginI18n.tr("workouts.overridden")
 
   fun overrideTitle(exercise: String, week: Int) = pluginI18n.tr(

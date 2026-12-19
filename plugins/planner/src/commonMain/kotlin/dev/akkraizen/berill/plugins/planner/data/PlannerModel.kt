@@ -67,6 +67,34 @@ fun normalizeInput(text: String): String {
   return if (p.time != null) "${p.time} ${p.title}" else text.trim()
 }
 
+/**
+ * Reads a leading weekday ("пт 18:00 Созвон", "пятница Созвон") against [dayNames], one list of
+ * spellings per weekday from Monday. Returns the weekday index, or null, and the text that is left.
+ */
+fun splitWeekday(text: String, dayNames: List<List<String>>): Pair<Int?, String> {
+  val trimmed = text.trim()
+  val word = trimmed.substringBefore(' ').trimEnd('.', ',')
+  if (word.isEmpty() || word.length == trimmed.length)
+    return null to trimmed
+  val index = dayNames.indexOfFirst { names -> names.any { it.equals(word, ignoreCase = true) } }
+  if (index < 0)
+    return null to trimmed
+  return index to trimmed.substringAfter(' ').trim()
+}
+
+/** Splits [days] into runs: each busy day alone, consecutive free days together. */
+fun agendaRuns(days: List<LocalDate>, isBusy: (LocalDate) -> Boolean): List<List<LocalDate>> {
+  val runs = mutableListOf<MutableList<LocalDate>>()
+  days.forEach { day ->
+    val last = runs.lastOrNull()
+    if (!isBusy(day) && last != null && !isBusy(last.last()))
+      last += day
+    else
+      runs += mutableListOf(day)
+  }
+  return runs
+}
+
 private fun importedIndex(id: String): Long =
   id.substringAfterLast('/').substringBefore('-').toLongOrNull() ?: Long.MAX_VALUE
 

@@ -163,7 +163,7 @@ private fun CalculationCard(prefs: NutritionPrefs) {
           NutritionText.dailyTarget(),
           NutritionText.kcalValue(formatInt(prefs.norm.kcal))(),
           sub =
-          "${NutritionText.proteinShort()} ${prefs.norm.protein} · ${NutritionText.fatShort()} ${prefs.norm.fat} · ${NutritionText.carbsShort()} ${prefs.norm.carbs}",
+          macroText(prefs.norm.protein.toDouble(), prefs.norm.fat.toDouble(), prefs.norm.carbs.toDouble()),
           tone = Tone.Good,
         ),
       ),

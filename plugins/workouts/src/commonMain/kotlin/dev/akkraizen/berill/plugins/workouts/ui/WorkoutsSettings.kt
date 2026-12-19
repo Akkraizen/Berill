@@ -34,12 +34,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 private const val BAR_KEY = "bar"
 private const val PLATES_KEY = "plates"
 private const val ROUNDING_KEY = "rounding"
 private const val MAXES_KEY = "maxes"
+private const val RADAR_PLAN_KEY = "radarPlan"
 
 internal data class WorkoutPrefs(
   val bar: Double,
@@ -76,6 +78,16 @@ internal fun rememberWorkoutPrefs(ctx: PluginContext): WorkoutPrefs {
     maxes = maxes.asMaxes(),
   )
 }
+
+/** The plan the muscle balance was last compared against, kept across launches. */
+@Composable
+internal fun rememberRadarPlan(ctx: PluginContext): String? {
+  val s = ctx.settings
+  val plan by remember(ctx) { s.observe(RADAR_PLAN_KEY) }.collectAsState(s.get(RADAR_PLAN_KEY))
+  return (plan as? JsonPrimitive)?.contentOrNull
+}
+
+internal fun setRadarPlan(ctx: PluginContext, key: String) = ctx.settings.set(RADAR_PLAN_KEY, JsonPrimitive(key))
 
 internal fun workoutPrefs(ctx: PluginContext): WorkoutPrefs {
   val s = ctx.settings

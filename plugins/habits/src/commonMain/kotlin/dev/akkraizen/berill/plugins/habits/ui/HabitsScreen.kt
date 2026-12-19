@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -318,8 +319,11 @@ private fun HabitCard(def: HabitDef, icon: ImageVector, value: Int, onToggle: ()
           color = fg.copy(alpha = 0.75f),
         )
       }
+      // An empty circle for a habit still to do, so done and not done differ in shape, not only in colour.
       if (done)
         Ic(BerillIcons.Check, size = 28.dp, tint = fg)
+      else
+        Ic(Icons.Outlined.RadioButtonUnchecked, size = 28.dp, tint = fg.copy(alpha = 0.6f))
     }
   }
 }
@@ -329,7 +333,14 @@ private fun WeekStrip(end: LocalDate, habits: List<Item<HabitDef>>, byDate: Map<
   val week = (6 downTo 0).map { end.minusDays(it) }
   Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(HabitsText.last7Days(), style = MaterialTheme.typography.titleMedium)
+      Column {
+        Text(HabitsText.last7Days(), style = MaterialTheme.typography.titleMedium)
+        Text(
+          HabitsText.last7DaysHint(),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         week.forEach { day ->
           val record = byDate[day.toString()]
@@ -345,7 +356,7 @@ private fun WeekStrip(end: LocalDate, habits: List<Item<HabitDef>>, byDate: Map<
               modifier = Modifier.size(36.dp),
             ) {
               Box(contentAlignment = Alignment.Center) {
-                Text("$done", style = MaterialTheme.typography.labelLarge)
+                Text("$done/${habits.size}", style = MaterialTheme.typography.labelMedium, maxLines = 1)
               }
             }
             Text(DAYS_SHORT[day.weekdayIndex], style = MaterialTheme.typography.labelSmall)

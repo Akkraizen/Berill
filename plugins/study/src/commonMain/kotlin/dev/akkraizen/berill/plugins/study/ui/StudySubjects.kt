@@ -135,14 +135,16 @@ private fun SubjectBadges(subject: Subject) {
       Badge(StudyText.credit())
     if (subject.elective)
       Badge(StudyText.elective())
+    // Hours are written out ("Lectures: 36 h"): "Lec 36" leaves both the word and the unit to guess.
     listOf(
-      StudyText.lecturesShort() to subject.lectures,
-      StudyText.practiceShort() to subject.practice,
-      StudyText.labsShort() to subject.labs,
-      StudyText.selfStudyShort() to subject.selfStudy,
-    )
-      .filter { (_, hours) -> (hours ?: 0) > 0 }
-      .forEach { (label, hours) -> Badge("$label $hours", muted = true) }
+      subject.lectures to StudyText::lecturesBadge,
+      subject.practice to StudyText::practiceBadge,
+      subject.labs to StudyText::labsBadge,
+      subject.selfStudy to StudyText::selfStudyBadge,
+    ).forEach { (hours, badge) ->
+      if (hours != null && hours > 0)
+        Badge(badge(hours)(), muted = true)
+    }
   }
 }
 

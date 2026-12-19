@@ -7,6 +7,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +81,11 @@ internal fun PriorityMark(priority: TaskPriority) {
     return
   val color = if (priority == TaskPriority.HIGH) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-    Ic(Icons.Outlined.Flag, size = 14.dp, tint = color)
+    // Arrows, not a flag: the flag is the icon of a project stage.
+    val icon = if (priority ==
+      TaskPriority.HIGH
+    ) Icons.Outlined.KeyboardDoubleArrowUp else Icons.Outlined.KeyboardDoubleArrowDown
+    Ic(icon, size = 14.dp, tint = color)
     Text(priorityLabel(priority), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
   }
 }

@@ -111,6 +111,39 @@ class WidgetRendererTest {
     }
 
   @Test
+  fun everyBlockRendersAtEverySize() {
+    for (size in listOf(DpSize(110.dp, 110.dp), DpSize(180.dp, 180.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 250.dp), DpSize(400.dp, 400.dp)))
+      for (block in sample.blocks)
+        runGlanceAppWidgetUnitTest {
+          setContext(context)
+          setAppWidgetSize(size)
+          provideComposable { GlanceTheme { WidgetFrame(sample.copy(blocks = listOf(block))) } }
+          onNode(hasText("Сегодня")).assertExists()
+        }
+  }
+
+  @Test
+  fun stripShowsOnlyTheHeader() =
+    runGlanceAppWidgetUnitTest {
+      setContext(context)
+      setAppWidgetSize(DpSize(250.dp, 40.dp))
+      provideComposable { GlanceTheme { WidgetFrame(sample) } }
+      onNode(hasText("Сегодня")).assertExists()
+      onAllNodes(hasText("28 октября")).assertCountEquals(0)
+      onAllNodes(hasText("Белки")).assertCountEquals(0)
+    }
+
+  @Test
+  fun narrowHeaderKeepsOneButton() =
+    runGlanceAppWidgetUnitTest {
+      setContext(context)
+      setAppWidgetSize(DpSize(110.dp, 110.dp))
+      val two = sample.copy(blocks = emptyList(), buttons = sample.buttons + WidgetButton("Ещё", WidgetAction.Run("more"), WidgetIcon.Add))
+      provideComposable { GlanceTheme { WidgetFrame(two) } }
+      onAllNodes(hasRunCallbackClickAction<WidgetActionCallback>(callbackParameters(WidgetAction.Run("more")))).assertCountEquals(0)
+    }
+
+  @Test
   fun contentSurvivesTheStateRoundTrip() {
     val decoded = WidgetHub.decodeContent(Json.encodeToString(WidgetContent.serializer(), sample))
     assertEquals(sample, decoded)

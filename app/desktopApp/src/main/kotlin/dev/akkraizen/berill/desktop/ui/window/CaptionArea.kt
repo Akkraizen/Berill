@@ -39,11 +39,10 @@ class CaptionArea {
   }
 }
 
-internal fun Modifier.captionBar(area: CaptionArea?): Modifier =
-  if (area == null)
-    this
-  else
-    onGloballyPositioned { area.placeBar(it.boundsInWindow()) }
+internal fun Modifier.captionBar(area: CaptionArea?): Modifier = if (area == null)
+  this
+else
+  onGloballyPositioned { area.placeBar(it.boundsInWindow()) }
 
 /** Excludes this element from the draggable caption while it is composed. */
 @Composable

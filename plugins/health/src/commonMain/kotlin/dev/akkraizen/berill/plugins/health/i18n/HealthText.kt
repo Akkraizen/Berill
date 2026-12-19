@@ -146,6 +146,7 @@ internal object HealthText {
     "above" to above,
     "below" to below,
   )
+  val insightScale = pluginI18n.tr("health.insightScale")
   fun insightDays(above: Int, below: Int) = pluginI18n.tr("health.insightDays", "above" to above, "below" to below)
   val strengthWeak = pluginI18n.tr("health.strengthWeak")
   val strengthModerate = pluginI18n.tr("health.strengthModerate")

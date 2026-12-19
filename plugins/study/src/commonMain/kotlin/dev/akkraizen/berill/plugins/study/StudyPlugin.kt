@@ -19,6 +19,7 @@ import dev.akkraizen.berill.api.ui.fields.EditableList
 import dev.akkraizen.berill.api.ui.layout.ListLayoutSetting
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.plugins.study.data.SUBMITTED
+import dev.akkraizen.berill.plugins.study.data.SubjectRefMigration
 import dev.akkraizen.berill.plugins.study.data.TASK_TYPES
 import dev.akkraizen.berill.plugins.study.data.TASK_TYPES_KEY
 import dev.akkraizen.berill.plugins.study.data.rememberTaskTypes
@@ -35,7 +36,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 object StudyPlugin : BerillPlugin {
-  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + StudyMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> =
+    baseProvides(ctx) + StudyMcp(ctx) + SubjectRefMigration(ctx)
 
   const val SUBJECTS = "subjects"
   const val TASKS = "study_tasks"

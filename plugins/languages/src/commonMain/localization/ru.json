@@ -71,6 +71,7 @@
     "languages.tapToReveal": "нажмите, чтобы увидеть ответ",
     "languages.title": "Языки",
     "languages.trainer": "Тренажёр",
+    "languages.trainerScore": "верно {ok}, ошибок {bad}",
     "languages.translation": "Перевод",
     "languages.untitled": "Без названия",
     "languages.wordOfDay": "Слово дня",

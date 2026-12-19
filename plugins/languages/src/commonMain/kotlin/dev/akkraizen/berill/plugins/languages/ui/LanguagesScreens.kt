@@ -256,16 +256,16 @@ private fun Trainer(
   SectionCard(
     LanguagesText.trainer(),
     Icons.Outlined.Style,
-    trailing = {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Ic(BerillIcons.Check, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
-        Text("$ok", style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.width(6.dp))
-        Ic(BerillIcons.Close, size = 16.dp, tint = MaterialTheme.colorScheme.error)
-        Text("$bad", style = MaterialTheme.typography.labelLarge)
+    // The score is written out and shown once there are answers: "✓ 0 ✕ 0" said nothing before that.
+    trailing = if (ok + bad == 0) {
+      null
+    } else {
+      {
+        Text(
+          LanguagesText.trainerScore(ok, bad)(),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     },
   ) {

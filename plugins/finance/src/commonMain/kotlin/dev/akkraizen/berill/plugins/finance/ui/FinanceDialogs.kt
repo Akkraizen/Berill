@@ -3,6 +3,7 @@ package dev.akkraizen.berill.plugins.finance.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -96,6 +97,7 @@ internal fun EditOperationDialog(
           label = { Text(FinanceText.amount(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+          modifier = Modifier.fillMaxWidth(),
         )
         DropdownField(
           FinanceText.category(),
@@ -118,6 +120,7 @@ internal fun EditOperationDialog(
           date,
           { date = it },
           FinanceText.date(),
+          Modifier.fillMaxWidth(),
           isError = date.toDateOrNull() == null,
         )
         BerillTextField(
@@ -125,6 +128,7 @@ internal fun EditOperationDialog(
           { comment = it },
           label = { Text(FinanceText.comment(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
         )
         if (onDelete != null)
           TextButton(onClick = { askDelete = true }) {

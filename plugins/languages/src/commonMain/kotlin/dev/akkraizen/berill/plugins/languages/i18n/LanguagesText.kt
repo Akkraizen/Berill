@@ -97,6 +97,8 @@ internal object LanguagesText {
   val rule = pluginI18n.tr("languages.rule")
 
   val trainer = pluginI18n.tr("languages.trainer")
+
+  fun trainerScore(ok: Int, bad: Int) = pluginI18n.tr("languages.trainerScore", "ok" to ok, "bad" to bad)
   val onlyWords = pluginI18n.tr("languages.onlyWords")
   val wordsAndPhrases = pluginI18n.tr("languages.wordsAndPhrases")
   val tapToReveal = pluginI18n.tr("languages.tapToReveal")

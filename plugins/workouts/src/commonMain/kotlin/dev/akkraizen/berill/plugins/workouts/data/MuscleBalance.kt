@@ -72,19 +72,67 @@ fun workoutComparisonWeek(today: LocalDate, offset: Int): WorkoutComparisonWeek 
 }
 
 data class PlannedMuscleLoad(val values: List<Double>, val excludedSets: Int, val missingVolumeSets: Int)
+
+/** One planned exercise as the radar counts it: how many sets, and the weight and exact reps when known. */
+private class PlannedLoad(val name: String, val sets: Int, val weight: Double?, val reps: Int?)
+
 fun plannedMuscleLoad(
   program: Program,
   catalog: List<CatalogExercise>,
   metric: MuscleMetric,
   maxes: Map<String, Double> = emptyMap(),
   rounding: Double = DEFAULT_ROUNDING,
+): PlannedMuscleLoad = plannedMuscleLoad(
+  program.days.flatMap { it.exercises }.map { exercise ->
+    PlannedLoad(
+      exercise.name,
+      if (exercise.durationSeconds != null && !exercise.durationPerSet) 1 else exercise.sets.coerceIn(1, 50),
+      exercise.resolvedWeight(maxes, rounding),
+      if (exercise.durationSeconds == null) exercise.reps.trim().toIntOrNull() else null,
+    )
+  },
+  catalog,
+  metric,
+)
+
+/** The plan of one cycle week, with its progression, deload and per-week edits applied. */
+fun plannedMuscleLoad(
+  cycle: Cycle,
+  week: Int,
+  catalog: List<CatalogExercise>,
+  metric: MuscleMetric,
+  maxes: Map<String, Double> = emptyMap(),
+  rounding: Double = DEFAULT_ROUNDING,
+): PlannedMuscleLoad = plannedMuscleLoad(
+  cycle.daysForWeek(week).flatMapIndexed { d, day ->
+    day.exercises.indices.map { e ->
+      val p = cycle.planned(week, d, e, maxes, rounding)
+      PlannedLoad(
+        p.name,
+        p.sets.coerceIn(1, 50),
+        p.weight,
+        if (p.durationSeconds == null) p.reps.trim().toIntOrNull() else null,
+      )
+    }
+  },
+  catalog,
+  metric,
+)
+
+/** The week of [cycle] that holds [date], or null when the cycle has not started by then or is already over. */
+fun Cycle.weekOf(date: LocalDate): Int? = currentWeek(start.toDateOrNull()?.daysUntil(date))
+
+private fun plannedMuscleLoad(
+  load: List<PlannedLoad>,
+  catalog: List<CatalogExercise>,
+  metric: MuscleMetric,
 ): PlannedMuscleLoad {
   val values = DoubleArray(MuscleRegion.entries.size)
   val exercises = catalog.sortedByDescending { it.custom }
   var excluded = 0
   var missing = 0
-  for (exercise in program.days.flatMap { it.exercises }) {
-    val count = if (exercise.durationSeconds != null && !exercise.durationPerSet) 1 else exercise.sets.coerceIn(1, 50)
+  for (exercise in load) {
+    val count = exercise.sets
     val region = exercises.firstOrNull { it.matches(exercise.name) }?.let { muscleRegion(it.muscle) }
     if (region == null) {
       excluded += count
@@ -94,8 +142,8 @@ fun plannedMuscleLoad(
       MuscleMetric.SETS -> count.toDouble()
 
       MuscleMetric.VOLUME -> {
-        val weight = exercise.resolvedWeight(maxes, rounding)?.takeIf { it > 0 && it.isFinite() }
-        val reps = if (exercise.durationSeconds == null) exercise.reps.trim().toIntOrNull()?.takeIf { it > 0 } else null
+        val weight = exercise.weight?.takeIf { it > 0 && it.isFinite() }
+        val reps = exercise.reps?.takeIf { it > 0 }
         val volume = if (weight != null && reps != null) weight * reps * count else null
         if (volume == null || !volume.isFinite()) {
           missing += count
