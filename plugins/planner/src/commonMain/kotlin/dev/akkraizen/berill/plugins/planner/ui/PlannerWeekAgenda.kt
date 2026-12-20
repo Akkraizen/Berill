@@ -1,6 +1,11 @@
 package dev.akkraizen.berill.plugins.planner.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -294,7 +299,8 @@ private fun AgendaDay(
   ) {
     DateColumn(
       if (isToday)
-        "${DAYS_SHORT[day.weekdayIndex]} · ${PlannerText.today()}"
+        // "Сб · Сегодня" does not fit the date column; the strip and the date already name the weekday.
+        PlannerText.today()
       else
         DAYS_SHORT[day.weekdayIndex],
       day.dayMonthShort(),
@@ -318,10 +324,20 @@ private fun AgendaDay(
           deadlines.forEach { DeadlineChip(data, it) }
         }
       tasks.forEach { DayTaskRow(data, it, day, compact = false) }
-      if (adding)
-        InlineAdd(data, day, onStopAdding)
-      else
-        AddLink(onAdd)
+      // The link gives way to the field by a cross-fade; the row's height already follows on its own.
+      AnimatedContent(
+        targetState = adding,
+        transitionSpec = {
+          fadeIn(BerillMotion.slowEffects()) togetherWith fadeOut(BerillMotion.effects()) using
+            SizeTransform(clip = false)
+        },
+        label = "add-task",
+      ) { open ->
+        if (open)
+          InlineAdd(data, day, onStopAdding)
+        else
+          AddLink(onAdd)
+      }
     }
   }
 }
@@ -331,15 +347,16 @@ private fun DeadlineChip(data: PlannerData, deadline: Deadline) {
   Surface(
     onClick = { data.ctx.nav.openPlugin(deadline.pluginId, deadline.route) },
     shape = MaterialTheme.shapes.small,
-    color = MaterialTheme.colorScheme.errorContainer,
-    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    // Neutral, with only the alarm in red: a deadline stands out without outshouting the day's tasks.
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Row(
       Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Ic(Icons.Outlined.Alarm, size = 16.dp)
+      Ic(Icons.Outlined.Alarm, size = 16.dp, tint = MaterialTheme.colorScheme.error)
       Text(deadline.title, style = MaterialTheme.typography.labelLarge)
     }
   }

@@ -39,6 +39,9 @@ data class WeekProgress(val week: Int, val days: List<DayProgress>, val ended: B
   val tonnage get() = days.sumOf { it.tonnage }
 }
 
+/** The day to train next: the first one the journal has nothing for yet, or null once every day has a workout. */
+fun WeekProgress.nextDay(): Int? = days.firstOrNull { it.status == DayStatus.PLANNED }?.day
+
 fun cycleSource(cycleId: String, week: Int, day: Int) = "cycle:$cycleId:$week:$day"
 
 /** The week has ended once its seventh day is behind [today]; without a start date no week ever ends. */

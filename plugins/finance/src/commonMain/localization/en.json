@@ -87,6 +87,11 @@
     "finance.automation.limit": "Monthly limit",
     "finance.automation.save": "Save",
     "finance.automation.monthly": "Monthly",
-    "finance.automation.daily": "Daily"
+    "finance.automation.daily": "Daily",
+    "finance.tabOverview": "Overview",
+    "finance.tabOperations": "Transactions",
+    "finance.recentOperations": "Recent transactions",
+    "finance.allOperations": "All transactions",
+    "finance.noOperationsYet": "No transactions yet"
   }
 }

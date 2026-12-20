@@ -23,6 +23,8 @@ import dev.akkraizen.berill.plugins.workouts.data.ProgramWeek
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutDay
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
 import dev.akkraizen.berill.plugins.workouts.data.cycleSource
+import dev.akkraizen.berill.plugins.workouts.ui.ProgramsTab
+import dev.akkraizen.berill.plugins.workouts.ui.ProgramsTabState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +66,8 @@ class WorkoutsCycleRenderTest {
     listOf(1 to 0, 1 to 1, 2 to 0).forEach { (week, day) ->
       logs.save("log-$week-$day", WorkoutLog(source = cycleSource("c", week, day), finished = true))
     }
-    val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_CYCLE }
+    ProgramsTabState.selected = ProgramsTab.CYCLE
+    val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_PROGRAM }
     val scene = ImageComposeScene(520, 900) {
       MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { page.content(ctx) } }
     }

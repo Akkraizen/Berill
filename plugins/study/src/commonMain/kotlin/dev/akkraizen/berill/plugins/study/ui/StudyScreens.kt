@@ -1,5 +1,11 @@
 package dev.akkraizen.berill.plugins.study.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
@@ -30,12 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.UiText
+import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.deadlineInfo
 import dev.akkraizen.berill.api.ui.display.Ic
@@ -385,13 +392,21 @@ private fun DeadlinesCard(
       active.forEach { item -> SwipeableTaskRow(item, actions) }
     if (done.isEmpty())
       return@SectionCard
+    val arrow by animateFloatAsState(if (showDone) 180f else 0f, BerillMotion.spatial(), label = "submitted")
     TextButton(onClick = onToggleDone) {
-      Ic(if (showDone) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, size = 18.dp)
+      Ic(Icons.Outlined.ExpandMore, size = 18.dp, modifier = Modifier.rotate(arrow))
       Spacer(Modifier.width(6.dp))
       Text(StudyText.submittedCount(done.size)())
     }
-    if (showDone)
-      done.forEach { item -> TaskRow(item, onCycle = { actions.cycle(item) }, onOpen = { actions.open(item) }) }
+    AnimatedVisibility(
+      showDone,
+      enter = expandVertically(BerillMotion.spatial(), expandFrom = Alignment.Top) + fadeIn(BerillMotion.slowEffects()),
+      exit = shrinkVertically(BerillMotion.spatial(), shrinkTowards = Alignment.Top) + fadeOut(BerillMotion.effects()),
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        done.forEach { item -> TaskRow(item, onCycle = { actions.cycle(item) }, onOpen = { actions.open(item) }) }
+      }
+    }
   }
 }
 

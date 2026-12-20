@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.dialogs.ConfirmDialog
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.fields.SearchField
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
@@ -107,7 +110,7 @@ internal fun DictionaryScreen(ctx: PluginContext) {
       SectionTabs(section) { section = it }
     }
     if (shown.isEmpty())
-      item { EmptyHint(LanguagesText.nothingFound()) }
+      item { EmptyState(Icons.Outlined.SearchOff, LanguagesText.nothingFound()) }
     if (layout == ListLayout.CARDS && shown.isNotEmpty())
       item {
         CardGrid(shown, minCardWidth = 190.dp) { entry, modifier ->

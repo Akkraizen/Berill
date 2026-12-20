@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +42,7 @@ import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dialogs.DeleteButton
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.fields.CommitTextField
 import dev.akkraizen.berill.api.ui.fields.IntField
 import dev.akkraizen.berill.api.ui.fields.SearchField
@@ -141,7 +143,7 @@ internal fun RecipesGallery(ctx: PluginContext) {
       )
     }
     if (shown.isEmpty())
-      item { EmptyHint(RecipesText.nothingFound()) }
+      item { EmptyState(Icons.Outlined.SearchOff, RecipesText.nothingFound()) }
     val toggleFavorite: (
       String,
     ) -> Unit = { id -> collection.get(id)?.let { collection.save(id, it.copy(favorite = !it.favorite)) } }

@@ -22,6 +22,9 @@ import dev.akkraizen.berill.plugins.workouts.data.Program
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
 import dev.akkraizen.berill.plugins.workouts.data.cycles
 import dev.akkraizen.berill.plugins.workouts.data.daysForWeek
+import dev.akkraizen.berill.plugins.workouts.data.nextDay
+import dev.akkraizen.berill.plugins.workouts.data.weekProgress
+import dev.akkraizen.berill.plugins.workouts.data.cycleSource
 import dev.akkraizen.berill.plugins.workouts.data.doneSets
 import dev.akkraizen.berill.plugins.workouts.data.formatDuration
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
@@ -33,6 +36,7 @@ import dev.akkraizen.berill.plugins.workouts.data.programs
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.data.totalSets
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
+import dev.akkraizen.berill.plugins.workouts.ui.ExerciseLine
 import dev.akkraizen.berill.plugins.workouts.ui.weekNow
 import dev.akkraizen.berill.plugins.workouts.ui.workoutPrefs
 
@@ -44,31 +48,46 @@ internal data class NextWorkout(
   val source: String,
   val logTitle: String,
   val exercises: List<LoggedExercise>,
-  val lines: List<String>
+  val lines: List<ExerciseLine>
 )
 
-private fun exerciseLine(exercise: LoggedExercise): String {
+private fun exerciseLine(exercise: LoggedExercise): ExerciseLine {
   val first = exercise.sets.firstOrNull()
-  val volume = when {
-    first?.durationSeconds != null ->
-      if (exercise.durationPerSet) {
-        
-      } else {
-        formatDuration(first.durationSeconds)
-      }
-    else -> WorkoutsText.setsReps(exercise.sets.size, first?.reps?.toString() ?: "—")()
-  }
+  val seconds = first?.durationSeconds
+  val volume = if (seconds != null)
+    WorkoutsText.timingSummary(exercise.sets.size, seconds, exercise.durationPerSet)
+  else
+    WorkoutsText.setsReps(exercise.sets.size, first?.reps?.toString() ?: "—")()
   val weight = first?.weight?.let { WorkoutsText.kgValue(formatKg(it))() }
-  return listOfNotNull(exercise.name.ifBlank { WorkoutsText.exercise() } + " " + volume, weight).joinToString(" · ")
+  return ExerciseLine(exercise.name.ifBlank { WorkoutsText.exercise() }, volume, weight)
 }
 
 internal fun nextWorkout(ctx: PluginContext): NextWorkout? {
   val prefs = workoutPrefs(ctx)
   val history = logs(ctx).all()
-  val activeCycle = cycles(ctx).all().filter { it.value.weekNow() != null }.maxByOrNull { it.value.createdAt }
-  if (activeCycle != null)
-    fromCycle(activeCycle, history, prefs.maxes, prefs.rounding)?.let { return it }
-  val all = programs(ctx).all()
+  return nextWorkout(cycles(ctx).all(), programs(ctx).all(), history, prefs.maxes, prefs.rounding)
+}
+
+internal fun nextWorkout(
+  cycles: List<Item<Cycle>>,
+  programs: List<Item<Program>>,
+  history: List<Item<WorkoutLog>>,
+  maxes: Map<String, Double>,
+  rounding: Double,
+): NextWorkout? = cycles.activeCycle()?.let { nextCycleWorkout(it, history, maxes, rounding) }
+  ?: nextProgramWorkout(programs, history, maxes, rounding)
+
+/** The cycle running this week; of several, the newest one. */
+internal fun List<Item<Cycle>>.activeCycle(): Item<Cycle>? =
+  filter { it.value.weekNow() != null }.maxByOrNull { it.value.createdAt }
+
+/** The program day after the last one trained, going round the program; a new program starts at its first day. */
+internal fun nextProgramWorkout(
+  all: List<Item<Program>>,
+  history: List<Item<WorkoutLog>>,
+  maxes: Map<String, Double>,
+  rounding: Double,
+): NextWorkout? {
   if (all.isEmpty())
     return null
   val lastProgramLog = history
@@ -81,7 +100,7 @@ internal fun nextWorkout(ctx: PluginContext): NextWorkout? {
   if (program.value.days.isEmpty())
     return null
   val dayIndex = if (parts?.getOrNull(1) == program.id) ((parts.getOrNull(2)?.toIntOrNull() ?: -1) + 1) % program.value.days.size else 0
-  return fromProgram(program, dayIndex, prefs.maxes, prefs.rounding)
+  return fromProgram(program, dayIndex, maxes, rounding)
 }
 
 private fun fromProgram(program: Item<Program>, dayIndex: Int, maxes: Map<String, Double>, rounding: Double): NextWorkout {
@@ -97,22 +116,30 @@ private fun fromProgram(program: Item<Program>, dayIndex: Int, maxes: Map<String
   )
 }
 
-private fun fromCycle(cycle: Item<Cycle>, history: List<Item<WorkoutLog>>, maxes: Map<String, Double>, rounding: Double): NextWorkout? {
+/** This week's first cycle day the journal has nothing for yet; null once the whole week has workouts. */
+internal fun nextCycleWorkout(
+  cycle: Item<Cycle>,
+  history: List<Item<WorkoutLog>>,
+  maxes: Map<String, Double>,
+  rounding: Double,
+): NextWorkout? {
   val c = cycle.value
   val week = c.weekNow() ?: return null
   val days = c.daysForWeek(week)
-  if (days.isEmpty())
-    return null
-  val prefix = "cycle:${cycle.id}:$week:"
-  val done = history.mapNotNull { it.value.source?.takeIf { s -> s.startsWith(prefix) }?.removePrefix(prefix)?.toIntOrNull() }.toSet()
-  val dayIndex = days.indices.firstOrNull { it !in done } ?: return null
-  val day = days[dayIndex]
+  val dayIndex = c.weekProgress(cycle.id, week, history, maxes, rounding, today()).nextDay() ?: return null
+  return cycleWorkout(cycle, week, dayIndex, maxes, rounding).takeIf { days.isNotEmpty() }
+}
+
+/** Day [dayIndex] of the cycle's [week], with its weights worked out, ready to start. */
+internal fun cycleWorkout(cycle: Item<Cycle>, week: Int, dayIndex: Int, maxes: Map<String, Double>, rounding: Double): NextWorkout {
+  val c = cycle.value
+  val day = c.daysForWeek(week)[dayIndex]
   val plannedExercises = day.exercises.indices.map { c.planned(week, dayIndex, it, maxes, rounding) }
   val exercises = logFromPlan(plannedExercises)
   return NextWorkout(
     title = day.title.ifBlank { WorkoutsText.dayTitle(dayIndex + 1)() },
-    subtitle = listOf(c.title.ifBlank { WorkoutsText.pageCycle() }, WorkoutsText.week(week)()).joinToString(" · "),
-    source = "$prefix$dayIndex",
+    subtitle = listOf(c.title.ifBlank { WorkoutsText.pageCycle() }, WorkoutsText.weekOf(week, c.weeks)()).joinToString(" · "),
+    source = cycleSource(cycle.id, week, dayIndex),
     logTitle = WorkoutsText.fromCycle(c.title, week, day.title)(),
     exercises = exercises,
     lines = exercises.map(::exerciseLine)
@@ -139,7 +166,7 @@ private class NextWorkoutWidget(private val ctx: PluginContext) : WidgetProvider
         open = WidgetAction.Open(route = WorkoutsPlugin.LOG_ROUTE + current.id, page = WorkoutsPlugin.PAGE_JOURNAL),
         blocks = listOf(
           WidgetBlock.Bar(WorkoutsText.widgetInProgress(), "${log.doneSets()}/${log.totalSets()}", if (log.totalSets() == 0) 0f else log.doneSets().toFloat() / log.totalSets()),
-          WidgetBlock.Rows(log.exercises.map { WidgetRow(exerciseLine(it), trailing = "${it.sets.count { s -> s.done }}/${it.sets.size}") }),
+          WidgetBlock.Rows(log.exercises.map { WidgetRow(exerciseLine(it).text(), trailing = "${it.sets.count { s -> s.done }}/${it.sets.size}") }),
           WidgetBlock.Buttons(
             listOf(
               WidgetButton(
@@ -157,7 +184,7 @@ private class NextWorkoutWidget(private val ctx: PluginContext) : WidgetProvider
       ?: return WidgetContent(
         title = title(),
         icon = WidgetIcon.Fitness,
-        open = WidgetAction.Open(page = WorkoutsPlugin.PAGE_PROGRAM),
+        open = WidgetAction.Open(page = WorkoutsPlugin.PAGE_TODAY),
         blocks = listOf(
           WidgetBlock.Text(WorkoutsText.widgetNothingPlanned(), WidgetTone.Muted),
           WidgetBlock.Buttons(listOf(WidgetButton(WorkoutsText.quickWorkout(), WidgetAction.Run(QUICK, opensApp = true), WidgetIcon.Play)))
@@ -167,9 +194,9 @@ private class NextWorkoutWidget(private val ctx: PluginContext) : WidgetProvider
       title = next.title,
       subtitle = next.subtitle,
       icon = WidgetIcon.Fitness,
-      open = WidgetAction.Open(page = WorkoutsPlugin.PAGE_CYCLE),
+      open = WidgetAction.Open(page = WorkoutsPlugin.PAGE_TODAY),
       blocks = listOf(
-        WidgetBlock.Rows(next.lines.map { WidgetRow(it) }),
+        WidgetBlock.Rows(next.lines.map { WidgetRow(it.text()) }),
         WidgetBlock.Buttons(listOf(WidgetButton(WorkoutsText.widgetStart(), WidgetAction.Run(START, opensApp = true), WidgetIcon.Play, primary = true)))
       ),
       empty = WorkoutsText.widgetNoExercises()
@@ -209,7 +236,7 @@ private class NextWorkoutWidget(private val ctx: PluginContext) : WidgetProvider
     return WidgetRow(
       title = WorkoutsText.title(),
       subtitle = listOfNotNull(next.title, next.subtitle).joinToString(" · "),
-      action = WidgetAction.Open(pluginId = WorkoutsPlugin.id, page = WorkoutsPlugin.PAGE_CYCLE),
+      action = WidgetAction.Open(pluginId = WorkoutsPlugin.id, page = WorkoutsPlugin.PAGE_TODAY),
       icon = WidgetIcon.Fitness
     )
   }

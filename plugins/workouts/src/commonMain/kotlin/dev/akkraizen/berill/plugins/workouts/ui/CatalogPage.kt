@@ -1,12 +1,15 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilledTonalButton
@@ -30,9 +33,10 @@ import dev.akkraizen.berill.api.setStringList
 import dev.akkraizen.berill.api.stringList
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
+import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.display.Ic
-import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.FieldWithActions
@@ -153,11 +157,12 @@ private fun CatalogList(ctx: PluginContext) {
       )
     }
     if (groups.isEmpty())
-      item { EmptyHint(CatalogText.nothing()) }
+      item { EmptyState(Icons.Outlined.SearchOff, CatalogText.nothing()) }
     groups.forEach { (m, list) ->
       item(key = "group-$m") {
         SectionCard(
           CatalogText.muscleLabel(m),
+          modifier = Modifier.animateItem(),
           trailing = {
             Text(
               CatalogText.count(list.size),
@@ -166,8 +171,14 @@ private fun CatalogList(ctx: PluginContext) {
             )
           },
         ) {
-          list.forEach { ex ->
-            CatalogRow(ex, images.of(ex)) { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + ex.id) }
+          // Filtering changes the rows of a group in place: its height follows instead of jumping.
+          Column(
+            Modifier.animateContentSize(BerillMotion.spatial()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            list.forEach { ex ->
+              CatalogRow(ex, images.of(ex)) { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + ex.id) }
+            }
           }
         }
       }

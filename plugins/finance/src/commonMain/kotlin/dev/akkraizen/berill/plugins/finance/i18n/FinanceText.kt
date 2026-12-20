@@ -59,6 +59,11 @@ internal object FinanceText {
   fun monthOperations(n: Int) = pluginI18n.tr("finance.monthOperations", "n" to n)
 
   val noOperationsThisMonth = pluginI18n.tr("finance.noOperationsThisMonth")
+  val noOperationsYet = pluginI18n.tr("finance.noOperationsYet")
+  val recentOperations = pluginI18n.tr("finance.recentOperations")
+  val allOperations = pluginI18n.tr("finance.allOperations")
+  val tabOverview = pluginI18n.tr("finance.tabOverview")
+  val tabOperations = pluginI18n.tr("finance.tabOperations")
 
   val amount = pluginI18n.tr("finance.amount")
   val date = pluginI18n.tr("finance.date")

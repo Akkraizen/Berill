@@ -16,6 +16,11 @@ internal object WorkoutsText {
   val title = pluginI18n.tr("workouts.title")
   val description = pluginI18n.tr("workouts.description")
   val pageProgram = pluginI18n.tr("workouts.pageProgram")
+  val pageToday = pluginI18n.tr("workouts.pageToday")
+  val maxesMissing = pluginI18n.tr("workouts.maxesMissing")
+  val missingMaxesBanner = pluginI18n.tr("workouts.missingMaxesBanner")
+  val maxValue = pluginI18n.tr("workouts.maxValue")
+  val pagePrograms = pluginI18n.tr("workouts.pagePrograms")
   val pageCycle = pluginI18n.tr("workouts.pageCycle")
   val pageJournal = pluginI18n.tr("workouts.pageJournal")
   val pageCalculator = pluginI18n.tr("workouts.pageCalculator")
@@ -121,6 +126,20 @@ internal object WorkoutsText {
 
   fun week(n: Int) = pluginI18n.tr("workouts.week", "n" to n)
 
+  fun weekOf(week: Int, total: Int) = pluginI18n.tr("workouts.weekOf", "week" to week, "total" to total)
+
+  val todayDone = pluginI18n.tr("workouts.todayDone")
+  val todayInProgress = pluginI18n.tr("workouts.todayInProgress")
+  val cycleWeekNow = pluginI18n.tr("workouts.cycleWeekNow")
+  val weekAllDone = pluginI18n.tr("workouts.weekAllDone")
+  val nothingPlanned = pluginI18n.tr("workouts.nothingPlanned")
+  val cycleHint = pluginI18n.tr("workouts.cycleHint")
+  val openCycles = pluginI18n.tr("workouts.openCycles")
+  val agoToday = pluginI18n.tr("workouts.agoToday")
+  val agoYesterday = pluginI18n.tr("workouts.agoYesterday")
+
+  fun daysAgo(n: Int) = pluginI18n.plural("workouts.daysAgo", n)
+
   fun weekRange(from: Int, to: Int) = pluginI18n.tr("workouts.weekRange", "from" to from, "to" to to)
 
   val weekStateDone = pluginI18n.tr("workouts.weekStateDone")
@@ -152,7 +171,6 @@ internal object WorkoutsText {
 
   val noMax = pluginI18n.tr("workouts.noMax")
   fun percentOfMaxShort(value: String) = pluginI18n.tr("workouts.percentOfMaxShort", "value" to value)
-  fun missingMaxes(names: String) = pluginI18n.tr("workouts.missingMaxes", "names" to names)
   val overridden = pluginI18n.tr("workouts.overridden")
 
   fun overrideTitle(exercise: String, week: Int) = pluginI18n.tr(
@@ -195,6 +213,25 @@ internal object WorkoutsText {
     pluginI18n.tr("workouts.bestSet", "weight" to weight, "reps" to reps, "e1rm" to e1rm)
 
   val saveAsMax = pluginI18n.tr("workouts.saveAsMax")
+  val maxUpdates = pluginI18n.tr("workouts.maxUpdates")
+  fun maxUpdate(from: String, to: String) = pluginI18n.tr("workouts.maxUpdate", "from" to from, "to" to to)
+  fun maxUpdateBy(weight: String, reps: Int, date: String) =
+    pluginI18n.tr("workouts.maxUpdateBy", "weight" to weight, "reps" to reps, "date" to date)
+  val update = pluginI18n.tr("workouts.update")
+  val notNow = pluginI18n.tr("workouts.notNow")
+  val summary = pluginI18n.tr("workouts.summary")
+  val tonnageTitle = pluginI18n.tr("workouts.tonnageTitle")
+  fun summaryVsLast(delta: String, date: String) = pluginI18n.tr(
+    "workouts.summaryVsLast",
+    "delta" to delta,
+    "date" to date,
+  )
+  fun summarySameAsLast(date: String) = pluginI18n.tr("workouts.summarySameAsLast", "date" to date)
+  val summaryFirst = pluginI18n.tr("workouts.summaryFirst")
+  val records = pluginI18n.tr("workouts.records")
+  fun record(weight: String, reps: Int, e1rm: String, previous: String) =
+    pluginI18n.tr("workouts.record", "weight" to weight, "reps" to reps, "e1rm" to e1rm, "previous" to previous)
+  fun feedInProgress(done: Int, total: Int) = pluginI18n.tr("workouts.feedInProgress", "done" to done, "total" to total)
   val thisWeek = pluginI18n.tr("workouts.thisWeek")
   val weekTonnage = pluginI18n.tr("workouts.weekTonnage")
   val workoutsStat = pluginI18n.tr("workouts.workoutsStat")

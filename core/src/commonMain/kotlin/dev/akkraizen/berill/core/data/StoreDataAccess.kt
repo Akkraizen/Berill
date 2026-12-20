@@ -6,8 +6,10 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.RawCollection
 import dev.akkraizen.berill.api.RawRecord
 import dev.akkraizen.berill.protocol.SyncRecord
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -32,19 +34,23 @@ class TypedCollection<T>(
   override val name: String,
   private val serializer: KSerializer<T>,
 ) : DataCollection<T> {
-  override fun observe(): Flow<List<Item<T>>> = store.observe(name).map { records -> records.mapNotNull(::decode) }
+  // Decoding runs off the UI thread too, not in the collector's context.
+  override fun observe(): Flow<List<Item<T>>> =
+    store.observe(name).map { records -> records.mapNotNull(::decode) }.flowOn(Dispatchers.Default)
 
   override fun observe(id: String): Flow<T?> = store
-    .observe(name)
-    .map { records -> records.firstOrNull { it.id == id }?.let(::decode)?.value }
+    .observe(name, id)
+    .map { record -> record?.let(::decode)?.value }
     .distinctUntilChanged()
+    .flowOn(Dispatchers.Default)
 
   override fun get(id: String): T? = store.get(name, id)?.takeUnless { it.deleted }?.let(::decode)?.value
 
   override fun all(): List<Item<T>> = store.list(name).mapNotNull(::decode)
 
   override fun save(id: String, value: T) {
-    store.put(name, id, changedFields(store.get(name, id), json.encodeToJsonElement(serializer, value).jsonObject))
+    val next = json.encodeToJsonElement(serializer, value).jsonObject
+    store.update(name, id) { current -> changedFields(current, next) }
   }
 
   /**
@@ -96,7 +102,7 @@ class StoreRawCollection(private val store: LocalStore, override val name: Strin
 
   override fun observe(): Flow<List<RawRecord>> = store.observe(name).map { records ->
     records.map { RawRecord(it.id, it.fields) }
-  }
+  }.flowOn(Dispatchers.Default)
 
   override fun get(id: String): RawRecord? = store.get(name, id)?.takeUnless {
     it.deleted

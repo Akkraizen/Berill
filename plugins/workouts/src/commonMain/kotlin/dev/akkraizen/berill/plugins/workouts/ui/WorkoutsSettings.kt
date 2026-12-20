@@ -1,26 +1,15 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
-import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.cards.SectionCard
-import dev.akkraizen.berill.api.ui.display.Ic
-import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.fields.DoubleField
 import dev.akkraizen.berill.api.ui.fields.EditableList
 import dev.akkraizen.berill.api.ui.parseAmount
@@ -41,6 +30,7 @@ private const val BAR_KEY = "bar"
 private const val PLATES_KEY = "plates"
 private const val ROUNDING_KEY = "rounding"
 private const val MAXES_KEY = "maxes"
+private const val MAXES_DISMISSED_KEY = "maxesDismissed"
 private const val RADAR_PLAN_KEY = "radarPlan"
 
 internal data class WorkoutPrefs(
@@ -121,12 +111,26 @@ internal fun setMax(ctx: PluginContext, exercise: String, value: Double?) {
   ctx.settings.set(MAXES_KEY, JsonObject(next.mapValues { JsonPrimitive(it.value) }))
 }
 
+/** 1RM updates turned down, by exercise: each stays quiet until a set beats the value it offered. */
+@Composable
+internal fun rememberDismissedMaxes(ctx: PluginContext): Map<String, Double> {
+  val s = ctx.settings
+  val dismissed by remember(ctx) { s.observe(MAXES_DISMISSED_KEY) }.collectAsState(s.get(MAXES_DISMISSED_KEY))
+  return dismissed.asMaxes()
+}
+
+internal fun dismissMax(ctx: PluginContext, exercise: String, value: Double) {
+  val name = exercise.trim()
+  val current = ctx.settings.get(MAXES_DISMISSED_KEY).asMaxes().filterKeys { it.trim().lowercase() != name.lowercase() }
+  ctx.settings.set(MAXES_DISMISSED_KEY, JsonObject((current + (name to value)).mapValues { JsonPrimitive(it.value) }))
+}
+
 private val ROUNDING_STEPS = listOf(0.5, 1.0, 1.25, 2.5, 5.0)
 
 @Composable
 internal fun WorkoutsSettings(ctx: PluginContext) {
   val prefs = rememberWorkoutPrefs(ctx)
-  SectionCard(WorkoutsText.equipment(), Icons.Outlined.FitnessCenter) {
+  SectionCard(WorkoutsText.equipment(), Icons.Outlined.Album) {
     DoubleField(prefs.bar, { it?.let { v -> setBar(ctx, v) } }, WorkoutsText.defaultBar())
     Text(
       WorkoutsText.availablePlates(),
@@ -150,36 +154,4 @@ internal fun WorkoutsSettings(ctx: PluginContext) {
     ChoiceButtons(ROUNDING_STEPS, prefs.rounding, { formatKg(it) }, { setRounding(ctx, it) })
   }
   MaxesCard(ctx, prefs)
-}
-
-@Composable
-internal fun MaxesCard(ctx: PluginContext, prefs: WorkoutPrefs) {
-  SectionCard(WorkoutsText.maxes(), Icons.Outlined.TrendingUp) {
-    Text(
-      WorkoutsText.maxesHint(),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (prefs.maxes.isEmpty())
-      EmptyHint(WorkoutsText.noMaxes())
-    prefs.maxes.entries
-      .sortedBy { it.key.lowercase() }
-      .forEach { (name, value) ->
-        Row(
-          Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(name, modifier = Modifier.weight(1f))
-          Text(
-            WorkoutsText.kgValue(formatKg(value))(),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.titleSmall,
-          )
-          IconButton(onClick = { setMax(ctx, name, null) }) {
-            Ic(BerillIcons.Delete, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
-      }
-  }
 }

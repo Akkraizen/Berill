@@ -87,6 +87,11 @@
     "finance.automation.limit": "Лимит за месяц",
     "finance.automation.save": "Сохранить",
     "finance.automation.monthly": "Ежемесячно",
-    "finance.automation.daily": "Ежедневно"
+    "finance.automation.daily": "Ежедневно",
+    "finance.tabOverview": "Обзор",
+    "finance.tabOperations": "Операции",
+    "finance.recentOperations": "Последние операции",
+    "finance.allOperations": "Все операции",
+    "finance.noOperationsYet": "Операций пока нет"
   }
 }

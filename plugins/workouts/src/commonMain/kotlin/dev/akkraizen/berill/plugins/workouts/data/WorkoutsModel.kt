@@ -4,21 +4,20 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.TodayItem
 import dev.akkraizen.berill.api.TodayKind
 import dev.akkraizen.berill.api.TodaySource
+import dev.akkraizen.berill.api.ui.formatDecimal
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
-import kotlin.math.floor
-import kotlin.math.round
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
-import dev.akkraizen.berill.api.ui.formatDecimal
+import kotlin.math.floor
+import kotlin.math.round
 
 @Serializable
 data class Exercise(
@@ -30,7 +29,7 @@ data class Exercise(
   val note: String? = null,
   val durationSeconds: Int? = null,
   val durationPerSet: Boolean = false,
-  val restSeconds: Int = 60
+  val restSeconds: Int = 60,
 )
 
 @Serializable
@@ -41,7 +40,7 @@ data class Program(
   val title: String = "",
   val days: List<WorkoutDay> = emptyList(),
   val notes: String? = null,
-  val createdAt: Long = 0
+  val createdAt: Long = 0,
 )
 
 @Serializable
@@ -57,7 +56,7 @@ data class ExerciseOverride(
   val reps: String? = null,
   val weight: Double? = null,
   val durationSeconds: Int? = null,
-  val percent: Double? = null
+  val percent: Double? = null,
 )
 
 @Serializable
@@ -70,7 +69,7 @@ data class Cycle(
   val deloadLast: Boolean = false,
   val overrides: Map<String, ExerciseOverride> = emptyMap(),
   val createdAt: Long = 0,
-  val weekPrograms: Map<Int, ProgramWeek> = emptyMap()
+  val weekPrograms: Map<Int, ProgramWeek> = emptyMap(),
 )
 
 @Serializable
@@ -103,25 +102,36 @@ fun Cycle.applyProgram(program: Program, selectedWeeks: Set<Int>, programId: Str
   require(program.days.size <= MAX_PROGRAM_DAYS)
   require(selectedWeeks.isNotEmpty() && selectedWeeks.all { it in 1..weeks })
   val plans = selectedWeeks.associateWith {
-    ProgramWeek(program.title, program.days.map { day -> day.copy(exercises = day.exercises.map { it.copy() }) }, programId)
+    ProgramWeek(
+      program.title,
+      program.days.map { day ->
+        day.copy(exercises = day.exercises.map { it.copy() })
+      },
+      programId,
+    )
   }
   return copy(
     weekPrograms = weekPrograms + plans,
-    overrides = overrides.filterKeys { it.substringBefore(':').toIntOrNull() !in selectedWeeks }
+    overrides = overrides.filterKeys { it.substringBefore(':').toIntOrNull() !in selectedWeeks },
   )
 }
 
 fun overrideKey(week: Int, day: Int, exercise: Int) = "$week:$day:$exercise"
 
 @Serializable
-data class LoggedSet(val weight: Double? = null, val reps: Int? = null, val done: Boolean = false, val durationSeconds: Int? = null)
+data class LoggedSet(
+  val weight: Double? = null,
+  val reps: Int? = null,
+  val done: Boolean = false,
+  val durationSeconds: Int? = null,
+)
 
 @Serializable
 data class LoggedExercise(
   val name: String = "",
   val sets: List<LoggedSet> = emptyList(),
   val durationPerSet: Boolean = false,
-  val restSeconds: Int = 60
+  val restSeconds: Int = 60,
 )
 
 @Serializable
@@ -132,7 +142,7 @@ data class WorkoutLog(
   val exercises: List<LoggedExercise> = emptyList(),
   val notes: String? = null,
   val finished: Boolean = false,
-  val createdAt: Long = 0
+  val createdAt: Long = 0,
 )
 
 data class PlannedExercise(
@@ -146,7 +156,7 @@ data class PlannedExercise(
   val deload: Boolean,
   val durationSeconds: Int? = null,
   val durationPerSet: Boolean = false,
-  val restSeconds: Int = 60
+  val restSeconds: Int = 60,
 )
 
 fun roundTo(weight: Double, step: Double): Double = if (step <= 0.0) weight else round(weight / step) * step
@@ -159,20 +169,14 @@ fun Map<String, Double>.maxFor(name: String): Double? {
     }
 }
 
-fun Cycle.planned(
-  week: Int,
-  day: Int,
-  exercise: Int,
-  maxes: Map<String, Double>,
-  rounding: Double
-): PlannedExercise {
+fun Cycle.planned(week: Int, day: Int, exercise: Int, maxes: Map<String, Double>, rounding: Double): PlannedExercise {
   val base = daysForWeek(week)[day].exercises[exercise]
   if (base.durationSeconds != null) {
     val override = overrides[overrideKey(week, day, exercise)]
     return PlannedExercise(
       base.name, if (base.durationPerSet) (override?.sets ?: base.sets).coerceIn(1, 50) else 1,
       "", null, null, false, override != null, false,
-      override?.durationSeconds ?: base.durationSeconds, base.durationPerSet, base.restSeconds
+      override?.durationSeconds ?: base.durationSeconds, base.durationPerSet, base.restSeconds,
     )
   }
   val n = (week - 1).coerceAtLeast(0)
@@ -187,6 +191,7 @@ fun Cycle.planned(
   val max = maxes.maxFor(base.name)
   var weight: Double? = when {
     percent != null -> max?.let { it * percent / 100.0 }
+
     base.weight != null ->
       base.weight + if (progression.kind == PROGRESSION_KG) progression.step * growth else 0.0
 
@@ -210,6 +215,7 @@ fun Cycle.planned(
         percent = o.percent
         weight = max?.let { it * o.percent / 100.0 }
       }
+
       o.weight != null -> {
         percent = null
         weight = o.weight
@@ -224,7 +230,7 @@ fun Cycle.planned(
     percent = percent,
     missingMax = percent != null && max == null && o?.weight == null,
     overridden = o != null,
-    deload = deload
+    deload = deload,
   )
 }
 
@@ -237,21 +243,38 @@ fun Cycle.currentWeek(daysSinceStart: Int?): Int? {
 
 fun targetReps(reps: String): Int? = Regex("""\d+""").find(reps)?.value?.toIntOrNull()
 
-fun logFromPlan(exercises: List<PlannedExercise>): List<LoggedExercise> =
-  exercises.map { exercise ->
-    loggedExercise(exercise.name, exercise.sets, exercise.reps, exercise.weight,
-      exercise.durationSeconds, exercise.durationPerSet, exercise.restSeconds)
-  }
+fun logFromPlan(exercises: List<PlannedExercise>): List<LoggedExercise> = exercises.map { exercise ->
+  loggedExercise(
+    exercise.name,
+    exercise.sets,
+    exercise.reps,
+    exercise.weight,
+    exercise.durationSeconds,
+    exercise.durationPerSet,
+    exercise.restSeconds,
+  )
+}
 
-internal fun Exercise.resolvedWeight(maxes: Map<String, Double>, rounding: Double): Double? =
-  if (durationSeconds != null) null else percent?.let { p -> maxes.maxFor(name)?.let { roundTo(it * p / 100.0, rounding) } }
-    ?: weight.takeIf { percent == null }
+internal fun Exercise.resolvedWeight(maxes: Map<String, Double>, rounding: Double): Double? = if (durationSeconds !=
+  null
+) null else percent?.let { p -> maxes.maxFor(name)?.let { roundTo(it * p / 100.0, rounding) } }
+  ?: weight.takeIf { percent == null }
 
-fun logFromDay(day: WorkoutDay, maxes: Map<String, Double> = emptyMap(), rounding: Double = DEFAULT_ROUNDING): List<LoggedExercise> =
-  day.exercises.map { exercise ->
-    loggedExercise(exercise.name, exercise.sets, exercise.reps, exercise.resolvedWeight(maxes, rounding),
-      exercise.durationSeconds, exercise.durationPerSet, exercise.restSeconds)
-  }
+fun logFromDay(
+  day: WorkoutDay,
+  maxes: Map<String, Double> = emptyMap(),
+  rounding: Double = DEFAULT_ROUNDING,
+): List<LoggedExercise> = day.exercises.map { exercise ->
+  loggedExercise(
+    exercise.name,
+    exercise.sets,
+    exercise.reps,
+    exercise.resolvedWeight(maxes, rounding),
+    exercise.durationSeconds,
+    exercise.durationPerSet,
+    exercise.restSeconds,
+  )
+}
 
 private fun loggedExercise(
   name: String,
@@ -260,7 +283,7 @@ private fun loggedExercise(
   weight: Double?,
   durationSeconds: Int?,
   durationPerSet: Boolean,
-  restSeconds: Int
+  restSeconds: Int,
 ): LoggedExercise {
   val loggedSets = if (durationSeconds != null) {
     val count = if (durationPerSet) sets.coerceIn(1, 50) else 1
@@ -271,7 +294,12 @@ private fun loggedExercise(
   return LoggedExercise(name, loggedSets, durationPerSet, restSeconds)
 }
 
-fun WorkoutLog.tonnage(): Double = exercises.sumOf { e -> e.sets.filter { it.done }.sumOf { (it.weight ?: 0.0) * (it.reps ?: 0) } }
+fun WorkoutLog.tonnage(): Double = exercises.sumOf { e ->
+  e.sets.filter { it.done }.sumOf {
+    (it.weight ?: 0.0) *
+      (it.reps ?: 0)
+  }
+}
 
 fun WorkoutLog.doneSets(): Int = exercises.sumOf { e -> e.sets.count { it.done } }
 
@@ -287,7 +315,9 @@ fun estimateOneRepMax(weight: Double, reps: Int): Double? {
   return (epley + brzycki) / 2
 }
 
-fun repsAtPercent(percent: Double): Int = if (percent >= 100) 1 else floor(30 * (100 / percent - 1)).toInt().coerceAtLeast(1)
+fun repsAtPercent(percent: Double): Int = if (percent >=
+  100
+) 1 else floor(30 * (100 / percent - 1)).toInt().coerceAtLeast(1)
 
 data class PlateLoad(val perSide: List<Double>, val total: Double, val remainder: Double)
 
@@ -314,16 +344,13 @@ fun formatKgInput(weight: Double): String {
   return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().trimEnd('0').trimEnd('.')
 }
 
-
 val DEFAULT_PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
 const val DEFAULT_BAR = 20.0
 const val DEFAULT_ROUNDING = 2.5
 
-internal fun LoggedExercise.markAllSetsDone(): LoggedExercise =
-  copy(sets = sets.map { it.copy(done = true) })
+internal fun LoggedExercise.markAllSetsDone(): LoggedExercise = copy(sets = sets.map { it.copy(done = true) })
 
-internal fun WorkoutLog.markAllSetsDone(): WorkoutLog =
-  copy(exercises = exercises.map { it.markAllSetsDone() })
+internal fun WorkoutLog.markAllSetsDone(): WorkoutLog = copy(exercises = exercises.map { it.markAllSetsDone() })
 
 internal fun programs(ctx: PluginContext) = ctx.data.collection(WorkoutsPlugin.PROGRAMS, Program.serializer())
 
@@ -331,7 +358,13 @@ internal fun cycles(ctx: PluginContext) = linkedCycles(ctx)
 
 internal fun logs(ctx: PluginContext) = ctx.data.collection(WorkoutsPlugin.LOGS, WorkoutLog.serializer())
 
-internal fun createWorkout(ctx: PluginContext, title: String, source: String?, exercises: List<LoggedExercise>, date: String = today().toString()): String {
+internal fun createWorkout(
+  ctx: PluginContext,
+  title: String,
+  source: String?,
+  exercises: List<LoggedExercise>,
+  date: String = today().toString(),
+): String {
   val id = ctx.data.newId()
   val suggested = withPreviousWeights(exercises, logs(ctx).all().map { it.value })
   logs(ctx).save(id, WorkoutLog(date, title, source, suggested, createdAt = nowMillis()))
@@ -344,27 +377,31 @@ internal fun startWorkout(ctx: PluginContext, title: String, source: String?, ex
 }
 
 internal fun withPreviousWeights(exercises: List<LoggedExercise>, history: List<WorkoutLog>): List<LoggedExercise> {
-  val completed = history.filter { it.finished }.sortedWith(compareByDescending<WorkoutLog> { it.date }.thenByDescending { it.createdAt })
+  val completed = history.filter {
+    it.finished
+  }.sortedWith(compareByDescending<WorkoutLog> { it.date }.thenByDescending { it.createdAt })
   return exercises.map { exercise ->
-    val previous = completed.firstNotNullOfOrNull { log -> log.exercises.firstOrNull {
-      it.name.equals(exercise.name, ignoreCase = true) && it.sets.any { set -> set.done && set.weight != null }
-    } }
-    exercise.copy(sets = exercise.sets.mapIndexed { index, set ->
-      val old = previous?.sets?.getOrNull(index)?.takeIf { it.done } ?: previous?.sets?.lastOrNull { it.done }
-      if (set.weight == null && set.durationSeconds == null && old?.weight != null)
-        set.copy(weight = old.weight)
-      else
-        set
-    })
+    val previous = completed.firstNotNullOfOrNull { log ->
+      log.exercises.firstOrNull {
+        it.name.equals(exercise.name, ignoreCase = true) && it.sets.any { set -> set.done && set.weight != null }
+      }
+    }
+    exercise.copy(
+      sets = exercise.sets.mapIndexed { index, set ->
+        val old = previous?.sets?.getOrNull(index)?.takeIf { it.done } ?: previous?.sets?.lastOrNull { it.done }
+        if (set.weight == null && set.durationSeconds == null && old?.weight != null)
+          set.copy(weight = old.weight)
+        else
+          set
+      },
+    )
   }
 }
 
 internal class WorkoutsToday(private val ctx: PluginContext) : TodaySource {
   override fun today(date: LocalDate): Flow<List<TodayItem>> =
     combine(cycles(ctx).observe(), logs(ctx).observe()) { all, done ->
-      val monday = date.minus(date.dayOfWeek.ordinal, DateTimeUnit.DAY)
       val todayLogs = done.filter { it.value.date == date.toString() }
-      val weekLogs = done.count { log -> log.value.date.toDateOrNull()?.let { it >= monday && it < date } == true }
       val active = all.mapNotNull { item ->
         val start = item.value.start.toDateOrNull() ?: return@mapNotNull null
         val offset = start.daysUntil(date)
@@ -379,24 +416,46 @@ internal class WorkoutsToday(private val ctx: PluginContext) : TodaySource {
             title = log.value.title,
             kind = TodayKind.WORKOUT,
             pluginId = ctx.pluginId,
-            detail = WorkoutsText.exercises(log.value.exercises.size),
-            done = log.value.finished || log.value.exercises.any { exercise -> exercise.sets.any { it.done } }
-          ) { ctx.nav.openPlugin(ctx.pluginId, WorkoutsPlugin.LOG_ROUTE + log.id) }
+            // Started is not done: the row is ticked off when the workout is finished.
+            detail = when {
+              log.value.finished ->
+                "${WorkoutsText.setsDone(
+                  log.value.doneSets(),
+                  log.value.totalSets(),
+                )()} · ${WorkoutsText.tonnage(formatKg(log.value.tonnage()))()}"
+
+              log.value.exercises.any { exercise -> exercise.sets.any { it.done } } ->
+                WorkoutsText.feedInProgress(log.value.doneSets(), log.value.totalSets())()
+
+              else -> WorkoutsText.exercises(log.value.exercises.size)
+            },
+            done = log.value.finished,
+          ) { ctx.nav.openPlugin(ctx.pluginId, WorkoutsPlugin.LOG_ROUTE + log.id, WorkoutsPlugin.PAGE_JOURNAL) }
         }
+
         active != null -> {
           val (item, week, cycle) = active
           val days = cycle.daysForWeek(week)
-          if (days.isEmpty() || weekLogs >= days.size)
+          // Statuses only: planned weights do not matter here, so no 1RMs are needed.
+          val next = cycle.weekProgress(item.id, week, done, emptyMap(), DEFAULT_ROUNDING, date).nextDay()
+          if (next == null)
             emptyList()
-          else listOf(TodayItem(
-            id = "${ctx.pluginId}/${item.id}/$week",
-            title = days[weekLogs].title.ifBlank { cycle.title },
-            kind = TodayKind.WORKOUT,
-            pluginId = ctx.pluginId,
-            detail = "${cycle.weekPrograms[week]?.title ?: cycle.title} · ${dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText.week(week)()}",
-            done = false
-          ) { ctx.nav.openPlugin(ctx.pluginId) })
+          else listOf(
+            TodayItem(
+              id = "${ctx.pluginId}/${item.id}/$week",
+              title = days[next].title.ifBlank { cycle.title },
+              kind = TodayKind.WORKOUT,
+              pluginId = ctx.pluginId,
+              detail = listOf(
+                cycle.weekPrograms[week]?.title ?: cycle.title,
+                WorkoutsText.weekOf(week, cycle.weeks)(),
+                WorkoutsText.exercises(days[next].exercises.size),
+              ).joinToString(" · "),
+              done = false,
+            ) { ctx.nav.openPlugin(ctx.pluginId, page = WorkoutsPlugin.PAGE_TODAY) },
+          )
         }
+
         else -> emptyList()
       }
     }

@@ -35,8 +35,12 @@ import dev.akkraizen.berill.core.widgets.WidgetText
 import dev.akkraizen.berill.core.widgets.journalMood
 import dev.akkraizen.berill.protocol.SyncRecord
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.*
 import kotlin.time.Clock
 
@@ -85,9 +89,9 @@ internal fun TrashDialog(core: BerillCore, close: () -> Unit) {
   var pending by remember { mutableStateOf<List<SyncRecord>?>(null) }
   var clearAll by remember { mutableStateOf(false) }
   LaunchedEffect(revision) {
-    core.store.changes.onStart { emit(Unit) }.collect {
+    core.store.changes.onStart { emit(Unit) }.conflate().collect {
       try {
-        deleted = core.store.deletedRecords()
+        deleted = withContext(Dispatchers.Default) { core.store.deletedRecords() }
         loadError = null
       } catch (e: CancellationException) {
         throw e
@@ -283,9 +287,10 @@ internal fun DayDialog(core: BerillCore, close: () -> Unit) {
   LaunchedEffect(date, revision, enabledPlugins) {
     entries = emptyList()
     loadError = null
-    core.store.changes.onStart { emit(Unit) }.collect {
+    // Every autosaved keystroke emits a change: collapse bursts and read all plugin sources off the UI thread.
+    core.store.changes.onStart { emit(Unit) }.conflate().collect {
       try {
-        entries = core.connections.day(date)
+        entries = withContext(Dispatchers.Default) { core.connections.day(date) }
         loadError = null
       } catch (e: CancellationException) {
         throw e
@@ -293,6 +298,7 @@ internal fun DayDialog(core: BerillCore, close: () -> Unit) {
         AppLog.error("day", "load", e)
         loadError = failureMessage(e)
       }
+      delay(REFRESH_GAP_MILLIS)
     }
   }
   val noteBody = rememberDailyNoteBody(core, date)
@@ -442,3 +448,6 @@ private fun MoodRow(selected: Int?, onSelect: (Int) -> Unit) {
     }
   }
 }
+
+/** Shortest gap between two reloads of the Day panel while changes keep coming. */
+private const val REFRESH_GAP_MILLIS = 300L

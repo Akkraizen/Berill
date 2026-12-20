@@ -37,26 +37,48 @@ fun TabbedPluginList(
   content: LazyListScope.(tab: Int) -> Unit,
 ) {
   var selected by rememberSaveable { mutableIntStateOf(0) }
-  val saved = rememberSaveableStateHolder()
   val current = selected.coerceIn(0, tabs.lastIndex)
   Column(modifier.fillMaxSize()) {
     TabsToolbar(tabs, current, { selected = it }, actions)
-    AnimatedContent(
-      targetState = current,
-      modifier = Modifier.weight(1f).swipeArea(
-        canSwipe = { direction -> if (direction == SwipeDirection.NEXT) current < tabs.lastIndex else current > 0 },
-        feedback = false,
-      ) { direction ->
-        selected =
-          (current + if (direction == SwipeDirection.NEXT) 1 else -1).coerceIn(0, tabs.lastIndex)
-      },
-      transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
-      label = "tabs",
-    ) { tab ->
-      saved.SaveableStateProvider(tab) {
-        PluginList { content(tab) }
-      }
+    AnimatedTabs(current, tabs.size, { selected = it }, Modifier.weight(1f), swipe = true) { tab ->
+      PluginList { content(tab) }
     }
+  }
+}
+
+/**
+ * The content of tab [selected] of [count], sliding in from the side its tab lies on, each tab
+ * keeping its own scroll and input. For pages that lay out their tabs themselves under [TabsToolbar].
+ * With [swipe], a horizontal swipe moves to the neighbouring tab; leave it off where the swipe
+ * already belongs to something else, such as the plugin's own pages.
+ */
+@Composable
+fun AnimatedTabs(
+  selected: Int,
+  count: Int,
+  onSelect: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  swipe: Boolean = false,
+  content: @Composable (tab: Int) -> Unit,
+) {
+  val saved = rememberSaveableStateHolder()
+  val current = selected.coerceIn(0, (count - 1).coerceAtLeast(0))
+  val area = if (swipe)
+    modifier.swipeArea(
+      canSwipe = { direction -> if (direction == SwipeDirection.NEXT) current < count - 1 else current > 0 },
+      feedback = false,
+    ) { direction ->
+      onSelect((current + if (direction == SwipeDirection.NEXT) 1 else -1).coerceIn(0, count - 1))
+    }
+  else
+    modifier
+  AnimatedContent(
+    targetState = current,
+    modifier = area,
+    transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
+    label = "tabs",
+  ) { tab ->
+    saved.SaveableStateProvider(tab) { content(tab) }
   }
 }
 

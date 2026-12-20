@@ -1,8 +1,11 @@
 package dev.akkraizen.berill.plugins.finance.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
@@ -17,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
+import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.YearMonth
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.display.Ic
@@ -37,9 +42,10 @@ import dev.akkraizen.berill.api.ui.fields.DateTextField
 import dev.akkraizen.berill.api.ui.fields.MonthSwitcher
 import dev.akkraizen.berill.api.ui.formatRub
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
+import dev.akkraizen.berill.api.ui.layout.AnimatedTabs
 import dev.akkraizen.berill.api.ui.layout.FieldsRow
-import dev.akkraizen.berill.api.ui.layout.TAB_STATISTICS
-import dev.akkraizen.berill.api.ui.layout.TabbedPluginList
+import dev.akkraizen.berill.api.ui.layout.PluginList
+import dev.akkraizen.berill.api.ui.layout.TabsToolbar
 import dev.akkraizen.berill.api.ui.layout.TwoPane
 import dev.akkraizen.berill.api.ui.parseAmount
 import dev.akkraizen.berill.api.ui.selection.ChoiceChips
@@ -116,61 +122,60 @@ internal fun FinanceScreen(ctx: PluginContext) {
     .toList()
     .sortedByDescending { it.second }
 
-  TabbedPluginList { tab ->
-    if (tab == TAB_STATISTICS) {
-      item { MonthSwitcher(month, { month = it }) }
-      item { FinanceStatistics(ops.map { it.value }, month) }
-      if (byCategory.isNotEmpty())
-        item {
-          SectionCard(FinanceText.expensesByCategory(), Icons.Outlined.PieChart) {
-            val max = byCategory.first().second.coerceAtLeast(1.0)
-            byCategory.forEach { (category, sum) ->
-              CategoryBar(category, sum, (sum / max).toFloat())
-            }
-          }
-        }
-      return@TabbedPluginList
-    }
-    item {
-      TwoPane(
-        left = {
-          SectionCard(FinanceText.newOperation(), Icons.Outlined.PostAdd) {
-            AddOperationForm(accounts.map { it.value.title }, categories) { op ->
-              opsCollection.save(ctx.data.newId(), op)
-            }
-          }
-        },
-        right = {
-          val total = accounts.sumOf { balance(it.value, ops) }
-          SectionCard(
-            FinanceText.savingsAccounts(formatRub(total))(),
-            Icons.Outlined.AccountBalance,
-            trailing = {
-              TextButton(onClick = { addingAccount = true }) {
-                Ic(BerillIcons.Add, size = 18.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(FinanceText.account())
+  val recentOps = ops
+    .sortedWith(compareByDescending<Item<Operation>> { it.value.date }.thenByDescending { it.id })
+    .take(RECENT_COUNT)
+  var tab by rememberSaveable { mutableIntStateOf(TAB_OVERVIEW) }
+  val tabs = listOf(FinanceText.tabOverview(), FinanceText.tabOperations(), UiText.tabStatistics())
+
+  Column(Modifier.fillMaxSize()) {
+    TabsToolbar(tabs, tab, { tab = it })
+    AnimatedTabs(tab, tabs.size, { tab = it }, Modifier.weight(1f), swipe = true) { shown ->
+      PluginList {
+        when (shown) {
+          TAB_OPERATIONS -> {
+            item { MonthSwitcher(month, { month = it }) }
+            item {
+              SectionCard(FinanceText.monthOperations(monthOps.size)(), Icons.Outlined.ReceiptLong) {
+                if (monthOps.isEmpty())
+                  EmptyHint(FinanceText.noOperationsThisMonth())
+                monthOps.forEach { item -> OperationRow(item.value) { editingOp = item } }
               }
-            },
-          ) {
-            if (accounts.isEmpty())
-              EmptyHint(FinanceText.noAccountsYet())
-            accounts.forEach { item ->
-              AccountRow(item.value, balance(item.value, ops)) { editingAccount = item }
             }
           }
-        },
-      )
-    }
-    item { MonthSwitcher(month, { month = it }) }
-    item {
-      SectionCard(FinanceText.monthOperations(monthOps.size)(), Icons.Outlined.ReceiptLong) {
-        if (monthOps.isEmpty())
-          EmptyHint(FinanceText.noOperationsThisMonth())
-        monthOps.forEach { item -> OperationRow(item.value) { editingOp = item } }
+
+          TAB_STATS -> {
+            item { MonthSwitcher(month, { month = it }) }
+            item { FinanceStatistics(ops.map { it.value }, month) }
+            if (byCategory.isNotEmpty())
+              item {
+                SectionCard(FinanceText.expensesByCategory(), Icons.Outlined.PieChart) {
+                  val max = byCategory.first().second.coerceAtLeast(1.0)
+                  byCategory.forEach { (category, sum) ->
+                    CategoryBar(category, sum, (sum / max).toFloat())
+                  }
+                }
+              }
+          }
+
+          else -> overview(
+            ctx = ctx,
+            ops = ops,
+            accounts = accounts,
+            categories = categories,
+            recentOps = recentOps,
+            onSaveOp = { opsCollection.save(ctx.data.newId(), it) },
+            onEditOp = { editingOp = it },
+            onAllOps = {
+              month = YearMonth.current()
+              tab = TAB_OPERATIONS
+            },
+            onEditAccount = { editingAccount = it },
+            onAddAccount = { addingAccount = true },
+          )
+        }
       }
     }
-    item { FinanceAutomation(ctx, ops) }
   }
 
   editingOp?.let { item ->
@@ -345,3 +350,63 @@ private fun AddOperationForm(
 
 internal fun formatPlain(value: Double): String =
   if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
+private const val TAB_OVERVIEW = 0
+private const val TAB_OPERATIONS = 1
+private const val TAB_STATS = 2
+private const val RECENT_COUNT = 5
+
+private fun LazyListScope.overview(
+  ctx: PluginContext,
+  ops: List<Item<Operation>>,
+  accounts: List<Item<Account>>,
+  categories: Map<OperationKind, List<String>>,
+  recentOps: List<Item<Operation>>,
+  onSaveOp: (Operation) -> Unit,
+  onEditOp: (Item<Operation>) -> Unit,
+  onAllOps: () -> Unit,
+  onEditAccount: (Item<Account>) -> Unit,
+  onAddAccount: () -> Unit,
+) {
+  item {
+    TwoPane(
+      left = {
+        SectionCard(FinanceText.newOperation(), Icons.Outlined.PostAdd) {
+          AddOperationForm(accounts.map { it.value.title }, categories, onSaveOp)
+        }
+        SectionCard(
+          FinanceText.recentOperations(),
+          Icons.Outlined.ReceiptLong,
+          trailing = {
+            TextButton(onClick = onAllOps) { Text(FinanceText.allOperations()) }
+          },
+        ) {
+          if (recentOps.isEmpty())
+            EmptyHint(FinanceText.noOperationsYet())
+          recentOps.forEach { item -> OperationRow(item.value) { onEditOp(item) } }
+        }
+      },
+      right = {
+        val total = accounts.sumOf { balance(it.value, ops) }
+        SectionCard(
+          FinanceText.savingsAccounts(formatRub(total))(),
+          Icons.Outlined.AccountBalance,
+          trailing = {
+            TextButton(onClick = onAddAccount) {
+              Ic(BerillIcons.Add, size = 18.dp)
+              Spacer(Modifier.width(6.dp))
+              Text(FinanceText.account())
+            }
+          },
+        ) {
+          if (accounts.isEmpty())
+            EmptyHint(FinanceText.noAccountsYet())
+          accounts.forEach { item ->
+            AccountRow(item.value, balance(item.value, ops)) { onEditAccount(item) }
+          }
+        }
+      },
+    )
+  }
+  item { FinanceAutomation(ctx, ops) }
+}

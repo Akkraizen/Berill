@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
@@ -46,7 +47,7 @@ import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.dialogs.ConfirmDialog
 import dev.akkraizen.berill.api.ui.display.Ic
-import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.fields.DateField
 import dev.akkraizen.berill.api.ui.fields.parseClock
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
@@ -89,7 +90,14 @@ internal fun MedicationsPage(ctx: PluginContext) {
       }
     }
     if (all.isEmpty())
-      item { SectionCard { EmptyHint(HealthText.noMedications()) } }
+      item {
+        SectionCard {
+          EmptyState(Icons.Outlined.Medication, HealthText.noMedications(), actionLabel = HealthText.newMedication()) {
+            editing =
+              NEW
+          }
+        }
+      }
     else
       item { MedicationOverview(all, intakeMap, day) }
     if (active.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.plugins.planner.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.DAYS_SHORT
+import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dayMonthShort
 import dev.akkraizen.berill.api.ui.display.Ic
@@ -61,14 +63,7 @@ internal fun PlannerScreen(ctx: PluginContext) {
 
   val monday = now.mondayOfWeek().plusDays(weekOffset * 7)
   val days = (0..6).map { monday.plusDays(it) }
-  val weekId = monday.isoWeekId()
   val isCurrentWeek = weekOffset == 0
-  val byDate = all.filter { it.value.date != null }.groupBy { it.value.date!! }
-  val goals = all.filter { it.value.week == weekId }.sortedWith(taskOrder)
-  val tails =
-    days
-      .filter { it < now }
-      .flatMap { d -> byDate[d.toString()].orEmpty().filter { !it.value.done }.map { d to it } }
 
   val stepWeek: (SwipeDirection) -> Unit = { direction ->
     weekOffset += if (direction == SwipeDirection.NEXT) 1 else -1
@@ -89,15 +84,31 @@ internal fun PlannerScreen(ctx: PluginContext) {
       )
     }
     item {
-      TwoPane(
-        left = { WeekAgenda(data, weekId, days, all, deadlines, stepWeek) },
-        right = {
-          GoalsCard(data, weekId, goals)
-          if (tails.isNotEmpty())
-            OverdueTasksCard(data, tails, canReschedule = isCurrentWeek)
-          WeekSummary(data, weekId)
-        },
-      )
+      // The week slides in from the side it lies on, so a change of week reads as moving, not as a reload.
+      AnimatedContent(
+        targetState = weekOffset,
+        transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
+        label = "week",
+      ) { offset ->
+        val shownMonday = now.mondayOfWeek().plusDays(offset * 7)
+        val shownDays = (0..6).map { shownMonday.plusDays(it) }
+        val shownWeek = shownMonday.isoWeekId()
+        val byDate = all.filter { it.value.date != null }.groupBy { it.value.date!! }
+        val goals = all.filter { it.value.week == shownWeek }.sortedWith(taskOrder)
+        val tails =
+          shownDays
+            .filter { it < now }
+            .flatMap { d -> byDate[d.toString()].orEmpty().filter { !it.value.done }.map { d to it } }
+        TwoPane(
+          left = { WeekAgenda(data, shownWeek, shownDays, all, deadlines, stepWeek) },
+          right = {
+            GoalsCard(data, shownWeek, goals)
+            if (tails.isNotEmpty())
+              OverdueTasksCard(data, tails, canReschedule = offset == 0)
+            WeekSummary(data, shownWeek)
+          },
+        )
+      }
     }
   }
 }

@@ -77,4 +77,18 @@ class CycleProgressTest {
     val week = cycle.copy(start = null).weekProgress("c", 1, emptyList(), emptyMap(), 2.5, LocalDate(2030, 1, 1))
     assertEquals(listOf(DayStatus.PLANNED, DayStatus.PLANNED), week.days.map { it.status })
   }
+
+  @Test
+  fun nextDayIsTheFirstOneWithoutAWorkout() {
+    val started = listOf(log("a", cycleSource("c", 1, 0), finished = false, done = 1))
+    val week = cycle.weekProgress("c", 1, started, emptyMap(), 2.5, LocalDate(2026, 11, 4))
+    assertEquals(1, week.nextDay())
+
+    val both = started + log("b", cycleSource("c", 1, 1), finished = true, done = 3)
+    assertEquals(null, cycle.weekProgress("c", 1, both, emptyMap(), 2.5, LocalDate(2026, 11, 4)).nextDay())
+
+    // A workout outside the program does not move the plan on.
+    val outside = listOf(log("q", "program:p:0", finished = true, done = 3))
+    assertEquals(0, cycle.weekProgress("c", 1, outside, emptyMap(), 2.5, LocalDate(2026, 11, 4)).nextDay())
+  }
 }

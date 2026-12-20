@@ -93,7 +93,31 @@ private val BerillTypography = Base.copy(
   titleLarge = Base.titleLarge.copy(fontWeight = FontWeight.Bold),
   titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
   labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+).tabularDigits()
+
+/**
+ * Digits of one width in every style, so numbers that change or stand in a column (counters,
+ * weights, sums, times) keep their place instead of shifting by a hair with each digit.
+ */
+private fun Typography.tabularDigits(): Typography = copy(
+  displayLarge = displayLarge.tabular(),
+  displayMedium = displayMedium.tabular(),
+  displaySmall = displaySmall.tabular(),
+  headlineLarge = headlineLarge.tabular(),
+  headlineMedium = headlineMedium.tabular(),
+  headlineSmall = headlineSmall.tabular(),
+  titleLarge = titleLarge.tabular(),
+  titleMedium = titleMedium.tabular(),
+  titleSmall = titleSmall.tabular(),
+  bodyLarge = bodyLarge.tabular(),
+  bodyMedium = bodyMedium.tabular(),
+  bodySmall = bodySmall.tabular(),
+  labelLarge = labelLarge.tabular(),
+  labelMedium = labelMedium.tabular(),
+  labelSmall = labelSmall.tabular(),
 )
+
+private fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 fun widgetColorSchemes(appearance: Appearance): Pair<ColorScheme, ColorScheme>? {
   if (appearance.accent == Appearance.ACCENT_DYNAMIC)

@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -54,12 +55,13 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.BerillIcons
-import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
+import dev.akkraizen.berill.api.ui.animation.BerillMotion
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dayMonthShort
 import dev.akkraizen.berill.api.ui.daysFromToday
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
 import dev.akkraizen.berill.api.ui.interaction.interactive
@@ -94,21 +96,10 @@ import dev.akkraizen.berill.plugins.workouts.data.weekSpans
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 import kotlin.math.roundToInt
 
-@Composable
-internal fun CyclePage(ctx: PluginContext) {
-  val route by ctx.nav.route.collectAsState()
-  AnimatedRoute(route) { r ->
-    if (r != null && r.startsWith(WorkoutsPlugin.CYCLE_ROUTE))
-      CycleEditor(ctx, r.removePrefix(WorkoutsPlugin.CYCLE_ROUTE))
-    else
-      CycleList(ctx)
-  }
-}
-
 internal fun Cycle.weekNow(): Int? = currentWeek(start.toDateOrNull()?.let { -it.daysFromToday() })
 
 @Composable
-private fun CycleList(ctx: PluginContext) {
+internal fun CycleList(ctx: PluginContext) {
   val collection = remember(ctx) { cycles(ctx) }
   val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
   val journal = remember(ctx) { logs(ctx) }
@@ -127,8 +118,15 @@ private fun CycleList(ctx: PluginContext) {
       }
     }
     if (sorted.isEmpty())
-      item { SectionCard { EmptyHint(WorkoutsText.noCycles()) } }
-    items(sorted, key = { it.id }) { item -> CycleCard(ctx, item, history) }
+      item {
+        SectionCard {
+          EmptyState(Icons.Outlined.CalendarMonth, WorkoutsText.noCycles(), actionLabel = WorkoutsText.newCycle()) {
+            creating =
+              true
+          }
+        }
+      }
+    items(sorted, key = { it.id }) { item -> Box(Modifier.animateItem()) { CycleCard(ctx, item, history) } }
   }
 
   if (creating)
@@ -185,37 +183,58 @@ private fun CycleCard(ctx: PluginContext, item: Item<Cycle>, history: List<Item<
 
     WeekSwitcher(c, week, now, onPrevious = { shown = week - 1 }, onNext = { shown = week + 1 })
 
-    val weekProgress = progress[week - 1]
-    if (weekProgress.days.isNotEmpty())
-      WeekPlanFact(weekProgress)
+    // The week's days slide in from the side it lies on, as when paging between tabs.
+    AnimatedContent(
+      targetState = week,
+      transitionSpec = { BerillMotion.slide(forward = targetState > initialState) },
+      label = "cycle-week",
+    ) { shownWeek ->
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val weekProgress = progress[shownWeek - 1]
+        if (weekProgress.days.isNotEmpty())
+          WeekPlanFact(weekProgress)
 
-    val days = c.daysForWeek(week)
-    if (days.isEmpty())
-      EmptyHint(WorkoutsText.programSummaryEmpty())
-    days.forEachIndexed { d, day ->
-      val planned = day.exercises.indices.map { e -> c.planned(week, d, e, prefs.maxes, prefs.rounding) }
-      val fact = weekProgress.days.getOrNull(d)
-      val logId = fact?.logId
-      DayStartRow(
-        day.title,
-        planned.map { plannedSummary(it) },
-        collapseKey = "workouts/cycle/${item.id}/$week/$d",
-        status = fact?.let { { DayFact(it) } },
-        actionLabel = when (fact?.status) {
-          DayStatus.DONE -> WorkoutsText.open()
-          DayStatus.STARTED -> WorkoutsText.resume()
-          else -> null
-        },
-      ) {
-        if (logId != null)
-          ctx.nav.openPlugin(WorkoutsPlugin.id, WorkoutsPlugin.LOG_ROUTE + logId, WorkoutsPlugin.PAGE_JOURNAL)
-        else
-          startWorkout(
-            ctx,
-            WorkoutsText.fromCycle(c.title, week, day.title)(),
-            cycleSource(item.id, week, d),
-            logFromPlan(planned),
-          )
+        val days = c.daysForWeek(shownWeek)
+        if (days.isEmpty())
+          EmptyHint(WorkoutsText.programSummaryEmpty())
+        val plans = days.mapIndexed { d, day ->
+          day.exercises.indices.map { e -> c.planned(shownWeek, d, e, prefs.maxes, prefs.rounding) }
+        }
+        MissingMaxesBanner(
+          ctx,
+          plans.flatten().filter {
+            it.missingMax
+          }.map { it.name.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() },
+        )
+        SharedExerciseColumns(plans.flatten().map { plannedSummary(it) }) {
+          days.forEachIndexed { d, day ->
+            val planned = plans[d]
+            val fact = weekProgress.days.getOrNull(d)
+            val logId = fact?.logId
+            DayStartRow(
+              day.title,
+              planned.map { plannedSummary(it) },
+              collapseKey = "workouts/cycle/${item.id}/$shownWeek/$d",
+              quiet = true,
+              status = fact?.let { { DayFact(it) } },
+              actionLabel = when (fact?.status) {
+                DayStatus.DONE -> WorkoutsText.open()
+                DayStatus.STARTED -> WorkoutsText.resume()
+                else -> null
+              },
+            ) {
+              if (logId != null)
+                ctx.nav.openPlugin(WorkoutsPlugin.id, WorkoutsPlugin.LOG_ROUTE + logId, WorkoutsPlugin.PAGE_JOURNAL)
+              else
+                startWorkout(
+                  ctx,
+                  WorkoutsText.fromCycle(c.title, shownWeek, day.title)(),
+                  cycleSource(item.id, shownWeek, d),
+                  logFromPlan(planned),
+                )
+            }
+          }
+        }
       }
     }
   }
@@ -442,7 +461,7 @@ private fun WeekSwitcher(c: Cycle, week: Int, now: Int?, onPrevious: () -> Unit,
 
 /** What the journal holds for the shown week against what the plan asked for. */
 @Composable
-private fun WeekPlanFact(p: WeekProgress) {
+internal fun WeekPlanFact(p: WeekProgress) {
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Text(WorkoutsText.planFact(), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -492,22 +511,18 @@ private fun DayFact(d: DayProgress) {
   )
 }
 
-private fun plannedSummary(p: PlannedExercise): String {
+private fun plannedSummary(p: PlannedExercise): ExerciseLine {
   val weight = when {
     p.weight != null -> WorkoutsText.kgValue(formatKg(p.weight))()
     p.missingMax -> WorkoutsText.noMax()
     else -> null
   }
-  return listOfNotNull(
-    p.name.ifBlank { WorkoutsText.exercise() } +
-      " " +
-      (
-        p.durationSeconds?.let { WorkoutsText.timingSummary(p.sets, it, p.durationPerSet) }
-          ?: WorkoutsText.setsReps(p.sets, p.reps)()
-        ),
+  return ExerciseLine(
+    p.name.ifBlank { WorkoutsText.exercise() },
+    p.durationSeconds?.let { WorkoutsText.timingSummary(p.sets, it, p.durationPerSet) }
+      ?: WorkoutsText.setsReps(p.sets, p.reps)(),
     weight,
   )
-    .joinToString(" · ")
 }
 
 @Composable

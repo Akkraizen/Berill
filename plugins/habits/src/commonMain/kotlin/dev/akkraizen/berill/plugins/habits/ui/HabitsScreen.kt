@@ -40,7 +40,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +60,7 @@ import dev.akkraizen.berill.api.ui.interaction.BerillChip
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import dev.akkraizen.berill.api.ui.layout.AnimatedTabs
 import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.layout.TAB_RECORDS
@@ -103,7 +103,6 @@ private fun <T> HabitGrid(items: List<T>, card: @Composable (T) -> Unit) {
 @Composable
 internal fun HabitsScreen(data: HabitsData, statistics: Boolean = false) {
   var tab by rememberSaveable { mutableIntStateOf(if (statistics) TAB_STATISTICS else TAB_RECORDS) }
-  val saved = rememberSaveableStateHolder()
   Column(Modifier.fillMaxSize()) {
     TabsToolbar(listOf(UiText.tabRecords(), UiText.tabStatistics()), tab, { tab = it }, actions = {
       OutlinedButton(onClick = { data.ctx.nav.open(HabitsPlugin.EDIT) }) {
@@ -112,13 +111,11 @@ internal fun HabitsScreen(data: HabitsData, statistics: Boolean = false) {
         Text(HabitsText.habits())
       }
     })
-    saved.SaveableStateProvider(tab) {
-      Box(Modifier.weight(1f)) {
-        if (tab == TAB_STATISTICS)
-          HabitsStatsScreen(data)
-        else
-          HabitsDay(data)
-      }
+    AnimatedTabs(tab, 2, { tab = it }, Modifier.weight(1f)) { shown ->
+      if (shown == TAB_STATISTICS)
+        HabitsStatsScreen(data)
+      else
+        HabitsDay(data)
     }
   }
 }

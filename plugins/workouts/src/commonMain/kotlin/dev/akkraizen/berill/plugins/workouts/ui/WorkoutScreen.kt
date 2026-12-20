@@ -80,6 +80,7 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { logs(ctx) }
   val workout by
     remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val journal by remember(collection) { collection.observe() }.collectAsState(emptyList())
 
   var picking by remember { mutableStateOf<Int?>(null) }
   val w = workout
@@ -156,6 +157,10 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
         }
       }
     }
+    if (w.finished)
+      item(key = "summary") {
+        WorkoutSummaryCard(ctx, w, journal.filter { it.id != id }.map { it.value }, Modifier.animateItem())
+      }
     item {
       timer.value?.let { active ->
         WorkoutTimerPanel(

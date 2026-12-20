@@ -41,7 +41,7 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
   val server = Server(
     Implementation(name = "berill", version = BuildInfo.VERSION_NAME, title = "Berill"),
     ServerOptions(capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true))),
-    INSTRUCTIONS
+    INSTRUCTIONS,
   )
   val read = ToolAnnotations(readOnlyHint = true, openWorldHint = false)
   val write = ToolAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = false)
@@ -51,102 +51,124 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
     description: String,
     schema: ToolSchema,
     annotations: ToolAnnotations,
-    handler: suspend (JsonObject) -> JsonElement
+    handler: suspend (JsonObject) -> JsonElement,
   ) {
     server.tool(name, description, schema, annotations) { args ->
       try {
-        if (annotations.readOnlyHint != true) tools.prepareMutation(); handler(args)
+        if (annotations.readOnlyHint != true) tools.prepareMutation()
+        handler(args)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        if (e !is IllegalArgumentException && e !is ToolException) tools.reportFailure(e); throw e
+        if (e !is IllegalArgumentException && e !is ToolException) tools.reportFailure(e)
+        throw e
       }
     }
   }
 
   register(
-    "search", "Full-text search across notes and every section. Returns matching records with snippets.",
+    "search",
+    "Full-text search across notes and every section. Returns matching records with snippets.",
     schema(required = listOf("query")) {
       string("query", "Text to look for, case-insensitive")
       integer("limit", "Maximum results, 1–50, default 20")
-    }, read
+    },
+    read,
   ) { args -> tools.search(args.string("query"), args.int("limit", 20, 1..50)) }
 
   register(
     "today",
     "Everything due today across sections: project and planner tasks, calendar events, the next workout, medication doses, habits and nearby deadlines, with done and overdue flags.",
     schema { string("date", "Day YYYY-MM-DD, default today") },
-    read
+    read,
   ) { args -> tools.today(args.optionalString("date")) }
 
   register(
     "weekly_review",
     "Summarizes a week across every section: what was logged each day, notes edited, deadlines in the following week and, for the current week, today's open items. Use it to review the week with the user.",
     schema { string("week_start", "First day YYYY-MM-DD, default this Monday") },
-    read
+    read,
   ) { args -> tools.weeklyReview(args.optionalString("week_start")) }
 
   register(
-    "list_collections", "Lists data collections, the section each belongs to and how many records it has.",
-    schema {}, read
+    "list_collections",
+    "Lists data collections, the section each belongs to and how many records it has.",
+    schema {},
+    read,
   ) { tools.listCollections() }
 
   register(
-    "read_records", "Reads records of one collection as JSON fields. Use offset and limit to page.",
+    "read_records",
+    "Reads records of one collection as JSON fields. Use offset and limit to page.",
     schema(required = listOf("collection")) {
       string("collection", "Collection name from list_collections")
       integer("limit", "Records per page, 1–200, default 50")
       integer("offset", "Records to skip, default 0")
-    }, read
+    },
+    read,
   ) { args ->
     tools.readRecords(args.string("collection"), args.int("limit", 50, 1..200), args.int("offset", 0, 0..Int.MAX_VALUE))
   }
 
   register(
-    "get_record", "Reads one record by collection and id.",
+    "get_record",
+    "Reads one record by collection and id.",
     schema(required = listOf("collection", "id")) {
       string("collection", "Collection name")
       string("id", "Record id")
-    }, read
+    },
+    read,
   ) { args -> tools.getRecord(args.string("collection"), args.string("id")) }
 
   register(
-    "list_notes", "Lists notes, newest first, with a short preview.",
-    schema { integer("limit", "Maximum notes, 1–200, default 50") }, read
+    "list_notes",
+    "Lists notes, newest first, with a short preview.",
+    schema { integer("limit", "Maximum notes, 1–200, default 50") },
+    read,
   ) { args ->
     tools.listNotes(args.int("limit", 50, 1..200))
   }
 
   register(
-    "read_note", "Reads the full Markdown text of a note.",
-    schema(required = listOf("id")) { string("id", "Note id") }, read
+    "read_note",
+    "Reads the full Markdown text of a note.",
+    schema(required = listOf("id")) { string("id", "Note id") },
+    read,
   ) { args -> tools.readNote(args.string("id")) }
 
   register(
-    "sync_status", "Shows whether sync is configured, when it last ran and how many changes are pending.",
-    schema {}, read
+    "sync_status",
+    "Shows whether sync is configured, when it last ran and how many changes are pending.",
+    schema {},
+    read,
   ) { tools.syncStatus() }
 
   register(
-    "sync_now", "Synchronizes with the user's Berill server right away and returns the new status.",
-    schema {}, ToolAnnotations(readOnlyHint = false, idempotentHint = true, openWorldHint = true)
+    "sync_now",
+    "Synchronizes with the user's Berill server right away and returns the new status.",
+    schema {},
+    ToolAnnotations(readOnlyHint = false, idempotentHint = true, openWorldHint = true),
   ) { tools.syncNow() }
 
   if (!readOnly) {
     register(
-      "create_note", "Creates a Markdown note.",
+      "create_note",
+      "Creates a Markdown note.",
       schema(required = listOf("title", "body")) {
         string("title", "Note title")
         string("body", "Note text in Markdown")
-      }, write
+      },
+      write,
     ) { args -> tools.createNote(args.string("title"), args.string("body")) }
 
     register(
-      "append_to_note", "Adds Markdown text to the end of an existing note.",
+      "append_to_note",
+      "Adds Markdown text to the end of an existing note.",
       schema(required = listOf("id", "text")) {
         string("id", "Note id")
         string("text", "Markdown text to add")
-      }, write
+      },
+      write,
     ) { args -> tools.appendToNote(args.string("id"), args.string("text")) }
 
     register(
@@ -159,14 +181,14 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
         string("etag", "etag from read_note or get_record; prevents overwriting newer edits")
         obj("expected", "Older alternative to etag: the expected object from get_record")
       },
-      write
+      write,
     ) { args ->
       tools.updateNote(
         args.string("id"),
         args.optionalString("title"),
         args.optionalString("body"),
         args.optionalString("etag"),
-        args.optionalObj("expected")
+        args.optionalObj("expected"),
       )
     }
 
@@ -179,13 +201,13 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
         string("etag", "etag from read_note or get_record")
         obj("expected", "Older alternative to etag")
       },
-      ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false)
+      ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false),
     ) { args ->
       tools.deleteNote(
         args.string("id"),
         args.boolean("confirm"),
         args.optionalString("etag"),
-        args.optionalObj("expected")
+        args.optionalObj("expected"),
       )
     }
   }
@@ -194,12 +216,13 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
       "create_record",
       "Creates a record using the owning plugin's model and validation. Discover fields via list_collections.",
       schema(listOf("collection", "fields")) {
-        string("collection", "Enabled collection"); obj(
-        "fields",
-        "New fields"
-      )
+        string("collection", "Enabled collection")
+        obj(
+          "fields",
+          "New fields",
+        )
       },
-      write
+      write,
     ) { args -> tools.createRecord(args.string("collection"), args.obj("fields")) }
     register(
       "update_record",
@@ -211,14 +234,14 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
         string("etag", "etag from the last read of this record")
         obj("expected", "Older alternative to etag: the expected object from get_record")
       },
-      write
+      write,
     ) { args ->
       tools.updateRecord(
         args.string("collection"),
         args.string("id"),
         args.obj("fields"),
         args.optionalString("etag"),
-        args.optionalObj("expected")
+        args.optionalObj("expected"),
       )
     }
     register(
@@ -231,14 +254,14 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
         obj("expected", "Older alternative to etag")
         boolean("confirm", "User approved deletion")
       },
-      ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false)
+      ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false),
     ) { args ->
       tools.deleteRecord(
         args.string("collection"),
         args.string("id"),
         args.optionalString("etag"),
         args.optionalObj("expected"),
-        args.boolean("confirm")
+        args.boolean("confirm"),
       )
     }
   }
@@ -247,7 +270,11 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
     val active = tools.sources()
     val desired = active.flatMap { source ->
       listOf("berill_${source.pluginId}_read") +
-        (if (readOnly || source.collections.none { c -> c.writable }) emptyList() else listOf("berill_${source.pluginId}_edit")) +
+        (
+          if (readOnly ||
+            source.collections.none { c -> c.writable }
+          ) emptyList() else listOf("berill_${source.pluginId}_edit")
+          ) +
         source.actions.filter { !readOnly || it.readOnly }.map { "berill_${source.pluginId}_${it.name}" }
     }.toSet()
     (registered - desired).forEach(server::removeTool)
@@ -261,27 +288,37 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
             choice(
               "action",
               "Read operation",
-              listOf(McpOperation.LIST, McpOperation.GET).map { it.wire }); choice(
-            "collection",
-            "Plugin collection",
-            source.collections.map { it.name }); string(
-            "id",
-            "Record id for get"
-          ); integer("limit", "1..200, default 50"); integer("offset", "Default 0")
+              listOf(McpOperation.LIST, McpOperation.GET).map { it.wire },
+            )
+            choice(
+              "collection",
+              "Plugin collection",
+              source.collections.map { it.name },
+            )
+            string(
+              "id",
+              "Record id for get",
+            )
+            integer("limit", "1..200, default 50")
+            integer("offset", "Default 0")
           },
-          read
+          read,
         ) { args ->
           val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException(
             "Plugin disabled",
-            McpErrorCode.UNAVAILABLE
+            McpErrorCode.UNAVAILABLE,
           )
           val collection = current.collections.firstOrNull { it.name == args.string("collection") }
             ?: throw ToolException("Unknown plugin collection")
           when (args.operation()) {
             McpOperation.LIST -> collection.list(
               args.int("limit", 50, 1..200),
-              args.int("offset", 0, 0..Int.MAX_VALUE)
-            ); McpOperation.GET -> collection.get(args.string("id")); else -> throw ToolException("Use list or get")
+              args.int("offset", 0, 0..Int.MAX_VALUE),
+            )
+
+            McpOperation.GET -> collection.get(args.string("id"))
+
+            else -> throw ToolException("Use list or get")
           }
         }
       }
@@ -294,42 +331,54 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
             choice(
               "action",
               "Edit operation",
-              listOf(McpOperation.CREATE, McpOperation.UPDATE, McpOperation.DELETE).map { it.wire }); choice(
-            "collection",
-            "Editable plugin collection",
-            source.collections.filter { it.writable }.map { it.name }); string("id", "Record id"); obj(
-            "fields",
-            "Field patch"
-          ); string(
-            "etag",
-            "etag from the last read"
-          ); obj("expected", "Older alternative to etag"); boolean("confirm", "Required for deletion")
+              listOf(McpOperation.CREATE, McpOperation.UPDATE, McpOperation.DELETE).map { it.wire },
+            )
+            choice(
+              "collection",
+              "Editable plugin collection",
+              source.collections.filter { it.writable }.map { it.name },
+            )
+            string("id", "Record id")
+            obj(
+              "fields",
+              "Field patch",
+            )
+            string(
+              "etag",
+              "etag from the last read",
+            )
+            obj("expected", "Older alternative to etag")
+            boolean("confirm", "Required for deletion")
           },
-          ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false)
+          ToolAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false),
         ) { args ->
           val current = tools.sources().firstOrNull { it.pluginId == source.pluginId } ?: throw ToolException(
             "Plugin disabled",
-            McpErrorCode.UNAVAILABLE
+            McpErrorCode.UNAVAILABLE,
           )
           val collection = current.collections.firstOrNull { it.name == args.string("collection") && it.writable }
             ?: throw ToolException("Collection is not editable")
           when (args.operation()) {
-            McpOperation.CREATE -> collection.create(args.obj("fields")); McpOperation.UPDATE -> args.string("id")
-            .let { id ->
-              collection.update(
-                id,
-                args.obj("fields"),
-                collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected"))
-              )
-            }
+            McpOperation.CREATE -> collection.create(args.obj("fields"))
+
+            McpOperation.UPDATE -> args.string("id")
+              .let { id ->
+                collection.update(
+                  id,
+                  args.obj("fields"),
+                  collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected")),
+                )
+              }
 
             McpOperation.DELETE -> args.string("id").let { id ->
               collection.delete(
                 id,
                 collection.expectedFor(id, args.optionalString("etag"), args.optionalObj("expected")),
-                args.boolean("confirm")
+                args.boolean("confirm"),
               )
-            }; else -> throw ToolException("Unknown edit action")
+            }
+
+            else -> throw ToolException("Unknown edit action")
           }
         }
       }
@@ -339,15 +388,16 @@ fun createBerillServer(tools: BerillTools, readOnly: Boolean): Server {
           val annotations = if (action.readOnly) read else ToolAnnotations(
             readOnlyHint = false,
             destructiveHint = action.destructive,
-            openWorldHint = false
+            openWorldHint = false,
           )
           register(
             actionName,
             action.description,
             ToolSchema(
               properties = action.input.properties,
-              required = action.input.required.takeIf { it.isNotEmpty() }),
-            annotations
+              required = action.input.required.takeIf { it.isNotEmpty() },
+            ),
+            annotations,
           ) { args ->
             tools.runAction(source.pluginId, action.name, args)
           }
@@ -376,19 +426,20 @@ private fun Server.tool(
   description: String,
   schema: ToolSchema,
   annotations: ToolAnnotations,
-  handler: suspend (JsonObject) -> JsonElement
+  handler: suspend (JsonObject) -> JsonElement,
 ) {
   addTool(
     name = name,
     description = description,
     inputSchema = schema,
-    toolAnnotations = annotations
+    toolAnnotations = annotations,
   ) { request: CallToolRequest ->
     try {
       val result = handler(request.arguments ?: JsonObject(emptyMap()))
       CallToolResult(
         content = listOf(TextContent(output.encodeToString(JsonElement.serializer(), result))),
-        structuredContent = result as? JsonObject ?: buildJsonObject { put("items", result) })
+        structuredContent = result as? JsonObject ?: buildJsonObject { put("items", result) },
+      )
     } catch (e: CancellationException) {
       throw e
     } catch (e: McpException) {
@@ -421,7 +472,7 @@ private class SchemaBuilder {
       put("description", description)
       put(
         "enum",
-        JsonArray(values.map(::JsonPrimitive))
+        JsonArray(values.map(::JsonPrimitive)),
       )
     }
   }
@@ -438,7 +489,7 @@ private fun schema(required: List<String> = emptyList(), block: SchemaBuilder.()
   val builder = SchemaBuilder().apply(block)
   return ToolSchema(
     properties = JsonObject(builder.properties),
-    required = required.takeIf { it.isNotEmpty() }
+    required = required.takeIf { it.isNotEmpty() },
   )
 }
 
@@ -468,14 +519,15 @@ private fun JsonObject.operation(): McpOperation =
   McpOperation.entries.firstOrNull { it.wire == string("action") } ?: throw ToolException("Unknown operation")
 
 private fun toolError(code: McpErrorCode, message: String) = CallToolResult(
-  content = listOf(TextContent(message)), isError = true,
+  content = listOf(TextContent(message)),
+  isError = true,
   structuredContent = buildJsonObject {
     put(
       "error",
       buildJsonObject {
         put("code", code.name)
         put("message", message)
-      }
+      },
     )
-  }
+  },
 )

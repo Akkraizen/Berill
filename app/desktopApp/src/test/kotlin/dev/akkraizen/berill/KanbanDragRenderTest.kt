@@ -49,7 +49,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class KanbanDragRenderTest {
-  private suspend fun settle(scene: ImageComposeScene) = repeat(12) {
+  // Long enough for a spring animation, such as a day folding away, to finish and leave the tree.
+  private suspend fun settle(scene: ImageComposeScene) = repeat(30) {
     delay(40)
     scene.render(System.nanoTime()).close()
   }

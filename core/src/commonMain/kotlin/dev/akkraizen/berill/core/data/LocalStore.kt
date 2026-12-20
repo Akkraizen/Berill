@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.MapSerializer
@@ -87,7 +89,29 @@ class LocalStore(
   /** Names of the collections touched by each change; null when any collection may have changed. */
   val changedCollections: SharedFlow<Set<String>?> = _changedCollections
 
+  /**
+   * Change counters per collection. SQLDelight notifies every query of the single `record` table on any
+   * write, so observers would re-read and re-decode their whole collection after each keystroke anywhere;
+   * these let an observer wake up only for its own collection. A StateFlow never drops an update.
+   */
+  private val revisions = MutableStateFlow(Revisions())
+
+  private data class Revisions(val all: Long = 0, val byCollection: Map<String, Long> = emptyMap()) {
+    fun of(collection: String) = all to (byCollection[collection] ?: 0L)
+  }
+
+  private fun bump(collections: Set<String>?) = revisions.update { current ->
+    if (collections == null)
+      current.copy(all = current.all + 1)
+    else
+      current.copy(
+        byCollection =
+        current.byCollection + collections.associateWith { (current.byCollection[it] ?: 0L) + 1 },
+      )
+  }
+
   private fun changed(collections: Set<String>?) {
+    bump(collections)
     _localChanges.tryEmit(Unit)
     _changes.tryEmit(Unit)
     _changedCollections.tryEmit(collections)
@@ -96,10 +120,17 @@ class LocalStore(
   private val _pendingDeletions = MutableStateFlow(emptyList<PendingDeletion>())
   val pendingDeletions = _pendingDeletions.asStateFlow()
 
-  fun observe(collection: String): Flow<List<SyncRecord>> =
-    q.selectByCollection(collection).asFlow().mapToList(Dispatchers.Default).map { rows ->
-      rows.map(::toRecord)
-    }
+  private fun <T> watch(collection: String, read: () -> T): Flow<T> = revisions
+    .map { it.of(collection) }
+    .distinctUntilChanged()
+    .map { read() }
+    .flowOn(Dispatchers.Default)
+
+  fun observe(collection: String): Flow<List<SyncRecord>> = watch(collection) { list(collection) }
+
+  /** One live record, or null when it is absent or deleted; reads only that row on changes to its collection. */
+  fun observe(collection: String, id: String): Flow<SyncRecord?> =
+    watch(collection) { get(collection, id)?.takeUnless { it.deleted } }.distinctUntilChanged()
 
   fun observeCounts(): Flow<Map<String, Long>> =
     q.countByCollection().asFlow().mapToList(Dispatchers.Default).map { rows ->
@@ -111,18 +142,35 @@ class LocalStore(
 
   fun list(collection: String): List<SyncRecord> = q.selectByCollection(collection).executeAsList().map(::toRecord)
 
-  fun put(collection: String, id: String, fields: Map<String, JsonElement>) {
+  fun put(collection: String, id: String, fields: Map<String, JsonElement>) = update(collection, id) { fields }
+
+  /**
+   * Like [put], with the fields computed from the stored record (null when absent) read in the same
+   * transaction, so callers that compare against the current value need no separate read.
+   */
+  fun update(collection: String, id: String, fields: (SyncRecord?) -> Map<String, JsonElement>) {
+    var touched = false
     db.transaction {
       val row = q.selectOne(collection, id).executeAsOneOrNull()
-      val current = row?.let(::toRecord) ?: SyncRecord(collection, id)
-      val changed = fields.filter { (k, v) -> current.fields[k] != v || current.deleted }
+      val stored = row?.let(::toRecord)
+      val current = stored ?: SyncRecord(collection, id)
+      val changed = fields(stored).filter { (k, v) -> current.fields[k] != v || current.deleted }
       if (changed.isEmpty())
         return@transaction
       val stamp = stampFor(current, changed.keys)
       val patch = SyncRecord(collection, id, JsonObject(changed), changed.keys.associateWith { stamp })
-      write(current.mergeWith(patch), dirty = true, version = (row?.version ?: 0) + 1)
+      write(
+        current.mergeWith(patch),
+        dirty = true,
+        version = (row?.version ?: 0) + 1,
+        previous = row,
+        previousRecord = current,
+      )
+      touched = true
     }
-    changed(setOf(collection))
+    // A save that changes nothing wakes no observers, sync or reminders.
+    if (touched)
+      changed(setOf(collection))
   }
 
   fun putIfCurrent(collection: String, id: String, field: String, expected: JsonElement, value: JsonElement): Boolean {
@@ -135,7 +183,7 @@ class LocalStore(
       current.latestClock?.let(clock::observe)
       val patch =
         SyncRecord(collection, id, JsonObject(mapOf(field to value)), mapOf(field to stampFor(current, setOf(field))))
-      write(current.mergeWith(patch), dirty = true, version = row.version + 1)
+      write(current.mergeWith(patch), dirty = true, version = row.version + 1, previous = row, previousRecord = current)
       updated = true
     }
     if (updated)
@@ -151,7 +199,13 @@ class LocalStore(
       if (current.deleted)
         return@transaction
       val stamp = stampFor(current, current.clocks.keys)
-      write(current.copy(deletedAt = stamp), dirty = true, version = row.version + 1)
+      write(
+        current.copy(deletedAt = stamp),
+        dirty = true,
+        version = row.version + 1,
+        previous = row,
+        previousRecord = current,
+      )
       deletion = PendingDeletion(collection, id, stamp)
     }
     deletion?.let { item -> _pendingDeletions.update { it + item } }
@@ -175,6 +229,8 @@ class LocalStore(
           dirty = true,
           version =
           row.version + 1,
+          previous = row,
+          previousRecord = current,
         )
       }
     }
@@ -190,7 +246,7 @@ class LocalStore(
         var next = current.copy(clocks = current.fields.keys.associateWith { stamp })
         if (current.deleted)
           next = next.copy(deletedAt = clock.stampAbove(listOf(stamp)))
-        write(next, dirty = true, version = row.version + 1)
+        write(next, dirty = true, version = row.version + 1, previous = row, previousRecord = current)
       }
     }
     changed(null)
@@ -199,7 +255,7 @@ class LocalStore(
   fun enqueueAllForSync() {
     db.transaction {
       for (row in q.selectAll().executeAsList()) {
-        write(toRecord(row), dirty = true, version = row.version + 1)
+        write(toRecord(row), dirty = true, version = row.version + 1, previous = row)
       }
     }
   }
@@ -247,6 +303,8 @@ class LocalStore(
           ),
           dirty = true,
           version = row.version + 1,
+          previous = row,
+          previousRecord = current,
         )
         setMeta(
           baseKey(record.collection, record.id),
@@ -294,7 +352,7 @@ class LocalStore(
           clocks = record.clocks + future.associateWith { stamp },
           deletedAt = if (futureDeletion) clock.tick() else record.deletedAt,
         )
-        write(next, dirty = true, version = row.version + 1)
+        write(next, dirty = true, version = row.version + 1, previous = row, previousRecord = record)
         count++
       }
     }
@@ -306,33 +364,40 @@ class LocalStore(
   fun applyRemote(records: List<SyncRecord>) {
     if (records.isEmpty())
       return
-    db.transaction {
-      for (remote in records) {
-        remote.latestClock?.let(clock::observe)
-        val row = q.selectOne(remote.collection, remote.id).executeAsOneOrNull()
-        val local = row?.let(::toRecord)
-        val merged = local?.mergeWith(remote) ?: remote
-        if (remote.collection != Collections.SETTINGS && row?.dirty == 1L && local != null) {
-          val base = meta(baseKey(remote.collection, remote.id))?.let {
-            json.decodeFromString(SyncRecord.serializer(), it)
+    // A sync page holds up to 2000 records. One transaction per chunk keeps the shared connection free
+    // between chunks, so a save from the UI waits for one chunk instead of the whole page. Each record
+    // merges on its own and re-applying one is harmless, so a page cut short is simply applied again.
+    for (chunk in records.chunked(APPLY_CHUNK)) {
+      db.transaction {
+        for (remote in chunk) {
+          remote.latestClock?.let(clock::observe)
+          val row = q.selectOne(remote.collection, remote.id).executeAsOneOrNull()
+          val local = row?.let(::toRecord)
+          val merged = local?.mergeWith(remote) ?: remote
+          if (remote.collection != Collections.SETTINGS && row?.dirty == 1L && local != null) {
+            val base = meta(baseKey(remote.collection, remote.id))?.let {
+              json.decodeFromString(SyncRecord.serializer(), it)
+            }
+            conflicts.capture(local, remote, merged, base)
           }
-          conflicts.capture(local, remote, merged, base)
-        }
-        write(merged, dirty = row?.dirty == 1L, version = row?.version ?: 0)
-        if (remote.collection != Collections.SETTINGS) {
-          val key = baseKey(remote.collection, remote.id)
-          if (row?.dirty == 1L) {
-            val known = meta(key)?.let { json.decodeFromString(SyncRecord.serializer(), it) }
-            setMeta(key, json.encodeToString(SyncRecord.serializer(), known?.mergeWith(remote) ?: remote))
-          } else {
-            q.deleteMeta(key)
+          write(merged, dirty = row?.dirty == 1L, version = row?.version ?: 0, previous = row, previousRecord = local)
+          if (remote.collection != Collections.SETTINGS) {
+            val key = baseKey(remote.collection, remote.id)
+            if (row?.dirty == 1L) {
+              val known = meta(key)?.let { json.decodeFromString(SyncRecord.serializer(), it) }
+              setMeta(key, json.encodeToString(SyncRecord.serializer(), known?.mergeWith(remote) ?: remote))
+            } else {
+              q.deleteMeta(key)
+            }
           }
         }
       }
     }
     conflicts.reload()
+    val collections = records.map { it.collection }.toSet()
+    bump(collections)
     _changes.tryEmit(Unit)
-    _changedCollections.tryEmit(records.map { it.collection }.toSet())
+    _changedCollections.tryEmit(collections)
   }
 
   fun markClean(record: SyncRecord, version: Long) {
@@ -389,7 +454,7 @@ class LocalStore(
             clocks =
             current.clocks + patch.keys.associateWith { stamp },
           )
-        write(merged, dirty = true, version = (row?.version ?: 0) + 1)
+        write(merged, dirty = true, version = (row?.version ?: 0) + 1, previous = row, previousRecord = current)
         wrote = true
       }
       if (collision.isNotEmpty() || deletion) {
@@ -463,7 +528,7 @@ class LocalStore(
               null
           } else current.deletedAt,
         )
-        write(next, dirty = true, version = row.version + 1)
+        write(next, dirty = true, version = row.version + 1, previous = row, previousRecord = current)
       }
       conflicts.remove(id)
       resolved = true
@@ -480,7 +545,19 @@ class LocalStore(
       if (q.selectOne(collection, id).executeAsOneOrNull() != null)
         return@transaction
       val stamp = clock.tick()
-      write(SyncRecord(collection, id, fields, fields.keys.associateWith { stamp }), dirty = true, version = 1)
+      write(
+        SyncRecord(
+          collection,
+          id,
+          fields,
+          fields.keys.associateWith {
+            stamp
+          },
+        ),
+        dirty = true,
+        version = 1,
+        previous = null,
+      )
       created = true
     }
     if (created)
@@ -512,7 +589,7 @@ class LocalStore(
           current.clocks + changed.keys.associateWith { stamp },
         )
       }
-      write(next, dirty = true, version = row.version + 1)
+      write(next, dirty = true, version = row.version + 1, previous = row, previousRecord = current)
       if (delete)
         deletion = PendingDeletion(collection, id, stamp)
       updated = true
@@ -527,11 +604,20 @@ class LocalStore(
 
   fun setMeta(key: String, value: String) = q.setMeta(key, value)
 
-  private fun write(r: SyncRecord, dirty: Boolean, version: Long) {
+  /**
+   * [previous] is the row as the caller read it earlier in the same transaction, and [previousRecord] its
+   * decoded form when the caller already has it, so a save does not read and decode the row once more.
+   */
+  private fun write(
+    r: SyncRecord,
+    dirty: Boolean,
+    version: Long,
+    previous: Record?,
+    previousRecord: SyncRecord? = null,
+  ) {
     if (dirty && r.collection != Collections.SETTINGS) {
-      val row = q.selectOne(r.collection, r.id).executeAsOneOrNull()
-      if (row?.dirty != 1L || meta(baseKey(r.collection, r.id)) == null) {
-        val base = row?.let(::toRecord) ?: SyncRecord(r.collection, r.id)
+      if (previous?.dirty != 1L || meta(baseKey(r.collection, r.id)) == null) {
+        val base = previous?.let { previousRecord ?: toRecord(it) } ?: SyncRecord(r.collection, r.id)
         setMeta(baseKey(r.collection, r.id), json.encodeToString(SyncRecord.serializer(), base))
       }
     }
@@ -561,6 +647,7 @@ class LocalStore(
     const val PURGED = "__berill_purged"
     const val BASES_CLEANED = "maintenance.bases_cleaned_v1"
     const val SEARCH_INDEXED = "maintenance.search_index_v1"
+    const val APPLY_CHUNK = 200
   }
 }
 

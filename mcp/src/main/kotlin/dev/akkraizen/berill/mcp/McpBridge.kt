@@ -8,14 +8,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.BufferedReader
-import java.io.InputStream
+import java.io.IOException
 import java.io.Writer
-import java.net.ConnectException
+import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpConnectTimeoutException
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -32,7 +29,6 @@ class McpBridge(
   private val wakeUpTimeout: Duration = Duration.ofSeconds(30),
   private val requestTimeout: Duration = Duration.ofMinutes(5),
 ) {
-  @Volatile private var http = newClient()
   private val lock = Any()
   private val workers: ExecutorService = Executors.newCachedThreadPool { task ->
     Thread(task, "berill-mcp-request").apply { isDaemon = true }
@@ -45,7 +41,7 @@ class McpBridge(
 
   @Volatile private var eventSession: String? = null
 
-  @Volatile private var eventInput: InputStream? = null
+  @Volatile private var eventConnection: HttpURLConnection? = null
   private var initialize: String? = null
   private var initialized: String? = null
   private var wokeUp = false
@@ -134,8 +130,6 @@ class McpBridge(
         stopEvents()
         current = null
         session = null
-        // A connection broken under the client (for example by sleep) can leave it unusable; start clean.
-        http = newClient()
       }
       if (id != null)
         reply(
@@ -205,51 +199,75 @@ class McpBridge(
   }
 
   private fun send(endpoint: BridgeTarget, body: String, forward: Boolean): Int {
-    val builder = HttpRequest.newBuilder(URI.create(endpoint.url))
-      .timeout(requestTimeout)
-      .header("Content-Type", "application/json")
-      .header("Accept", "application/json, text/event-stream")
-      .header("Authorization", "Bearer ${endpoint.token}")
-      .POST(HttpRequest.BodyPublishers.ofString(body))
-    session?.let { builder.header(SESSION_HEADER, it) }
-    protocolVersion?.let { builder.header(PROTOCOL_HEADER, it) }
-    val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofLines())
-    response.headers().firstValue(SESSION_HEADER).ifPresent { session = it }
-    val type = response.headers().firstValue("Content-Type").orElse("")
-    val lines = response.body()
-    if (response.statusCode() >= 400) {
-      lines.close()
-      return response.statusCode()
+    val bytes = body.encodeToByteArray()
+    val connection = open(endpoint, "POST", session, requestTimeout)
+    connection.doOutput = true
+    // Streaming the body also stops HttpURLConnection from silently sending a change twice on a stale connection.
+    connection.setFixedLengthStreamingMode(bytes.size)
+    connection.setRequestProperty("Content-Type", "application/json")
+    connection.setRequestProperty("Accept", "application/json, text/event-stream")
+    try {
+      connection.connect()
+    } catch (e: IOException) {
+      throw NotDeliveredException(e)
     }
-    if (type.startsWith("text/event-stream")) {
-      val data = StringBuilder()
-      lines.use { stream ->
-        stream.forEach { raw ->
-          when {
-            raw.startsWith("data:") -> {
-              if (data.isNotEmpty())
-                data.append('\n')
-              data.append(raw.removePrefix("data:").removePrefix(" "))
-            }
-
-            raw.isEmpty() -> {
-              if (data.isNotEmpty())
-                accept(data.toString(), forward)
-              data.clear()
-            }
-          }
-        }
+    connection.outputStream.use { it.write(bytes) }
+    val status = connection.responseCode
+    connection.getHeaderField(SESSION_HEADER)?.let { session = it }
+    if (status >= 400) {
+      runCatching { connection.errorStream?.close() }
+      return status
+    }
+    if (connection.contentType.orEmpty().startsWith("text/event-stream")) {
+      connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        val rest = readEvents(reader) { accept(it, forward) }
+        if (rest.isNotEmpty())
+          accept(rest, forward)
       }
-      if (data.isNotEmpty())
-        accept(data.toString(), forward)
     } else {
-      val text = lines.use { it.toList().joinToString("\n") }.trim()
+      val content = connection.inputStream.use { it.readBytes() }
+      // HttpURLConnection reports a body cut short of its Content-Length as a normal end; never forward half a reply.
+      val length = connection.contentLengthLong
+      if (length >= 0 && content.size < length)
+        throw IOException("Berill's reply ended after ${content.size} of $length bytes")
+      val text = content.decodeToString().trim()
       if (text.isNotEmpty())
         accept(text, forward)
     }
-    if (body == initialized && response.statusCode() < 400)
+    if (body == initialized)
       startEvents(endpoint)
-    return response.statusCode()
+    return status
+  }
+
+  // Not java.net.http.HttpClient: building one loads the whole TLS stack, about half a second of the bridge's start,
+  // and a plain HTTP connection to 127.0.0.1 does not need it.
+  private fun open(endpoint: BridgeTarget, method: String, session: String?, timeout: Duration): HttpURLConnection {
+    val connection = URI.create(endpoint.url).toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
+    connection.requestMethod = method
+    connection.instanceFollowRedirects = false
+    connection.useCaches = false
+    connection.connectTimeout = CONNECT_TIMEOUT_MS
+    connection.readTimeout = timeout.toMillis().toInt()
+    connection.setRequestProperty("Authorization", "Bearer ${endpoint.token}")
+    session?.let { connection.setRequestProperty(SESSION_HEADER, it) }
+    protocolVersion?.let { connection.setRequestProperty(PROTOCOL_HEADER, it) }
+    return connection
+  }
+
+  /** Emits each complete server-sent event's data and returns the data of an unfinished last event. */
+  private fun readEvents(reader: BufferedReader, emit: (String) -> Unit): String {
+    val data = StringBuilder()
+    reader.forEachLine { line ->
+      if (line.startsWith("data:")) {
+        if (data.isNotEmpty())
+          data.append('\n')
+        data.append(line.removePrefix("data:").removePrefix(" "))
+      } else if (line.isEmpty() && data.isNotEmpty()) {
+        emit(data.toString())
+        data.clear()
+      }
+    }
+    return data.toString()
   }
 
   private fun accept(text: String, forward: Boolean) {
@@ -262,8 +280,8 @@ class McpBridge(
 
   private fun stopEvents() {
     eventSession = null
-    runCatching { eventInput?.close() }
-    eventInput = null
+    runCatching { eventConnection?.disconnect() }
+    eventConnection = null
   }
 
   private fun startEvents(endpoint: BridgeTarget) {
@@ -274,35 +292,22 @@ class McpBridge(
     eventSession = id
     Thread {
       try {
-        val builder = HttpRequest.newBuilder(URI.create(endpoint.url)).header("Accept", "text/event-stream")
-          .header("Authorization", "Bearer ${endpoint.token}").header(SESSION_HEADER, id).GET()
-        protocolVersion?.let { builder.header(PROTOCOL_HEADER, it) }
-        val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
-        if (response.statusCode() != 200 || eventSession != id) {
-          response.body().close()
+        // The stream stays open while the session lives, so it has no read timeout.
+        val connection = open(endpoint, "GET", id, Duration.ZERO)
+        connection.setRequestProperty("Accept", "text/event-stream")
+        if (connection.responseCode != 200 || eventSession != id) {
+          connection.disconnect()
           return@Thread
         }
-        eventInput = response.body()
-        response.body().bufferedReader(Charsets.UTF_8).use { reader ->
-          val data = StringBuilder()
-          reader.forEachLine { line ->
-            if (line.startsWith("data:")) {
-              if (data.isNotEmpty())
-                data.append('\n')
-              data.append(line.removePrefix("data:").removePrefix(" "))
-            } else if (line.isEmpty() && data.isNotEmpty()) {
-              accept(data.toString(), true)
-              data.clear()
-            }
-          }
-        }
+        eventConnection = connection
+        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader -> readEvents(reader) { accept(it, true) } }
       } catch (e: Exception) {
         if (eventSession == id)
           log("Notification stream ended")
       } finally {
         if (eventSession == id) {
           eventSession = null
-          eventInput = null
+          eventConnection = null
         }
       }
     }.apply {
@@ -317,16 +322,10 @@ class McpBridge(
     val endpoint = synchronized(lock) { current } ?: return
     val id = session ?: return
     runCatching {
-      http.send(
-        HttpRequest.newBuilder(URI.create(endpoint.url))
-          .timeout(Duration.ofSeconds(3))
-          .header("Authorization", "Bearer ${endpoint.token}")
-          .header(SESSION_HEADER, id)
-          .apply { protocolVersion?.let { header(PROTOCOL_HEADER, it) } }
-          .DELETE()
-          .build(),
-        HttpResponse.BodyHandlers.discarding(),
-      )
+      val connection = open(endpoint, "DELETE", id, Duration.ofSeconds(3))
+      connection.connectTimeout = 3_000
+      connection.responseCode
+      connection.disconnect()
     }
   }
 
@@ -350,12 +349,13 @@ class McpBridge(
     )
   }.toString()
 
-  private fun notDelivered(e: Throwable): Boolean = e is ConnectException || e is HttpConnectTimeoutException
+  private fun notDelivered(e: Throwable): Boolean = e is NotDeliveredException
 
-  private fun newClient(): HttpClient =
-    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build()
+  /** The request failed before any of it reached Berill, so sending it again cannot repeat a change. */
+  private class NotDeliveredException(cause: IOException) : IOException(cause)
 
   companion object {
+    private const val CONNECT_TIMEOUT_MS = 5_000
     const val SESSION_HEADER = "Mcp-Session-Id"
     const val PROTOCOL_HEADER = "MCP-Protocol-Version"
     private const val PARSE_ERROR = -32700

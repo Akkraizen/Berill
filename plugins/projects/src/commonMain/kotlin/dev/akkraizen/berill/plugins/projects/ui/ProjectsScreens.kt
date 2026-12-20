@@ -47,6 +47,7 @@ import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.dialogs.DeleteButton
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.fields.BodyEditor
 import dev.akkraizen.berill.api.ui.fields.CommitTextField
@@ -264,7 +265,7 @@ internal fun ProjectsBoard(ctx: PluginContext) {
     }
     if (archive) {
       if (visible.isEmpty())
-        item { EmptyHint(ProjectsText.archiveEmpty()) }
+        item { EmptyState(Icons.Outlined.Inventory2, ProjectsText.archiveEmpty()) }
       else
         item {
           val archiveLayout = if (layout == ListLayout.ROWS) ListLayout.ROWS else ListLayout.CARDS

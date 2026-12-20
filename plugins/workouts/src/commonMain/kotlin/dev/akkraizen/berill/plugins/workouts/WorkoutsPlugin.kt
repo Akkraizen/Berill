@@ -2,11 +2,11 @@ package dev.akkraizen.berill.plugins.workouts
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.runtime.Composable
 import dev.akkraizen.berill.api.BerillPlugin
 import dev.akkraizen.berill.api.Capability
@@ -26,10 +26,10 @@ import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 import dev.akkraizen.berill.plugins.workouts.mcp.WorkoutsMcp
 import dev.akkraizen.berill.plugins.workouts.ui.CalculatorPage
 import dev.akkraizen.berill.plugins.workouts.ui.CatalogPage
-import dev.akkraizen.berill.plugins.workouts.ui.CyclePage
 import dev.akkraizen.berill.plugins.workouts.ui.JournalPage
-import dev.akkraizen.berill.plugins.workouts.ui.ProgramPage
+import dev.akkraizen.berill.plugins.workouts.ui.ProgramsPage
 import dev.akkraizen.berill.plugins.workouts.ui.QuickWorkoutDialog
+import dev.akkraizen.berill.plugins.workouts.ui.TodayPage
 import dev.akkraizen.berill.plugins.workouts.ui.WorkoutsHomeCard
 import dev.akkraizen.berill.plugins.workouts.ui.WorkoutsSettings
 import dev.akkraizen.berill.plugins.workouts.widgets.workoutsWidgets
@@ -42,8 +42,8 @@ object WorkoutsPlugin : BerillPlugin {
   const val LOGS = "workout_logs"
   const val EXERCISES = "workout_exercises"
 
+  const val PAGE_TODAY = "today"
   const val PAGE_PROGRAM = "program"
-  const val PAGE_CYCLE = "cycle"
   const val PAGE_JOURNAL = "journal"
   const val PAGE_CALCULATOR = "calculator"
   const val PAGE_CATALOG = "catalog"
@@ -72,11 +72,11 @@ object WorkoutsPlugin : BerillPlugin {
   override fun Settings(ctx: PluginContext) = WorkoutsSettings(ctx)
 
   override val pages = listOf(
-    PluginPage(PAGE_PROGRAM, WorkoutsText.pageProgram, Icons.Outlined.ListAlt) { ctx ->
-      ProgramPage(ctx)
+    PluginPage(PAGE_TODAY, WorkoutsText.pageToday, Icons.Outlined.Today) { ctx ->
+      TodayPage(ctx)
     },
-    PluginPage(PAGE_CYCLE, WorkoutsText.pageCycle, Icons.Outlined.CalendarMonth) { ctx ->
-      CyclePage(ctx)
+    PluginPage(PAGE_PROGRAM, WorkoutsText.pagePrograms, Icons.Outlined.ListAlt) { ctx ->
+      ProgramsPage(ctx)
     },
     PluginPage(PAGE_JOURNAL, WorkoutsText.pageJournal, Icons.Outlined.EventNote) { ctx ->
       JournalPage(ctx)

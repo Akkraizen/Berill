@@ -25,7 +25,8 @@ import kotlin.test.*
 @OptIn(ExperimentalComposeUiApi::class)
 class MuscleRadarRenderTest {
   private suspend fun render(scene: ImageComposeScene, file: String) {
-    repeat(12) {
+    // Long enough for the tab slide to finish, so the tab left behind is gone from the tree.
+    repeat(30) {
       delay(40)
       scene.render(System.nanoTime()).close()
     }

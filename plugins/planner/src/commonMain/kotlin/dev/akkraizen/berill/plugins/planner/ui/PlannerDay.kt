@@ -222,6 +222,11 @@ internal fun TaskRow(
       onClick = onToggle,
       shape = CircleShape,
       color = circle,
+      // An open task's circle has the same fill as today's highlighted row; the outline keeps it visible.
+      border = if (task.done)
+        null
+      else
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
       modifier = Modifier.size(24.dp),
     ) {
       Box(contentAlignment = Alignment.Center) {

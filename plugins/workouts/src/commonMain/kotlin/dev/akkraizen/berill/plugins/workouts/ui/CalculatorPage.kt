@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -174,7 +174,7 @@ private fun PlatesCard(prefs: WorkoutPrefs) {
   val t = parseAmount(target)
   val b = parseAmount(bar)
 
-  SectionCard(WorkoutsText.plates(), Icons.Outlined.FitnessCenter) {
+  SectionCard(WorkoutsText.plates(), Icons.Outlined.Album) {
     FieldsRow {
       BerillTextField(
         target,

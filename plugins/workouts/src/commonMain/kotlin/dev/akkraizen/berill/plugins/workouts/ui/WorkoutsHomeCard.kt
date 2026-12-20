@@ -3,8 +3,8 @@ package dev.akkraizen.berill.plugins.workouts.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.EventNote
-import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +31,7 @@ internal fun WorkoutsHomeCard(ctx: PluginContext) {
   val last = all.maxByOrNull { it.value.date + it.value.createdAt.toString().padStart(15, '0') }?.value
   StatTiles(
     listOf(
-      Stat(WorkoutsText.thisWeek(), "$thisWeek", icon = Icons.Outlined.FitnessCenter),
+      Stat(WorkoutsText.thisWeek(), "$thisWeek", icon = Icons.Outlined.DateRange),
       Stat(
         WorkoutsText.lastWorkout(),
         last?.date?.toDateOrNull()?.dayMonth() ?: "—",
