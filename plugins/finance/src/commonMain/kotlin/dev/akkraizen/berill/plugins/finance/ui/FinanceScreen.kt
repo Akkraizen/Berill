@@ -35,6 +35,7 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.YearMonth
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.cards.sectionCardItems
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
 import dev.akkraizen.berill.api.ui.feedback.Tone
@@ -111,20 +112,26 @@ internal fun FinanceScreen(ctx: PluginContext) {
     }
   }
 
-  val accounts = accs.sortedBy { it.value.title.lowercase() }
+  // Derived lists are recomputed only when their data changes, not on every recomposition (a tab switch, a dialog).
+  val accounts = remember(accs) { accs.sortedBy { it.value.title.lowercase() } }
   val categories = rememberCategories(ctx)
-  val monthOps = opsOfMonth(ops, month)
-  val byCategory = monthOps
-    .map { it.value }
-    .filter { it.kind == EXPENSE }
-    .groupBy { it.category ?: FinanceCategory.OTHER.name }
-    .mapValues { (_, list) -> list.sumOf { it.amount } }
-    .toList()
-    .sortedByDescending { it.second }
+  val monthOps = remember(ops, month) { opsOfMonth(ops, month) }
+  val byCategory = remember(monthOps) {
+    monthOps
+      .map { it.value }
+      .filter { it.kind == EXPENSE }
+      .groupBy { it.category ?: FinanceCategory.OTHER.name }
+      .mapValues { (_, list) -> list.sumOf { it.amount } }
+      .toList()
+      .sortedByDescending { it.second }
+  }
+  val opValues = remember(ops) { ops.map { it.value } }
 
-  val recentOps = ops
-    .sortedWith(compareByDescending<Item<Operation>> { it.value.date }.thenByDescending { it.id })
-    .take(RECENT_COUNT)
+  val recentOps = remember(ops) {
+    ops
+      .sortedWith(compareByDescending<Item<Operation>> { it.value.date }.thenByDescending { it.id })
+      .take(RECENT_COUNT)
+  }
   var tab by rememberSaveable { mutableIntStateOf(TAB_OVERVIEW) }
   val tabs = listOf(FinanceText.tabOverview(), FinanceText.tabOperations(), UiText.tabStatistics())
 
@@ -135,18 +142,19 @@ internal fun FinanceScreen(ctx: PluginContext) {
         when (shown) {
           TAB_OPERATIONS -> {
             item { MonthSwitcher(month, { month = it }) }
-            item {
-              SectionCard(FinanceText.monthOperations(monthOps.size)(), Icons.Outlined.ReceiptLong) {
-                if (monthOps.isEmpty())
-                  EmptyHint(FinanceText.noOperationsThisMonth())
-                monthOps.forEach { item -> OperationRow(item.value) { editingOp = item } }
-              }
-            }
+            sectionCardItems(
+              key = "month-operations",
+              title = FinanceText.monthOperations(monthOps.size)(),
+              items = monthOps,
+              itemKey = { it.id },
+              icon = Icons.Outlined.ReceiptLong,
+              empty = { EmptyHint(FinanceText.noOperationsThisMonth()) },
+            ) { item -> OperationRow(item.value) { editingOp = item } }
           }
 
           TAB_STATS -> {
             item { MonthSwitcher(month, { month = it }) }
-            item { FinanceStatistics(ops.map { it.value }, month) }
+            item { FinanceStatistics(opValues, month) }
             if (byCategory.isNotEmpty())
               item {
                 SectionCard(FinanceText.expensesByCategory(), Icons.Outlined.PieChart) {

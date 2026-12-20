@@ -91,17 +91,19 @@ internal fun NotesList(core: BerillCore, openedId: String?) {
   var query by rememberDraft("notes/list/query")
   var tag by rememberDraft("notes/list/tag")
   var templates by remember { mutableStateOf(false) }
-  val tags = remember(notes) { notes.flatMap { it.value.tags() }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key } }
+  // Tags and lowercased text of each note are worked out once per change of the notes, not per keystroke in search.
+  val noteTags = remember(notes) { notes.associate { it.id to it.value.tags() } }
+  val searchText = remember(notes) { notes.associate { it.id to (it.value.title + "\n" + it.value.body).lowercase() } }
+  val tags = remember(noteTags) { noteTags.values.flatten().groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key } }
   val modes = rememberCollectionModes()
-  val shown = remember(notes, query, tag, view.sort, view.manualOrder) {
+  val shown = remember(notes, noteTags, searchText, query, tag, view.sort, view.manualOrder) {
     val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     notes
-      .filter { note -> tag.isEmpty() || tag in note.value.tags() }
-      .filter { note -> terms.all { it in (note.value.title + "\n" + note.value.body).lowercase() } }
+      .filter { note -> tag.isEmpty() || tag in noteTags[note.id].orEmpty() }
+      .filter { note -> terms.all { it in searchText[note.id].orEmpty() } }
       .let { list -> if (view.sort == NoteSort.MANUAL) applyManualOrder(sortNotes(list, NoteSort.UPDATED), view.manualOrder) { it.id } else sortNotes(list, view.sort) }
   }
-  val pinned = shown.filter { it.value.pinned }
-  val others = shown.filterNot { it.value.pinned }
+  val (pinned, others) = remember(shown) { shown.partition { it.value.pinned } }
 
   Box(Modifier.fillMaxSize()) {
     val rows = LocalListLayout.current == ListLayout.ROWS
@@ -223,7 +225,8 @@ private fun colorLabel(name: String?): String = name?.let { I18n.text("notes.col
 
 internal fun sortNotes(list: List<Item<Note>>, sort: NoteSort): List<Item<Note>> = when (sort) {
   NoteSort.UPDATED -> list.sortedByDescending { it.value.updatedAt }
-  NoteSort.TITLE -> list.sortedBy { it.value.displayTitle().lowercase() }
+  // The title of an untitled note comes from parsing its markdown: work it out once per note, not per comparison.
+  NoteSort.TITLE -> list.map { it to it.value.displayTitle().lowercase() }.sortedBy { it.second }.map { it.first }
   NoteSort.MANUAL -> list
   NoteSort.COLOR -> list.sortedWith(compareBy<Item<Note>> { NOTE_COLORS.indexOf(it.value.color).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenByDescending { it.value.updatedAt })
 }
@@ -306,7 +309,7 @@ private fun NoteCard(core: BerillCore, item: Item<Note>, selected: Boolean, grid
         Column(Modifier.then(if (grid) Modifier.fillMaxSize() else Modifier).padding(if (compact) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-              note.displayTitle(),
+              remember(note, I18n.language) { note.displayTitle() },
               style = MaterialTheme.typography.titleMedium,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -315,7 +318,7 @@ private fun NoteCard(core: BerillCore, item: Item<Note>, selected: Boolean, grid
             if (note.pinned)
               Ic(Icons.Outlined.PushPin, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
           }
-          val preview = note.preview()
+          val preview = remember(note) { note.preview() }
           if (preview.isNotEmpty())
             Text(
               preview,

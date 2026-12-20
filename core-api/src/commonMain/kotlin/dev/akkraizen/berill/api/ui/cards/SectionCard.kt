@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,14 +78,7 @@ fun SectionCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          if (icon != null)
-            Ic(icon, tint = MaterialTheme.colorScheme.primary)
-          Text(
-            title ?: "",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-          )
-          trailing?.invoke()
+          SectionTitle(title, icon, trailing)
           if (collapseKey != null)
             CollapseToggle(expanded) { expanded = !expanded }
         }
@@ -96,6 +90,19 @@ fun SectionCard(
       }
     }
   }
+}
+
+/** Icon, title and trailing content of a section header, shared by [SectionCard] and [sectionCardItems]. */
+@Composable
+internal fun RowScope.SectionTitle(title: String?, icon: ImageVector?, trailing: (@Composable () -> Unit)?) {
+  if (icon != null)
+    Ic(icon, tint = MaterialTheme.colorScheme.primary)
+  Text(
+    title ?: "",
+    style = MaterialTheme.typography.titleMedium,
+    modifier = Modifier.weight(1f),
+  )
+  trailing?.invoke()
 }
 
 private object Collapsed {

@@ -30,9 +30,13 @@ fun Note.preview(): String {
 
 fun Note.tags(): List<String> = noteTags(body)
 
+// Compiled once: tags are read for every note on each filter change and list update.
+private val CODE = Regex("(?s)```.*?```|~~~.*?~~~|`[^`]*`")
+private val TAG = Regex("(?<![\\p{L}\\p{N}_&#/\\]])#([\\p{L}\\p{N}_][\\p{L}\\p{N}_/-]*)")
+
 fun noteTags(body: String): List<String> {
-  val withoutCode = body.replace(Regex("(?s)```.*?```|~~~.*?~~~|`[^`]*`"), "")
-  return Regex("(?<![\\p{L}\\p{N}_&#/\\]])#([\\p{L}\\p{N}_][\\p{L}\\p{N}_/-]*)").findAll(withoutCode)
+  val withoutCode = body.replace(CODE, "")
+  return TAG.findAll(withoutCode)
     .map { it.groupValues[1].trimEnd('/', '-').lowercase() }
     .filter { tag -> tag.isNotEmpty() && !tag.all(Char::isDigit) }
     .distinct().toList()

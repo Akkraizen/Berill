@@ -280,8 +280,15 @@ class McpBridge(
 
   private fun stopEvents() {
     eventSession = null
-    runCatching { eventConnection?.disconnect() }
+    val stale = eventConnection ?: return
     eventConnection = null
+    // disconnect() waits for the lock the events thread holds while it blocks on a read, which lasts until Berill
+    // sends something or ends the stream (as it does once the session is deleted), so it must not run here.
+    Thread { runCatching { stale.disconnect() } }.apply {
+      isDaemon = true
+      name = "berill-mcp-events-close"
+      start()
+    }
   }
 
   private fun startEvents(endpoint: BridgeTarget) {
@@ -300,7 +307,13 @@ class McpBridge(
           return@Thread
         }
         eventConnection = connection
-        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader -> readEvents(reader) { accept(it, true) } }
+        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+          readEvents(reader) { event ->
+            // A stopped stream can still deliver what was already on its way; it belongs to a session that is gone.
+            if (eventSession == id)
+              accept(event, true)
+          }
+        }
       } catch (e: Exception) {
         if (eventSession == id)
           log("Notification stream ended")

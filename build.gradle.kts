@@ -9,7 +9,10 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.util.Properties
 
 plugins {
@@ -161,6 +164,25 @@ allprojects {
         sourceSets.named("commonMain") {
           kotlin.srcDir(generate.flatMap { it.outputDirectory })
         }
+      }
+    }
+  }
+}
+
+// `./gradlew <compile task> -Pberill.composeReports` writes Compose compiler reports (which composables cannot be
+// skipped, which classes are unstable) to build/compose-reports of each module. Off by default: it slows the build.
+if (providers.gradleProperty("berill.composeReports").isPresent) {
+  allprojects {
+    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+      extensions.configure<ComposeCompilerGradlePluginExtension> {
+        reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose-reports"))
+      }
+      // Report files are named after the Kotlin module ("Berill_plugins:workouts"); on Windows the colon turns the
+      // name into a hidden NTFS stream, so report builds use a module name without one.
+      val module = path.trim(':').replace(':', '-')
+      tasks.withType<KotlinCompilationTask<*>>().configureEach {
+        (compilerOptions as? KotlinJvmCompilerOptions)?.moduleName?.set("$module-$name")
       }
     }
   }

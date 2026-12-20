@@ -90,6 +90,60 @@ class BridgeReliabilityTest {
     } finally { server.stop(0) }
   }
 
+  @Test fun bridgeExitsWhileTheNotificationStreamIsOpen() {
+    val released = java.util.concurrent.CountDownLatch(1)
+    val streamOpen = java.util.concurrent.CountDownLatch(1)
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    server.executor = Executors.newCachedThreadPool()
+    server.createContext("/mcp") { exchange ->
+      try {
+        when (exchange.requestMethod) {
+          "GET" -> {
+            // An open stream that never sends anything, like Berill's when there is nothing to notify.
+            exchange.responseHeaders.add("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.flush()
+            streamOpen.countDown()
+            released.await(30, java.util.concurrent.TimeUnit.SECONDS)
+          }
+          "DELETE" -> exchange.sendResponseHeaders(200, -1)
+          else -> {
+            val body = exchange.requestBody.bufferedReader().readText()
+            if (body.contains("notifications/initialized")) {
+              exchange.sendResponseHeaders(202, -1)
+            } else {
+              val response = """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"generic","version":"1"}}}""".toByteArray()
+              exchange.responseHeaders.add("Mcp-Session-Id", "s")
+              exchange.responseHeaders.add("Content-Type", "application/json")
+              exchange.sendResponseHeaders(200, response.size.toLong()); exchange.responseBody.write(response)
+            }
+          }
+        }
+      } finally { exchange.close() }
+    }
+    server.start()
+    try {
+      val client = java.io.PipedWriter()
+      val input = java.io.PipedReader(client).buffered()
+      val bridge = Thread {
+        McpBridge({ BridgeTarget("http://127.0.0.1:${server.address.port}/mcp", "token") }, input, StringWriter()).run()
+      }
+      bridge.start()
+      client.write("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""" + "\n")
+      client.write("""{"jsonrpc":"2.0","method":"notifications/initialized"}""" + "\n")
+      client.flush()
+      assertTrue(streamOpen.await(10, java.util.concurrent.TimeUnit.SECONDS), "the bridge did not open the notification stream")
+      // Let the events thread start reading before the client goes away.
+      Thread.sleep(300)
+      client.close()
+      bridge.join(10_000)
+      assertFalse(bridge.isAlive, "the bridge hung on exit while the notification stream was open")
+    } finally {
+      released.countDown()
+      server.stop(0)
+    }
+  }
+
   @Test fun invalidLinesGetAParseError() {
     val output = StringWriter()
     McpBridge({ null }, StringReader("not json\n").buffered(), output).run()

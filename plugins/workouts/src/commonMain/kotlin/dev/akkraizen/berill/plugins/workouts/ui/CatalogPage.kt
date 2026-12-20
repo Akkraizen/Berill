@@ -1,8 +1,6 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,8 +31,7 @@ import dev.akkraizen.berill.api.setStringList
 import dev.akkraizen.berill.api.stringList
 import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
-import dev.akkraizen.berill.api.ui.animation.BerillMotion
-import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.cards.sectionCardItems
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyState
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
@@ -110,9 +107,11 @@ private fun CatalogList(ctx: PluginContext) {
   var equipment by rememberSaveable { mutableStateOf<String?>(null) }
   var showHidden by rememberSaveable { mutableStateOf(false) }
   var creating by remember { mutableStateOf(false) }
-  val found = catalog.visible.filtered(query, muscle, equipment)
-  val groups = MUSCLES.mapNotNull { m ->
-    found.filter { it.muscle == m }.takeIf { it.isNotEmpty() }?.let { m to it }
+  val found = remember(catalog.visible, query, muscle, equipment) { catalog.visible.filtered(query, muscle, equipment) }
+  val groups = remember(found) {
+    MUSCLES.mapNotNull { m ->
+      found.filter { it.muscle == m }.takeIf { it.isNotEmpty() }?.let { m to it }
+    }
   }
 
   PluginList {
@@ -158,29 +157,24 @@ private fun CatalogList(ctx: PluginContext) {
     }
     if (groups.isEmpty())
       item { EmptyState(Icons.Outlined.SearchOff, CatalogText.nothing()) }
+    // Each exercise is its own lazy row: only those on screen are composed and load their image,
+    // and a filter change animates rows in and out instead of rebuilding whole groups.
     groups.forEach { (m, list) ->
-      item(key = "group-$m") {
-        SectionCard(
-          CatalogText.muscleLabel(m),
-          modifier = Modifier.animateItem(),
-          trailing = {
-            Text(
-              CatalogText.count(list.size),
-              style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          },
-        ) {
-          // Filtering changes the rows of a group in place: its height follows instead of jumping.
-          Column(
-            Modifier.animateContentSize(BerillMotion.spatial()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            list.forEach { ex ->
-              CatalogRow(ex, images.of(ex)) { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + ex.id) }
-            }
-          }
-        }
+      sectionCardItems(
+        key = "group-$m",
+        title = CatalogText.muscleLabel(m),
+        items = list,
+        itemKey = { it.id },
+        trailing = {
+          Text(
+            CatalogText.count(list.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        },
+        animated = true,
+      ) { ex ->
+        CatalogRow(ex, images.of(ex)) { ctx.nav.open(WorkoutsPlugin.EXERCISE_ROUTE + ex.id) }
       }
     }
     if (catalog.hidden.isNotEmpty())
@@ -192,15 +186,17 @@ private fun CatalogList(ctx: PluginContext) {
         }
       }
     if (showHidden && catalog.hidden.isNotEmpty())
-      item {
-        SectionCard(CatalogText.hiddenTitle(), Icons.Outlined.VisibilityOff) {
-          catalog.hidden.forEach { ex ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(ex.name, modifier = Modifier.weight(1f))
-              TextButton(onClick = { setHidden(ctx, ex.id, false) }) {
-                Text(CatalogText.restore())
-              }
-            }
+      sectionCardItems(
+        key = "hidden",
+        title = CatalogText.hiddenTitle(),
+        items = catalog.hidden,
+        itemKey = { it.id },
+        icon = Icons.Outlined.VisibilityOff,
+      ) { ex ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(ex.name, modifier = Modifier.weight(1f))
+          TextButton(onClick = { setHidden(ctx, ex.id, false) }) {
+            Text(CatalogText.restore())
           }
         }
       }
