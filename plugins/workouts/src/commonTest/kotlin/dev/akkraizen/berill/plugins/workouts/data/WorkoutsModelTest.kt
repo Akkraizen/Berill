@@ -147,6 +147,21 @@ class WorkoutsModelTest {
   }
 
   @Test
+  fun weightedExercisesKeepRestThroughPlansOverridesAndLogs() {
+    val exercise = Exercise("Squat", sets = 4, reps = "2", weight = 137.5, restSeconds = 240)
+    val cycle = Cycle(
+      weeks = 4,
+      days = listOf(WorkoutDay(exercises = listOf(exercise))),
+      deloadLast = true,
+      overrides = mapOf(overrideKey(2, 0, 0) to ExerciseOverride(weight = 140.0)),
+    )
+    assertEquals(240, cycle.planned(1, 0, 0, emptyMap(), 2.5).restSeconds)
+    assertEquals(240, cycle.planned(2, 0, 0, emptyMap(), 2.5).restSeconds)
+    assertEquals(240, cycle.planned(4, 0, 0, emptyMap(), 2.5).restSeconds)
+    assertEquals(240, logFromPlan(listOf(cycle.planned(1, 0, 0, emptyMap(), 2.5))).single().restSeconds)
+  }
+
+  @Test
   fun legacyExercisesStillUseSetsAndRepetitions() {
     val legacy = Json.decodeFromString<Exercise>("""{"name":"Squat","sets":4,"reps":"10","weight":50.0}""")
     assertEquals(null, legacy.durationSeconds)

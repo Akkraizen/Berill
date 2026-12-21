@@ -231,6 +231,8 @@ fun Cycle.planned(week: Int, day: Int, exercise: Int, maxes: Map<String, Double>
     missingMax = percent != null && max == null && o?.weight == null,
     overridden = o != null,
     deload = deload,
+    durationPerSet = base.durationPerSet,
+    restSeconds = base.restSeconds,
   )
 }
 
