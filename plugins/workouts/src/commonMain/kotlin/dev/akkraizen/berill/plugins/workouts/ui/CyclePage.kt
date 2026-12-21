@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -248,15 +250,29 @@ private fun weekPlanTitle(plan: ProgramWeek?): String =
 private val WEEK_CELL_MIN = 32.dp
 private val WEEK_CELL_GAP = 4.dp
 
+/** Narrower than this a program name is cut to a few letters, which reads as noise: the bands are left out then. */
+private val PROGRAM_BAND_MIN = 88.dp
+
+/**
+ * Weeks missed before the first one with any workout: the cycle was set to start before training with it did.
+ * Nothing can be done about them, so they are drawn quietly rather than as missed.
+ */
+private fun untrackedWeeks(progress: List<WeekProgress>): Set<Int> {
+  val first = progress.indexOfFirst { it.state == WeekState.DONE || it.state == WeekState.PARTIAL }
+  val before = if (first < 0) progress else progress.take(first)
+  return before.filter { it.state == WeekState.MISSED }.map { it.week }.toSet()
+}
+
 /**
  * Every week of the cycle as one cell, filled by how it went, under bands naming the program each run of weeks
- * follows. Tapping a cell shows that week; a dot marks the current one. When the cells would get narrower than
- * a tap target the strip scrolls sideways and keeps the shown week in view.
+ * follows when there is room to read the names. Tapping a cell shows that week; a dot marks the current one.
+ * When the cells would get narrower than a tap target the strip scrolls sideways and keeps the shown week in view.
  */
 @Composable
 private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: Int?, onSelect: (Int) -> Unit) {
   val total = progress.size
   val spans = c.weekSpans()
+  val untracked = remember(progress) { untrackedWeeks(progress) }
   val scroll = rememberScrollState()
   val density = LocalDensity.current
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -269,9 +285,12 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
         scroll.animateScrollTo(centered.roundToInt().coerceAtLeast(0))
       }
       Column(Modifier.horizontalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (spans.size > 1 || spans.first().plan != null)
+        val programs = spans.mapNotNull { programKey(it.plan) }.distinct()
+        val readable = spans
+          .distinctBy { programKey(it.plan) }
+          .all { cell * (it.to - it.from + 1) + WEEK_CELL_GAP * (it.to - it.from) >= PROGRAM_BAND_MIN }
+        if ((spans.size > 1 || spans.first().plan != null) && readable)
           Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
-            val programs = spans.mapNotNull { programKey(it.plan) }.distinct()
             val named = mutableSetOf<String?>()
             spans.forEach { span ->
               val n = span.to - span.from + 1
@@ -291,12 +310,22 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
           }
         Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
           progress.forEach { p ->
-            WeekCell(p, selected = p.week == shown, current = p.week == now, Modifier.width(cell)) { onSelect(p.week) }
+            WeekCell(
+              p,
+              selected = p.week == shown,
+              current = p.week == now,
+              untracked = p.week in untracked,
+              Modifier.width(cell),
+            ) { onSelect(p.week) }
           }
         }
       }
     }
-    WeekLegend(progress.map { it.state }.toSet())
+    WeekLegend(
+      progress.filter { it.week !in untracked }.map { it.state }.toSet(),
+      untracked = untracked.isNotEmpty(),
+      current = now != null,
+    )
   }
 }
 
@@ -336,21 +365,31 @@ private fun WeekProgress.filled(): Float =
   if (days.isEmpty()) 0f else (doneDays.toFloat() / days.size).coerceAtLeast(0.2f)
 
 @Composable
-private fun WeekCell(p: WeekProgress, selected: Boolean, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun WeekCell(
+  p: WeekProgress,
+  selected: Boolean,
+  current: Boolean,
+  untracked: Boolean,
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
   val shape = MaterialTheme.shapes.small
   val state = p.state
-  val base = when (state) {
-    WeekState.DONE -> colors.primary
-    WeekState.MISSED -> colors.errorContainer
-    WeekState.EMPTY -> Color.Transparent
+  val base = when {
+    untracked -> Color.Transparent
+    state == WeekState.DONE -> colors.primary
+    state == WeekState.MISSED -> colors.errorContainer
+    state == WeekState.EMPTY -> Color.Transparent
     else -> colors.surfaceContainerHighest
   }
-  val content = when (state) {
-    WeekState.DONE -> colors.onPrimary
-    WeekState.MISSED -> colors.onErrorContainer
+  val content = when {
+    untracked -> colors.onSurfaceVariant.copy(alpha = 0.6f)
+    state == WeekState.DONE -> colors.onPrimary
+    state == WeekState.MISSED -> colors.onErrorContainer
     else -> colors.onSurface
   }
+  val label = if (untracked) WorkoutsText.weekStateUntracked() else weekStateLabel(state)
   Column(
     modifier,
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -365,18 +404,18 @@ private fun WeekCell(p: WeekProgress, selected: Boolean, current: Boolean, modif
         .then(
           when {
             selected -> Modifier.border(2.dp, colors.onSurface, shape)
-            state == WeekState.EMPTY -> Modifier.border(1.dp, colors.outlineVariant, shape)
+            untracked || state == WeekState.EMPTY -> Modifier.border(1.dp, colors.outlineVariant, shape)
             else -> Modifier
           },
         )
         .semantics(mergeDescendants = true) {
-          contentDescription = WorkoutsText.weekCell(p.week, weekStateLabel(state))()
+          contentDescription = WorkoutsText.weekCell(p.week, label)()
           this.selected = selected
         }
         .interactive(onClick = onClick),
       contentAlignment = Alignment.Center,
     ) {
-      if (state == WeekState.PARTIAL)
+      if (state == WeekState.PARTIAL && !untracked)
         Box(
           Modifier
             .align(Alignment.BottomCenter)
@@ -402,24 +441,50 @@ private fun weekStateLabel(state: WeekState): String = when (state) {
   WeekState.UPCOMING, WeekState.EMPTY -> WorkoutsText.weekStateUpcoming()
 }
 
-/** Names the fills that appear in the strip, so the colours need no guessing; nothing to explain before the first week. */
+/**
+ * Names the fills that appear in the strip and the dot under the current week, so nothing needs guessing, and says
+ * what a tap on a week does.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeekLegend(states: Set<WeekState>) {
+private fun WeekLegend(states: Set<WeekState>, untracked: Boolean, current: Boolean) {
   val colors = MaterialTheme.colorScheme
-  val shown = listOf(
+  val fills = listOf(
     WeekState.DONE to colors.primary,
     WeekState.PARTIAL to colors.primary.copy(alpha = 0.45f),
     WeekState.MISSED to colors.errorContainer,
   ).filter { it.first in states }
-  if (shown.isEmpty())
-    return
-  Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-    shown.forEach { (state, color) ->
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+  FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+  ) {
+    fills.forEach { (state, color) ->
+      LegendEntry(weekStateLabel(state)) {
         Box(Modifier.size(10.dp).clip(MaterialTheme.shapes.extraSmall).background(color))
-        Text(weekStateLabel(state), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
       }
     }
+    if (untracked)
+      LegendEntry(WorkoutsText.weekStateUntracked()) {
+        Box(
+          Modifier
+            .size(10.dp)
+            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.extraSmall),
+        )
+      }
+    if (current)
+      LegendEntry(WorkoutsText.weekLegendCurrent()) {
+        Box(Modifier.size(5.dp).clip(CircleShape).background(colors.primary))
+      }
+    Text(WorkoutsText.weekStripHint(), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun LegendEntry(label: String, mark: @Composable () -> Unit) {
+  Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    mark()
+    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }
 

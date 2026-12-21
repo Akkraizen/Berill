@@ -146,6 +146,9 @@ internal object WorkoutsText {
   val weekStatePartial = pluginI18n.tr("workouts.weekStatePartial")
   val weekStateMissed = pluginI18n.tr("workouts.weekStateMissed")
   val weekStateUpcoming = pluginI18n.tr("workouts.weekStateUpcoming")
+  val weekStateUntracked = pluginI18n.tr("workouts.weekStateUntracked")
+  val weekLegendCurrent = pluginI18n.tr("workouts.weekLegendCurrent")
+  val weekStripHint = pluginI18n.tr("workouts.weekStripHint")
 
   fun weekCell(n: Int, state: String) = pluginI18n.tr("workouts.weekCell", "n" to n, "state" to state)
 

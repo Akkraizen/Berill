@@ -1,13 +1,13 @@
 package dev.akkraizen.berill.plugins.workouts.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -21,8 +21,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Today
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,7 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.Item
 import dev.akkraizen.berill.api.PluginContext
@@ -48,6 +49,7 @@ import dev.akkraizen.berill.api.ui.cards.StatTiles
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.mondayOfWeek
 import dev.akkraizen.berill.api.ui.toDateOrNull
@@ -253,7 +255,6 @@ private fun LogSummary(log: WorkoutLog, label: String, tone: Color, action: Stri
 }
 
 /** The running week of the weekly program: every day at a glance, any of them one tap away. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleWeekCard(
   ctx: PluginContext,
@@ -286,13 +287,10 @@ private fun CycleWeekCard(
     )
     if (progress.days.isEmpty())
       EmptyHint(WorkoutsText.programSummaryEmpty())
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       progress.days.forEach { d ->
         val title = days.getOrNull(d.day)?.title?.ifBlank { null } ?: WorkoutsText.dayTitle(d.day + 1)()
-        DayChip(title, d.status, isNext = d.day == next) {
+        DayRow(title, d.status, isNext = d.day == next) {
           val logId = d.logId
           if (logId != null) {
             openLog(ctx, logId)
@@ -308,9 +306,14 @@ private fun CycleWeekCard(
   }
 }
 
+/**
+ * One day of the week as a row of an aligned list: status, the weekday kept apart from the workout when the
+ * title names both ("Monday · Lower / strength"), and on the right what a tap does or how the day went.
+ */
 @Composable
-private fun DayChip(title: String, status: DayStatus, isNext: Boolean, onClick: () -> Unit) {
+private fun DayRow(title: String, status: DayStatus, isNext: Boolean, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
+  val shape = MaterialTheme.shapes.small
   val (icon, tint) = when (status) {
     DayStatus.DONE -> Icons.Outlined.CheckCircle to colors.primary
 
@@ -328,19 +331,53 @@ private fun DayChip(title: String, status: DayStatus, isNext: Boolean, onClick: 
     DayStatus.MISSED -> WorkoutsText.dayMissed()
     DayStatus.PLANNED -> null
   }
-  AssistChip(
-    onClick = onClick,
-    label = { Text(title) },
-    leadingIcon = { Icon(icon, contentDescription = state, tint = tint, modifier = Modifier.size(18.dp)) },
-    colors = if (isNext)
-      AssistChipDefaults.assistChipColors(
-        containerColor = colors.primaryContainer,
-        labelColor = colors.onPrimaryContainer,
+  val lead = title.substringBefore(DAY_TITLE_SEPARATOR, "").trim()
+  val name = if (lead.isEmpty()) title else title.substringAfter(DAY_TITLE_SEPARATOR).trim()
+  val content = if (isNext) colors.onPrimaryContainer else colors.onSurface
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .clip(shape)
+      .background(if (isNext) colors.primaryContainer else Color.Transparent)
+      .interactive(shape = shape, onClick = onClick)
+      .padding(horizontal = 10.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Icon(icon, contentDescription = state, tint = tint, modifier = Modifier.size(18.dp))
+    if (lead.isNotEmpty())
+      Text(
+        lead,
+        Modifier.width(DAY_LEAD_WIDTH),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (isNext) content else colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
-    else
-      AssistChipDefaults.assistChipColors(),
-  )
+    Text(
+      name,
+      Modifier.weight(1f),
+      style = MaterialTheme.typography.bodyMedium,
+      fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+      color = content,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    when {
+      isNext ->
+        Text(WorkoutsText.start(), style = MaterialTheme.typography.labelLarge, color = content)
+
+      state != null ->
+        Text(state, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
+  }
 }
+
+/** How a day title names its weekday before the workout, as programs written for a calendar week do. */
+private const val DAY_TITLE_SEPARATOR = " · "
+
+/** Wide enough for the longest weekday name, so the workouts line up in one column. */
+private val DAY_LEAD_WIDTH = 104.dp
 
 /** How long ago the last workout was and how many this calendar week: the rhythm, not the details. */
 @Composable
