@@ -33,8 +33,8 @@ import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 @Composable
 internal fun ProgramEditor(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { programs(ctx) }
-  val program by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val saved = remember(collection, id) { collection.get(id) }
+  val program by remember(collection, id) { collection.observe(id) }.collectAsState(saved)
   val p = program
   if (p == null) {
     PluginList { item { EmptyHint(WorkoutsText.programSummaryEmpty()) } }

@@ -54,28 +54,34 @@ private fun JsonElement?.asMaxes(): Map<String, Double> = (this as? JsonObject)?
   }
 }?.toMap().orEmpty()
 
+/** A setting kept current. It is read from the database once, not again on every recomposition. */
+@Composable
+private fun rememberSetting(ctx: PluginContext, key: String): JsonElement? {
+  val saved = remember(ctx, key) { ctx.settings.get(key) }
+  val value by remember(ctx, key) { ctx.settings.observe(key) }.collectAsState(saved)
+  return value
+}
+
 @Composable
 internal fun rememberWorkoutPrefs(ctx: PluginContext): WorkoutPrefs {
-  val s = ctx.settings
-  val bar by remember(ctx) { s.observe(BAR_KEY) }.collectAsState(s.get(BAR_KEY))
-  val plates by remember(ctx) { s.observe(PLATES_KEY) }.collectAsState(s.get(PLATES_KEY))
-  val rounding by remember(ctx) { s.observe(ROUNDING_KEY) }.collectAsState(s.get(ROUNDING_KEY))
-  val maxes by remember(ctx) { s.observe(MAXES_KEY) }.collectAsState(s.get(MAXES_KEY))
-  return WorkoutPrefs(
-    bar = bar.asDouble() ?: DEFAULT_BAR,
-    plates = plates.asPlates() ?: DEFAULT_PLATES,
-    rounding = rounding.asDouble() ?: DEFAULT_ROUNDING,
-    maxes = maxes.asMaxes(),
-  )
+  val bar = rememberSetting(ctx, BAR_KEY)
+  val plates = rememberSetting(ctx, PLATES_KEY)
+  val rounding = rememberSetting(ctx, ROUNDING_KEY)
+  val maxes = rememberSetting(ctx, MAXES_KEY)
+  return remember(bar, plates, rounding, maxes) {
+    WorkoutPrefs(
+      bar = bar.asDouble() ?: DEFAULT_BAR,
+      plates = plates.asPlates() ?: DEFAULT_PLATES,
+      rounding = rounding.asDouble() ?: DEFAULT_ROUNDING,
+      maxes = maxes.asMaxes(),
+    )
+  }
 }
 
 /** The plan the muscle balance was last compared against, kept across launches. */
 @Composable
-internal fun rememberRadarPlan(ctx: PluginContext): String? {
-  val s = ctx.settings
-  val plan by remember(ctx) { s.observe(RADAR_PLAN_KEY) }.collectAsState(s.get(RADAR_PLAN_KEY))
-  return (plan as? JsonPrimitive)?.contentOrNull
-}
+internal fun rememberRadarPlan(ctx: PluginContext): String? =
+  (rememberSetting(ctx, RADAR_PLAN_KEY) as? JsonPrimitive)?.contentOrNull
 
 internal fun setRadarPlan(ctx: PluginContext, key: String) = ctx.settings.set(RADAR_PLAN_KEY, JsonPrimitive(key))
 
@@ -114,9 +120,8 @@ internal fun setMax(ctx: PluginContext, exercise: String, value: Double?) {
 /** 1RM updates turned down, by exercise: each stays quiet until a set beats the value it offered. */
 @Composable
 internal fun rememberDismissedMaxes(ctx: PluginContext): Map<String, Double> {
-  val s = ctx.settings
-  val dismissed by remember(ctx) { s.observe(MAXES_DISMISSED_KEY) }.collectAsState(s.get(MAXES_DISMISSED_KEY))
-  return dismissed.asMaxes()
+  val dismissed = rememberSetting(ctx, MAXES_DISMISSED_KEY)
+  return remember(dismissed) { dismissed.asMaxes() }
 }
 
 internal fun dismissMax(ctx: PluginContext, exercise: String, value: Double) {

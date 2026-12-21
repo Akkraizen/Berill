@@ -105,7 +105,7 @@ internal fun ExercisePickerDialog(ctx: PluginContext, onDismiss: () -> Unit, onP
   val images = rememberExerciseImages(ctx)
   var query by remember { mutableStateOf("") }
   var muscle by remember { mutableStateOf<String?>(null) }
-  val found = catalog.visible.filtered(query, muscle, null)
+  val found = remember(catalog, query, muscle) { catalog.visible.filtered(query, muscle, null) }
   DialogKeys(onConfirm = found.singleOrNull()?.let { only -> { onPick(only) } }, onDismiss = onDismiss)
   AlertDialog(
     onDismissRequest = onDismiss,

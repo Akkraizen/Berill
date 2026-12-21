@@ -61,16 +61,18 @@ internal data class Catalog(val visible: List<CatalogExercise>, val hidden: List
 internal fun rememberCatalog(ctx: PluginContext): Catalog {
   val collection = remember(ctx) { customExercises(ctx) }
   val custom by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val savedHidden = remember(ctx) { ctx.settings.stringList(HIDDEN_EXERCISES_KEY) }
   val hiddenIds by
-    remember(ctx) { ctx.settings.observeStringList(HIDDEN_EXERCISES_KEY) }
-      .collectAsState(ctx.settings.stringList(HIDDEN_EXERCISES_KEY))
-  val hiddenSet = hiddenIds.orEmpty().toSet()
+    remember(ctx) { ctx.settings.observeStringList(HIDDEN_EXERCISES_KEY) }.collectAsState(savedHidden)
   val builtins = builtinExercises()
-  val mine = custom.map { it.value.toCatalog(it.id) }
-  return Catalog(
-    visible = (builtins.filter { it.id !in hiddenSet } + mine).sortedBy { it.name.lowercase() },
-    hidden = builtins.filter { it.id in hiddenSet }.sortedBy { it.name.lowercase() },
-  )
+  return remember(builtins, custom, hiddenIds) {
+    val hiddenSet = hiddenIds.orEmpty().toSet()
+    val mine = custom.map { it.value.toCatalog(it.id) }
+    Catalog(
+      visible = (builtins.filter { it.id !in hiddenSet } + mine).sortedBy { it.name.lowercase() },
+      hidden = builtins.filter { it.id in hiddenSet }.sortedBy { it.name.lowercase() },
+    )
+  }
 }
 
 internal fun setHidden(ctx: PluginContext, id: String, hidden: Boolean) {

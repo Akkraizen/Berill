@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.akkraizen.berill.api.ui.cards.SectionCard
@@ -32,8 +33,10 @@ internal fun WorkoutStatistics(logs: List<WorkoutLog>) {
   var period by rememberSaveable { mutableIntStateOf(30) }
   var metric by rememberSaveable { mutableIntStateOf(0) }
   var exercise by rememberSaveable { mutableStateOf<String?>(null) }
-  val names = logs.filter { it.finished }.flatMap { it.exercises }.map { it.name.trim() }
-    .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sorted()
+  val names = remember(logs) {
+    logs.filter { it.finished }.flatMap { it.exercises }.map { it.name.trim() }
+      .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sorted()
+  }
   val selected = exercise?.takeIf { it in names } ?: names.firstOrNull()
   val dates = recentDates(period)
   val labels = listOf("completed", "volume", "weight", "reps", "estimatedMax", "duration")
@@ -47,7 +50,8 @@ internal fun WorkoutStatistics(logs: List<WorkoutLog>) {
     if (logs.none { it.finished } || (metric >= 2 && selected == null)) {
       EmptyHint(WorkoutsText.noLogs())
     } else {
-      val values = workoutHistoryValues(logs, dates, metric, selected)
+      val values =
+        remember(logs, dates, metric, selected) { workoutHistoryValues(logs, dates, metric, selected) }
       val points = dates.zip(values).filter { metric < 2 || it.second != null }
       StatisticsChart(
         points.map { it.first.dayMonthShort() },

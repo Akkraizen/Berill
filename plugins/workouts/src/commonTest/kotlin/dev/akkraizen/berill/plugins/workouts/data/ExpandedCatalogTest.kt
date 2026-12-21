@@ -1,8 +1,11 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
+import dev.akkraizen.berill.api.i18n.AppLanguage
+import dev.akkraizen.berill.api.i18n.I18n
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ExpandedCatalogTest {
@@ -52,5 +55,32 @@ class ExpandedCatalogTest {
     assertEquals(ExerciseMode.REPETITIONS, hammer.mode)
     assertTrue(hammer.matches("жим в хаммере"))
     assertTrue(hammer.matches("Hammer Strength chest press"))
+  }
+
+  @Test
+  fun nameLookupAgreesWithScanningTheCatalog() {
+    val all = builtinExercises()
+    val names = all.flatMap { it.aliases }.distinct() + listOf(" bench PRESS ", "", "  ", "no such exercise")
+    for (name in names) {
+      assertEquals(all.firstOrNull { it.matches(name) }, builtinByName(name), name)
+      for (other in names) {
+        assertEquals(all.any { it.matches(name) && it.matches(other) }, sameBuiltin(name, other), "$name / $other")
+      }
+    }
+  }
+
+  @Test
+  fun catalogFollowsTheLanguage() {
+    val before = I18n.language
+    try {
+      I18n.language = AppLanguage.fromCode("ru")!!
+      val russian = builtinExercises().first { it.builtinKey == "squat" }
+      I18n.language = AppLanguage.fromCode("en")!!
+      val english = builtinExercises().first { it.builtinKey == "squat" }
+      assertEquals(english.englishName, english.name)
+      assertNotEquals(russian.name, english.name)
+    } finally {
+      I18n.language = before
+    }
   }
 }

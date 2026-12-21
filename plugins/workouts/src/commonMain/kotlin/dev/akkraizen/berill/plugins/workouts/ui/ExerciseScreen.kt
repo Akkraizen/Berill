@@ -82,7 +82,7 @@ internal fun ExerciseScreen(ctx: PluginContext, id: String) {
     PluginList { item { EmptyHint(CatalogText.nothing()) } }
     return
   }
-  val sessions = ex.sessions(allLogs.map { it.value })
+  val sessions = remember(ex, allLogs) { ex.sessions(allLogs.map { it.value }) }
   val savedMax = ex.aliases.firstNotNullOfOrNull { prefs.maxes.maxFor(it) }
   val customId = if (ex.custom) id.removePrefix(CUSTOM_PREFIX) else null
   val images = rememberExerciseImages(ctx)

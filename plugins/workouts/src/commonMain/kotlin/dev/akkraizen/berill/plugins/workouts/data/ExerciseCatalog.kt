@@ -1,6 +1,7 @@
 package dev.akkraizen.berill.plugins.workouts.data
 
 import dev.akkraizen.berill.api.PluginContext
+import dev.akkraizen.berill.api.i18n.I18n
 import dev.akkraizen.berill.api.i18n.Tr
 import dev.akkraizen.berill.plugins.workouts.WorkoutsPlugin
 import dev.akkraizen.berill.plugins.workouts.i18n.pluginI18n
@@ -74,12 +75,12 @@ internal fun builtinMode(key: String?): ExerciseMode = when (key) {
 }
 
 internal fun Exercise.withName(name: String, mode: ExerciseMode? = null): Exercise {
-  val selected = mode ?: builtinExercises().firstOrNull { it.matches(name) }?.mode
+  val selected = mode ?: builtinByName(name)?.mode
   return copy(name = name).let { if (selected != null && (name != this.name || mode != null)) it.withMode(selected) else it }
 }
 
 internal fun LoggedExercise.withName(name: String, mode: ExerciseMode? = null): LoggedExercise {
-  val selected = mode ?: builtinExercises().firstOrNull { it.matches(name) }?.mode
+  val selected = mode ?: builtinByName(name)?.mode
   return copy(name = name).let { if (selected != null && (name != this.name || mode != null)) it.withMode(selected) else it }
 }
 
@@ -205,7 +206,39 @@ private val BUILTINS = listOf(
   b("cable_pull_through", MUSCLE_GLUTES, EQ_CABLE)
 )
 
-fun builtinExercises(): List<CatalogExercise> =
+private class BuiltinCatalog(val language: String, val exercises: List<CatalogExercise>)
+
+// Immutable, so threads may race for it: at worst one builds the list once more.
+private var builtinCatalog: BuiltinCatalog? = null
+
+/** The built-in exercises in the current language. Building them looks up hundreds of texts, so the list is kept. */
+fun builtinExercises(): List<CatalogExercise> {
+  val language = I18n.language.code
+  builtinCatalog?.takeIf { it.language == language }?.let { return it.exercises }
+  return buildBuiltins().also { builtinCatalog = BuiltinCatalog(language, it) }
+}
+
+/** Positions in [BUILTINS] by every name an exercise goes by, in any language. */
+private val BUILTINS_BY_NAME: Map<String, List<Int>> by lazy {
+  BUILTINS.withIndex()
+    .flatMap { (i, builtin) -> builtin.name.translations.values.map { it.trim().lowercase() to i } }
+    .distinct()
+    .groupBy({ it.first }, { it.second })
+}
+
+private fun builtinIndexes(name: String): List<Int> = BUILTINS_BY_NAME[name.trim().lowercase()].orEmpty()
+
+/** The built-in exercise called [name] in any language. */
+internal fun builtinByName(name: String): CatalogExercise? =
+  builtinIndexes(name).firstOrNull()?.let { builtinExercises()[it] }
+
+/** Whether [a] and [b] are names of one built-in exercise. */
+internal fun sameBuiltin(a: String, b: String): Boolean {
+  val indexes = builtinIndexes(a)
+  return indexes.isNotEmpty() && builtinIndexes(b).any { it in indexes }
+}
+
+private fun buildBuiltins(): List<CatalogExercise> =
   BUILTINS.map {
     CatalogExercise(
       id = BUILTIN_PREFIX + it.key,

@@ -11,7 +11,7 @@ fun sameExercise(a: String, b: String): Boolean {
     return false
   if (x == y)
     return true
-  return builtinExercises().any { it.matches(a) && it.matches(b) }
+  return sameBuiltin(a, b)
 }
 
 data class BestSet(val weight: Double, val reps: Int, val estimate: Double)

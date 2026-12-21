@@ -78,9 +78,8 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
   var now by remember { mutableStateOf(nowMillis()) }
   var timerMessage by remember { mutableStateOf<String?>(null) }
   val collection = remember(ctx) { logs(ctx) }
-  val workout by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
-  val journal by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val saved = remember(collection, id) { collection.get(id) }
+  val workout by remember(collection, id) { collection.observe(id) }.collectAsState(saved)
 
   var picking by remember { mutableStateOf<Int?>(null) }
   val w = workout
@@ -159,7 +158,10 @@ internal fun WorkoutScreen(ctx: PluginContext, id: String) {
     }
     if (w.finished)
       item(key = "summary") {
-        WorkoutSummaryCard(ctx, w, journal.filter { it.id != id }.map { it.value }, Modifier.animateItem())
+        // Only the summary needs the whole journal: observed any earlier, every set entered would reload it.
+        val journal by remember(collection) { collection.observe() }.collectAsState(emptyList())
+        val others = remember(journal, id) { journal.filter { it.id != id }.map { it.value } }
+        WorkoutSummaryCard(ctx, w, others, Modifier.animateItem())
       }
     item {
       timer.value?.let { active ->

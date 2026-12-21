@@ -72,9 +72,8 @@ internal class ExerciseImages(val state: ExerciseDbState, private val overrides:
 internal fun rememberExerciseImages(ctx: PluginContext): ExerciseImages {
   LaunchedEffect(ctx) { ExerciseDb.ensureLoaded(ctx) }
   val state by ExerciseDb.state.collectAsState()
-  val raw by
-    remember(ctx) { ctx.settings.observe(EXERCISE_IMAGES_KEY) }
-      .collectAsState(ctx.settings.get(EXERCISE_IMAGES_KEY))
+  val saved = remember(ctx) { ctx.settings.get(EXERCISE_IMAGES_KEY) }
+  val raw by remember(ctx) { ctx.settings.observe(EXERCISE_IMAGES_KEY) }.collectAsState(saved)
   return remember(state, raw) { ExerciseImages(state, readImageOverrides(raw)) }
 }
 

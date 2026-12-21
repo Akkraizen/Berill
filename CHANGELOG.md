@@ -9,6 +9,10 @@ are released together with them.
 
 ## [Unreleased]
 
+### Fixed
+
+- Workouts: opening pages and entering sets no longer freezes with a longer journal, most of all on Android.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

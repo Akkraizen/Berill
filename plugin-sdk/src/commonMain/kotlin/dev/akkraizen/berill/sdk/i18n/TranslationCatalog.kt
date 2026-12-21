@@ -166,9 +166,12 @@ class TranslationCatalog private constructor(
   }
 }
 
+/** Compiled once: every text shown looks its language up through [normalizeLanguageCode]. */
+private val LANGUAGE_CODE = Regex("[a-z]{2,8}(?:-[a-z0-9]{1,8})*")
+
 fun normalizeLanguageCode(code: String): String {
   val normalized = code.trim().replace('_', '-').lowercase()
-  require(Regex("[a-z]{2,8}(?:-[a-z0-9]{1,8})*").matches(normalized) && normalized != "system") {
+  require(LANGUAGE_CODE.matches(normalized) && normalized != "system") {
     "Invalid language code: $code"
   }
   return normalized

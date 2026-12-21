@@ -66,8 +66,8 @@ import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 @Composable
 internal fun CycleEditor(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { cycles(ctx) }
-  val cycle by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val saved = remember(collection, id) { collection.get(id) }
+  val cycle by remember(collection, id) { collection.observe(id) }.collectAsState(saved)
   val prefs = rememberWorkoutPrefs(ctx)
   val c = cycle
   if (c == null) {

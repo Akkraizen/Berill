@@ -164,7 +164,7 @@ fun roundTo(weight: Double, step: Double): Double = if (step <= 0.0) weight else
 fun Map<String, Double>.maxFor(name: String): Double? {
   val key = name.trim().lowercase()
   return entries.firstOrNull { it.key.trim().lowercase() == key }?.value
-    ?: builtinExercises().firstOrNull { it.matches(name) }?.let { exercise ->
+    ?: builtinByName(name)?.let { exercise ->
       entries.firstOrNull { exercise.matches(it.key) }?.value
     }
 }
