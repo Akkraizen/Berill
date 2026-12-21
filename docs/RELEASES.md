@@ -134,12 +134,12 @@ on the default branch for manual runs to be available.
 
 ## What the workflow does
 
-1. A Windows runner installs Java 21, Android SDK 37, WiX 3, and Inno Setup 7.1.0. The digital
+1. A Windows runner installs Java 21, GraalVM 25, Android SDK 37, and Inno Setup 7.1.0. The digital
    signature and publisher of the downloaded Inno Setup installer are verified before it runs.
 2. JVM tests and server tests run.
 3. Signed APK and AAB are built and their signatures verified.
-4. The Windows MSI and the `Berill-<version>-windows.exe` installer are built. The MSI version must
-   match `version.properties`.
+4. The desktop app is compiled with GraalVM native-image and packed into the
+   `Berill-<version>-windows.exe` installer. The version of `Berill.exe` must match `version.properties`.
 5. In parallel, a macOS runner runs the desktop tests and builds `Berill-<version>-macos.dmg`.
 6. In parallel, a Linux runner runs the desktop tests and builds `Berill-<version>-linux.deb` and
    `Berill-<version>-linux.rpm`.

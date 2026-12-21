@@ -60,8 +60,10 @@ internal class SingleInstance private constructor(
           signalRunning(dir)
         return null
       }
+      // Opening the socket and seeding SecureRandom take about a tenth of a second, so they run beside startup;
+      // a second launch in that moment finds no port file yet and simply exits.
       return SingleInstance(channel, lock).also { instance ->
-        runCatching { instance.listen(dir) }
+        thread(isDaemon = true, name = "berill-single-instance-open") { runCatching { instance.listen(dir) } }
       }
     }
 

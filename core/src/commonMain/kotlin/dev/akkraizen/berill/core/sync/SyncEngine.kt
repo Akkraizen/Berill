@@ -62,7 +62,7 @@ class SyncEngine(
   private val vault: SecretVault = MemoryVault(),
   private val beforeUpload: suspend () -> Unit = {},
 ) {
-  private val http = createHttpClient()
+  private val http by lazy { createHttpClient() }
   private val mutex = Mutex()
   private val client = ClientInfo(clientDeviceName(), clientPlatform, BuildInfo.VERSION_NAME)
 

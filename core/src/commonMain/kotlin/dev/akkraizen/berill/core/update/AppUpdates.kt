@@ -144,7 +144,7 @@ class AppUpdates(
     }
   }
 
-  private val http = createHttpClient()
+  private val http by lazy { createHttpClient() }
   private val _state = MutableStateFlow<UpdateCheck>(UpdateCheck.Unknown)
   val state: StateFlow<UpdateCheck> = _state
 

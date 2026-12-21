@@ -81,11 +81,14 @@ class DesktopExternalPlugins(dir: File) : PluginPackageStore(dir, PLUGIN_JAR) {
 }
 
 private fun runnerCommand(workDir: File): List<String> {
+  // The native build cannot load a plugin's code, so it names a Java runtime and the app's jars to run plugins with.
   val home = File(System.getProperty("java.home"))
-  val java = listOf(File(home, "bin/java.exe"), File(home, "bin/java")).firstOrNull { it.isFile }
+  val java = System.getProperty("berill.plugins.java")?.let(::File)?.takeIf { it.isFile }
+    ?: listOf(File(home, "bin/java.exe"), File(home, "bin/java")).firstOrNull { it.isFile }
   if (java != null) {
     val args = File(workDir, "runner.args")
-    val classpath = System.getProperty("java.class.path").replace('\\', '/')
+    val classpath = (System.getProperty("berill.plugins.classpath") ?: System.getProperty("java.class.path"))
+      .replace('\\', '/')
     args.writeText("-cp\n\"$classpath\"\n", Charsets.UTF_8)
     return listOf(
       java.absolutePath,

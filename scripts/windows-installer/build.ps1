@@ -1,10 +1,11 @@
 param(
   [string]$Compiler,
   [string]$OutputDirectory,
-  [string]$MsiPath,
-  [switch]$SkipMsiBuild,
+  [string]$SourceDir,
+  [switch]$SkipNativeBuild,
   [switch]$Preview,
-  [switch]$CheckUpgrade
+  [switch]$CheckUpgrade,
+  [switch]$TestInstall
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -29,41 +30,26 @@ Push-Location $projectRoot
 try {
   $release = & (Join-Path $PSScriptRoot "..\release\version.ps1")
   & (Join-Path $PSScriptRoot 'generate-assets.ps1')
-  if (-not $SkipMsiBuild -and -not $MsiPath) {
-    & .\gradlew.bat :app:desktopApp:packageReleaseMsi --no-configuration-cache --console=plain
-    if ($LASTEXITCODE -ne 0) { throw "MSI build failed: $LASTEXITCODE" }
+  if (-not $SourceDir) {
+    $SourceDir = Join-Path $projectRoot 'app\desktopApp\build\native\Berill'
+    if (-not $SkipNativeBuild) {
+      if (-not $env:GRAALVM_HOME) { throw 'Set GRAALVM_HOME to a GraalVM 25 JDK.' }
+      & .\gradlew.bat :app:desktopApp:packageNative --no-configuration-cache --console=plain
+      if ($LASTEXITCODE -ne 0) { throw "Native build failed: $LASTEXITCODE" }
+    }
   }
-  $msi = if ($MsiPath) {
-    Get-Item -LiteralPath $MsiPath
-  } else {
-    Get-ChildItem -LiteralPath 'app\desktopApp\build\compose\binaries\main-release\msi' -Filter '*.msi' |
-      Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  }
-  if (-not $msi) { throw 'Release MSI not found. Run without -SkipMsiBuild.' }
-  if ($msi.PSIsContainer -or $msi.Extension -ne '.msi') { throw 'MsiPath must point to an MSI file.' }
-  $installer = New-Object -ComObject WindowsInstaller.Installer
-  $database = $installer.OpenDatabase($msi.FullName, 0)
-  function Read-MsiProperty([string]$Name) {
-    $view = $database.OpenView("SELECT Value FROM Property WHERE Property = '$Name'")
-    [void]$view.Execute()
-    $row = $view.Fetch()
-    if (-not $row) { throw "Missing MSI property: $Name" }
-    $row.GetType().InvokeMember('StringData', 'GetProperty', $null, $row, @(1))
-    [void]$view.Close()
-  }
-  $version = Read-MsiProperty 'ProductVersion'
-  if ($version -ne $release.Name) { throw "MSI version $version does not match version.properties ($($release.Name))." }
-  $productCode = Read-MsiProperty 'ProductCode'
-  $upgradeCode = Read-MsiProperty 'UpgradeCode'
-  [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
-  [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
-  $stagingId = [guid]::NewGuid().ToString('N')
-  $stagedPath = Join-Path $projectRoot "app\desktopApp\build\windows-installer-msi\$stagingId\Berill-$version-upgrade.msi"
-  $msi = & (Join-Path $PSScriptRoot 'prepare-msi.ps1') -Source $msi.FullName -Destination $stagedPath
+  $SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
+  if (-not (Test-Path -LiteralPath (Join-Path $SourceDir 'Berill.exe'))) { throw "Berill.exe not found in $SourceDir." }
+  $exeVersion = (Get-Item -LiteralPath (Join-Path $SourceDir 'Berill.exe')).VersionInfo.ProductVersion
+  if ($exeVersion -ne $release.Name) { throw "Berill.exe version $exeVersion does not match version.properties ($($release.Name))." }
+  $version = $release.Name
+  # The upgrade code of the Windows Installer packages older setups installed; this setup removes them.
+  $upgradeCode = '{037C9DEC-C551-3B2F-B65E-D0959A559736}'
   New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
-  $compilerArgs = @("/DAppVersion=$version", "/DProductCode=$productCode", "/DUpgradeCode=$upgradeCode", "/DMsiPath=$($msi.FullName)", "/DOutputPath=$OutputDirectory")
+  $compilerArgs = @("/DAppVersion=$version", "/DSourceDir=$SourceDir", "/DUpgradeCode=$upgradeCode", "/DOutputPath=$OutputDirectory")
   if ($Preview) { $compilerArgs += '/DPreview=1' }
   if ($CheckUpgrade) { $compilerArgs += '/DUpgradeCheck=1'; $compilerArgs += '/DPreview=1' }
+  if ($TestInstall) { $compilerArgs += '/DTestInstall=1' }
   & $Compiler @compilerArgs (Join-Path $PSScriptRoot 'Berill.iss')
   if ($LASTEXITCODE -ne 0) { throw "EXE build failed: $LASTEXITCODE" }
   Get-Item (Join-Path $OutputDirectory "Berill-$version-windows.exe")

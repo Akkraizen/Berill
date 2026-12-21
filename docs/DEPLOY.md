@@ -108,9 +108,8 @@ page can be served by either server; the examples below put it on server 2.
 | `release/version.ps1`                         | Reads and validates `version.properties`, checks that a `vX.Y.Z` tag matches it.          |
 | `release/prepare-android-signing.ps1`         | Restores the Android signing key from a secret into a temporary folder in CI.             |
 | `release/checksums.ps1`                       | Writes `SHA256SUMS.txt` for `.exe`, `.apk`, and `.aab` files.                             |
-| `windows-installer/build.ps1`                 | Builds the MSI and wraps it into the `Berill-<version>-windows.exe` installer (Inno Setup). |
+| `windows-installer/build.ps1`                 | Builds the native app and packs it into the `Berill-<version>-windows.exe` installer (Inno Setup). |
 | `windows-installer/generate-assets.ps1`       | Renders the installer icon from `BerillIcon.kt`.                                          |
-| `windows-installer/prepare-msi.ps1`           | Prepares an MSI copy for testing an upgrade over an older version.                        |
 | `windows-installer/Berill.iss`, `upgrade.iss` | Inno Setup scripts.                                                                       |
 
 ### Maintenance

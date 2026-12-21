@@ -86,16 +86,14 @@ jobs:
           $version = (./scripts/release/version.ps1).Name
           Copy-Item 'app/androidApp/build/outputs/apk/release/androidApp-release.apk' "dist/Berill-$version-android.apk"
           Copy-Item 'app/androidApp/build/outputs/bundle/release/androidApp-release.aab' "dist/Berill-$version-android.aab"
+      # The desktop app is compiled by GraalVM native-image (GRAALVM_HOME); Gradle itself keeps running on Java 21.
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          set-java-home: false
       - name: Install Windows packaging tools
         run: |
-          $wix = @(Get-ChildItem "${env:ProgramFiles(x86)}/WiX Toolset v3.*/bin/candle.exe" -ErrorAction SilentlyContinue)
-          if ($wix.Count -eq 0) {
-            choco install wixtoolset --version=3.14.1 --yes --no-progress --limit-output
-            if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
-            $wix = @(Get-ChildItem "${env:ProgramFiles(x86)}/WiX Toolset v3.*/bin/candle.exe")
-          }
-          if ($wix.Count -eq 0) { throw 'WiX 3 compiler not found.' }
-          $wix[0].DirectoryName | Add-Content -LiteralPath $env:GITHUB_PATH
           $installer = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.0-x64.exe'
           Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe' -OutFile $installer
           $signature = Get-AuthenticodeSignature -LiteralPath $installer

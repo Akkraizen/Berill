@@ -132,6 +132,15 @@ fun widgetColorSchemes(appearance: Appearance): Pair<ColorScheme, ColorScheme>? 
   }
 }
 
+/**
+ * The colors for [appearance] without the platform's own dynamic palette; usable outside composition, for example
+ * by a startup screen drawn before Compose runs.
+ */
+fun accentColorScheme(appearance: Appearance, dark: Boolean): ColorScheme =
+  parseHexColor(appearance.accent)?.let { seed ->
+    dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
+  } ?: if (dark) Dark else Light
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BerillTheme(appearance: Appearance = Appearance(), content: @Composable () -> Unit) {
@@ -141,17 +150,7 @@ fun BerillTheme(appearance: Appearance = Appearance(), content: @Composable () -
     ThemeMode.Dark -> true
   }
   val dynamic = if (appearance.accent == Appearance.ACCENT_DYNAMIC) platformDynamicColorScheme(dark) else null
-  val seed = parseHexColor(appearance.accent)
-  val scheme = when {
-    dynamic != null -> dynamic
-
-    seed != null ->
-      remember(seed, dark) {
-        dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
-      }
-
-    else -> if (dark) Dark else Light
-  }
+  val scheme = dynamic ?: remember(appearance.accent, dark) { accentColorScheme(appearance, dark) }
   MaterialExpressiveTheme(
     colorScheme = animateColorScheme(scheme),
     motionScheme = MotionScheme.expressive(),

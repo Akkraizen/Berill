@@ -305,6 +305,17 @@ class BerillCore(
     sync.start()
     updates.start(scope)
     desktop?.start()
-    mcp?.start()
+  }
+
+  private val mcpStarted = atomic(false)
+
+  /**
+   * Starts the embedded MCP server if the user turned it on; safe to call more than once. It is not part of
+   * [start]: building the server takes most of a second on a cold start, so the app starts it once its first
+   * screen is drawn.
+   */
+  fun startMcp() {
+    if (mcpStarted.compareAndSet(false, true))
+      mcp?.start()
   }
 }

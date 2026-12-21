@@ -23,11 +23,14 @@ internal fun ApplicationScope.BerillTray(appearance: Appearance, onOpen: () -> U
     onOpen()
   }
   val windows = remember { System.getProperty("os.name").startsWith("Windows") }
+  val tooltip = if (DesktopProfile.isDevelopment) "Berill (dev)" else "Berill"
   if (windows) {
-    TrayPointerEvents { menuAnchor = it }
-    Tray(icon = BerillIcon, tooltip = if (DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open)
+    TrayPointerEvents(tooltip, onOpen = open, onContextMenu = { menuAnchor = it })
+    // Its action is a double click on Windows, which the single click above already handled; the keyboard
+    // (Enter on the focused icon) still comes this way.
+    Tray(icon = BerillIcon, tooltip = tooltip, onAction = open)
   } else {
-    Tray(icon = BerillIcon, tooltip = if (DesktopProfile.isDevelopment) "Berill (dev)" else "Berill", onAction = open) {
+    Tray(icon = BerillIcon, tooltip = tooltip, onAction = open) {
       Item(TrayText.open(), onClick = open)
       Separator()
       Item(TrayText.exit(), onClick = onExit)

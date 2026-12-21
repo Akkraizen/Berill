@@ -13,14 +13,25 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.beans.PropertyChangeListener
 
+/**
+ * Mouse handling the AWT tray icon lacks on Windows. There its action fires only on a double click, while a
+ * Windows tray icon is expected to open its app on a single click; the right button opens the app's own menu.
+ * [tooltip] finds the icon among the tray's.
+ */
 @Composable
-internal fun TrayPointerEvents(onContextMenu: (IntOffset) -> Unit) {
+internal fun TrayPointerEvents(tooltip: String, onOpen: () -> Unit, onContextMenu: (IntOffset) -> Unit) {
+  val currentOnOpen by rememberUpdatedState(onOpen)
   val currentOnContextMenu by rememberUpdatedState(onContextMenu)
   DisposableEffect(Unit) {
     val systemTray = SystemTray.getSystemTray()
     var attached: TrayIcon? = null
     var disposed = false
     val mouseListener = object : MouseAdapter() {
+      override fun mouseClicked(event: MouseEvent) {
+        if (event.button == MouseEvent.BUTTON1 && event.clickCount == 1)
+          currentOnOpen()
+      }
+
       override fun mouseReleased(event: MouseEvent) {
         if (event.button == MouseEvent.BUTTON3 || event.isPopupTrigger) {
           val pointer = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
@@ -30,7 +41,7 @@ internal fun TrayPointerEvents(onContextMenu: (IntOffset) -> Unit) {
     }
 
     fun attach() {
-      val icon = systemTray.trayIcons.singleOrNull { it.toolTip == "Berill" }
+      val icon = systemTray.trayIcons.singleOrNull { it.toolTip == tooltip }
       if (icon === attached)
         return
       attached?.removeMouseListener(mouseListener)

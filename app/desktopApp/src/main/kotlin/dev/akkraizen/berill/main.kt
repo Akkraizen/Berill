@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -45,6 +46,8 @@ import dev.akkraizen.berill.desktop.SingleInstance
 import dev.akkraizen.berill.desktop.createDesktopIntegration
 import dev.akkraizen.berill.desktop.macos.MacAppHandlers
 import dev.akkraizen.berill.desktop.ui.BerillIcon
+import dev.akkraizen.berill.desktop.NativeRuntime
+import dev.akkraizen.berill.desktop.ui.StartupSplash
 import dev.akkraizen.berill.desktop.ui.tray.BerillTray
 import dev.akkraizen.berill.desktop.ui.window.CaptionArea
 import dev.akkraizen.berill.desktop.ui.window.DesktopWindowEffects
@@ -52,6 +55,9 @@ import dev.akkraizen.berill.desktop.ui.window.WindowResizeEdges
 import dev.akkraizen.berill.desktop.ui.window.WindowTitleBar
 import dev.akkraizen.berill.desktop.ui.window.captionControl
 import dev.akkraizen.berill.desktop.ui.window.rememberPersistentWindowState
+import dev.akkraizen.berill.desktop.ui.window.setCaptionColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
 import dev.akkraizen.berill.desktop.windows.BACKGROUND_FLAG
 import dev.akkraizen.berill.desktop.windows.WindowsFrame
 import dev.akkraizen.berill.mcp.EmbeddedMcp
@@ -61,9 +67,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 fun main(args: Array<String>) {
+  NativeRuntime.configure()
   if (args.firstOrNull() == PLUGIN_RUNNER_FLAG)
     return runPluginRunner()
   val dir = DesktopProfile.directory()
@@ -76,12 +85,19 @@ fun main(args: Array<String>) {
   val desktop = createDesktopIntegration(dir, onHotkey = instance::activate)
   val cached = cachedDesktopAppearance()
   I18n.language = cached.appLanguage
-  val preload =
-    if (background) CoroutineScope(Dispatchers.IO).async { createCore(desktop, dir) } else null
+  // The core loads while AWT and Compose build the first frame, so the app is ready about when its window shows.
+  val preload = CoroutineScope(Dispatchers.IO).async { createCore(desktop, dir) }
+  if (!background)
+    StartupSplash.show(cached)
   app(instance, desktop, dir, background, preload, cached)
 }
 
-private fun appLauncher(): String? = System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile }
+private const val FIRST_FRAME_TIMEOUT_MS = 5_000L
+private const val SETTLE_MS = 100L
+
+/** What starts the app: the installed launcher, or the native build's own executable when it is not installed. */
+private fun appLauncher(): String? =
+  System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile } ?: NativeRuntime.executable?.path
 
 private fun startInBackground(launcher: String) {
   ProcessBuilder(launcher, BACKGROUND_FLAG)
@@ -106,7 +122,7 @@ private fun app(
   desktop: DesktopIntegration,
   dir: File,
   background: Boolean,
-  preload: Deferred<BerillCore>?,
+  preload: Deferred<BerillCore>,
   cached: Appearance
 ) =
   application {
@@ -116,12 +132,34 @@ private fun app(
     val trayAvailable = remember { isTraySupported }
     var windowVisible by remember { mutableStateOf(!(background && trayAvailable)) }
     val exit: () -> Unit = {
+      StartupSplash.close()
       persistentWindow.save()
       core?.mcp?.stop()
       exitApplication()
     }
     LaunchedEffect(core) {
       core?.updates?.exitRequested?.collect { requested -> if (requested) exit() }
+    }
+    // The AWT startup screen covers the window until the app has drawn its first full frame, so a half-built one
+    // (Compose's own loading screen, the native title bar before the custom frame) never shows; if loading fails
+    // it goes at once to uncover the retry screen. The MCP server waits for that frame too, so that it does not
+    // hold up the first screen; a hidden window may never draw, hence the time limit.
+    LaunchedEffect(core) {
+      val ready = core ?: return@LaunchedEffect
+      if (windowVisible) {
+        withTimeoutOrNull(FIRST_FRAME_TIMEOUT_MS) {
+          withFrameNanos { }
+          withFrameNanos { }
+        }
+        // The home cards fill in over the next few frames as their data arrives; they settle under the screen.
+        delay(SETTLE_MS)
+      }
+      StartupSplash.close(fade = true)
+      withContext(Dispatchers.IO) { ready.startMcp() }
+    }
+    LaunchedEffect(Unit) {
+      if (runCatchingCancellable { preload.await() }.isFailure)
+        StartupSplash.close(fade = true)
     }
     val closeWindow: () -> Unit = {
       persistentWindow.save()
@@ -142,11 +180,15 @@ private fun app(
         restoreWindow()
     }
     val appearance = core?.appearance?.state?.collectAsState()?.value ?: cached
-    BerillTray(
-      appearance = appearance,
-      onOpen = restoreWindow,
-      onExit = exit
-    )
+    // The tray waits for the window's first frame so that it does not delay it; a hidden start needs it at once.
+    var firstFrame by remember { mutableStateOf(false) }
+    if (firstFrame || !windowVisible)
+      BerillTray(
+        appearance = appearance,
+        // Like a second launch: shows the window and also brings it forward when other windows cover it.
+        onOpen = instance::activate,
+        onExit = exit
+      )
     Window(
       onCloseRequest = closeWindow,
       visible = windowVisible,
@@ -165,6 +207,11 @@ private fun app(
       }
     ) {
       val caption = remember { CaptionArea() }
+      LaunchedEffect(Unit) {
+        StartupSplash.stayAbove(window)
+        withFrameNanos { }
+        firstFrame = true
+      }
       DesktopWindowEffects(visible = windowVisible, placement = state.placement, caption = caption)
       LaunchedEffect(activations) {
         if (activations > 0) {
@@ -176,11 +223,13 @@ private fun app(
         BerillStartup(
           initialAppearance = cached,
           load = {
-            preload?.let { runCatchingCancellable { it.await() }.getOrNull() }
+            runCatchingCancellable { preload.await() }.getOrNull()
               ?: withContext(Dispatchers.IO) { createCore(desktop, dir) }
           },
           onReady = { core = it },
           windowChrome = { title ->
+            val toolbar = MaterialTheme.colorScheme.surface
+            LaunchedEffect(toolbar) { window.setCaptionColor(toolbar.toArgb()) }
             WindowTitleBar(title = title, state = state, onClose = closeWindow, caption = caption, actions = {
               core?.let { ready ->
                 val onboarded by ready.onboarded.collectAsState()

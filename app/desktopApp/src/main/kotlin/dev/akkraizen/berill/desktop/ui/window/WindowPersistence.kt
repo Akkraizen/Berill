@@ -123,7 +123,7 @@ internal fun rememberPersistentWindowState(): PersistentWindowState {
   return persistent
 }
 
-private fun screenWorkAreas(): List<Rectangle> =
+internal fun screenWorkAreas(): List<Rectangle> =
   GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { device ->
     val config = device.defaultConfiguration
     val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)

@@ -1,39 +1,39 @@
 # Windows EXE installer
 
-The branded Inno Setup wizard embeds the release MSI. Windows Installer owns
-the application files, shortcuts, updates, and uninstall entry; the wrapper
-does not register a second uninstaller. Java is bundled in the MSI.
+The branded Inno Setup wizard installs the desktop app compiled by GraalVM native-image
+(`:app:desktopApp:packageNative`, see `app/desktopApp/native-image/README.md`). Inno Setup owns the
+application files, shortcuts and the uninstall entry (`Berill.Setup_is1`, shown as "Berill").
 
-Requirements: the project's JDK/Gradle toolchain and Inno Setup 7.1 or newer.
+Requirements: the project's JDK/Gradle toolchain, GraalVM 25 in `GRAALVM_HOME`, the MSVC build tools
+with the Windows SDK, and Inno Setup 7.1 or newer.
 
 From the repository root:
 
 ```powershell
+$env:GRAALVM_HOME = '<GraalVM 25>'
 .\scripts\windows-installer\build.ps1 -Compiler 'C:\Program Files\Inno Setup 7\ISCC.exe'
 ```
 
 The application version comes from `version.properties` in the repository root.
 Automated releases and Android signing are documented in [docs/RELEASES.md](../../docs/RELEASES.md).
 
-The script builds `:app:desktopApp:packageReleaseMsi`, reads the version and
-product code directly from that MSI, and compiles `Berill-<version>-windows.exe`
-into `app/desktopApp/build/compose/binaries/main-release/branded-exe`.
-Pass `-SkipMsiBuild` to package the latest existing release MSI or
-`-OutputDirectory` to change the output folder. Pass `-MsiPath` to package an exact MSI from an isolated build without rebuilding it.
+The script builds the native app, checks that the version of `Berill.exe` matches `version.properties`,
+and compiles `Berill-<version>-windows.exe` into `app/desktopApp/build/compose/binaries/main-release/branded-exe`.
+Pass `-SkipNativeBuild` to package the native app already built, `-SourceDir` to package another folder, or
+`-OutputDirectory` to change the output folder.
 
-The wizard runs as administrator because the MSI installs for all users.
-It forwards INSTALLDIR and JP_INSTALL_DESKTOP_SHORTCUT, always creates a Start
-menu shortcut, and repairs an already installed MSI with the same ProductCode.
-If that product has an InstallLocation, the existing location is kept, except the Windows folder used by
-installers built before `CreateAppDir` was enabled: an upgrade moves such an installation to `Program Files\Berill`.
-Exit code 3010 requests a restart; other MSI errors stop the wizard instead
-of displaying success. MSI logs remain in `%LOCALAPPDATA%\Berill\Installer Logs`.
-Exit Berill through its tray menu before updating.
+Older installers wrapped a Windows Installer (MSI) package made by jpackage. The wizard finds such an
+installation by its upgrade code, keeps its folder, removes the package silently (the user's data in their
+profile stays) and then installs the files. Berill moved into the Windows folder by a very old installer moves
+to `Program Files\Berill`. A newer installed version stops the wizard. The removal log stays in
+`%LOCALAPPDATA%\Berill\Installer Logs`. Exit Berill through its tray menu before updating.
 
 `build.ps1` regenerates assets on every run. `generate-assets.ps1` reads the paths and colors from the current Compose `BerillIcon.kt`, clips all layers to the rounded silhouette, and produces a transparent PNG plus an ICO with nine sizes (16 through 256 pixels). The same ICO is used by the Windows application package. No banner assets are generated.
 
 For UI-only checks, `-Preview` compiles a separate test build that supports
-`/CURRENTUSER` and blocks the Install button. Never distribute that build.
+`/CURRENTUSER` and blocks the Install button. `-CheckUpgrade` only logs which installed Berill it finds
+(`UPGRADE_CHECK_PASS` in the `/LOG` file). `-TestInstall` installs with `/CURRENTUSER` into the `/DIR` given and
+leaves an installed Berill alone. Never distribute these builds.
 The normal build requires administrator rights and enables installation.
 
 The EXE is currently unsigned. Production signing requires the publisher's

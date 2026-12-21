@@ -11,6 +11,10 @@ internal val syncJson = Json {
   explicitNulls = false
 }
 
+/**
+ * Building a client with its plugins costs about half a second on a cold JVM (it pulls in Kotlin reflection), so
+ * callers create it on their first request rather than while the app starts.
+ */
 internal fun createHttpClient(): HttpClient = HttpClient {
   install(ContentNegotiation) { json(syncJson) }
   install(HttpTimeout) { requestTimeoutMillis = 30_000 }

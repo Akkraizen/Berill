@@ -1,14 +1,11 @@
 #ifndef AppVersion
-  #error AppVersion must be read from the release MSI
+  #error AppVersion must come from version.properties
 #endif
-#ifndef MsiPath
-  #error MsiPath must point to the release MSI
-#endif
-#ifndef ProductCode
-  #error ProductCode must be read from the release MSI
+#ifndef SourceDir
+  #error SourceDir must point to the native app folder built by :app:desktopApp:packageNative
 #endif
 #ifndef UpgradeCode
-  #error UpgradeCode must be read from the release MSI
+  #error UpgradeCode must be the MSI upgrade code of older installers
 #endif
 #ifndef OutputPath
   #define OutputPath "output"
@@ -35,8 +32,11 @@ DisableWelcomePage=no
 DisableDirPage=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
-Uninstallable=no
-UsePreviousAppDir=no
+Uninstallable=yes
+UninstallDisplayName=Berill
+UninstallDisplayIcon={app}\Berill.exe
+VersionInfoVersion={#AppVersion}
+UsePreviousAppDir=yes
 UsePreviousTasks=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
@@ -47,8 +47,7 @@ DiskSpanning=no
 CloseApplications=no
 RestartApplications=no
 SetupLogging=yes
-ExtraDiskSpaceRequired=300000000
-#ifdef Preview
+#if defined(Preview) || defined(TestInstall)
 PrivilegesRequiredOverridesAllowed=commandline
 #endif
 
@@ -78,74 +77,90 @@ english.QuickAccess=Quick access:
 english.LaunchApp=Launch Berill
 english.InstallTitle=Installing Berill
 english.InstallDescription=Setting up the app on your computer.
-english.InstallFiles=Installing application files and bundled Java
+english.InstallFiles=Installing application files
 english.InstallWait=This may take a few minutes. Please wait for installation to finish.
 english.ExistingInstallation=An existing Berill installation was found. Files will be updated in the current folder.
 english.MovedInstallation=Berill was installed into the Windows folder by an older installer. Choose a new folder; the update moves it there.
+english.RemovingPrevious=Removing the previous version
+english.CloseRunning=Berill is running, maybe also as a connector of an AI assistant. Setup closes it to replace its files.%n%nClose Berill now?
+english.StillRunning=Berill is still running. Close it through Exit in its tray menu and try again.
+english.RemovingPreviousWait=Your notes and settings stay in place.
 english.StartFailed=Could not start installation: %1
 english.InstallBusy=Windows is already installing another application. Wait for it to finish and try again.
-english.InstallCancelled=Installation was cancelled. Berill was not installed.
-english.InstallFailed=Could not install Berill. Windows Installer code: %1. Log: %2
+english.InstallCancelled=Removing the previous version was cancelled. Berill was not updated.
+english.RemoveFailed=Could not remove the previous version of Berill. Windows Installer code: %1. Log: %2
 english.PreviewOnly=This is a visual preview. Installation is disabled in this build.
 english.UpdateButton=Update
 english.RepairButton=Reinstall
 english.NewerInstalled=A newer version of Berill (%1) is already installed. Use the same or a newer installer.
 english.DetectionFailed=Could not check the existing Berill installation: %1
-english.VersionConflict=Windows found a conflicting Berill package. Use the latest installer. Log: %1
 russian.DesktopShortcut=Создать ярлык на рабочем столе
 russian.QuickAccess=Быстрый доступ:
 russian.LaunchApp=Запустить Berill
 russian.InstallTitle=Устанавливаем Berill
 russian.InstallDescription=Настраиваем приложение на вашем компьютере.
-russian.InstallFiles=Устанавливаем файлы и встроенную Java
+russian.InstallFiles=Устанавливаем файлы приложения
 russian.InstallWait=Это может занять несколько минут. Дождитесь завершения установки.
 russian.ExistingInstallation=Обнаружена установленная версия Berill. Файлы будут обновлены в существующей папке.
 russian.MovedInstallation=Старый установщик поместил Berill в папку Windows. Выберите новую папку — при обновлении приложение будет перенесено туда.
+russian.RemovingPrevious=Удаляем предыдущую версию
+russian.CloseRunning=Berill запущен — возможно, и как коннектор ИИ-ассистента. Чтобы заменить файлы, установщик закроет его.%n%nЗакрыть Berill сейчас?
+russian.StillRunning=Berill всё ещё работает. Закройте его через «Выход» в трее и повторите попытку.
+russian.RemovingPreviousWait=Заметки и настройки останутся на месте.
 russian.StartFailed=Не удалось запустить установку: %1
 russian.InstallBusy=Windows уже выполняет другую установку. Дождитесь её завершения и повторите попытку.
-russian.InstallCancelled=Установка отменена. Berill не был установлен.
-russian.InstallFailed=Не удалось установить Berill. Код Windows Installer: %1. Журнал: %2
+russian.InstallCancelled=Удаление предыдущей версии отменено. Berill не обновлён.
+russian.RemoveFailed=Не удалось удалить предыдущую версию Berill. Код Windows Installer: %1. Журнал: %2
 russian.PreviewOnly=Предпросмотр оформления. Установка в этой сборке отключена.
 russian.UpdateButton=Обновить
 russian.RepairButton=Переустановить
 russian.NewerInstalled=Уже установлена более новая версия Berill (%1). Используйте установщик той же или более новой версии.
 russian.DetectionFailed=Не удалось проверить существующую установку Berill: %1
-russian.VersionConflict=Windows обнаружила конфликт пакетов Berill. Используйте актуальный установщик. Журнал: %1
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopShortcut}"; GroupDescription: "{cm:QuickAccess}";
 
+[InstallDelete]
+; Folders a newer version may change completely: files an older one left there must not stay behind.
+Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\bin"
+Type: filesandordirs; Name: "{app}\lib"
+Type: filesandordirs; Name: "{app}\resources"
+
 [Files]
-Source: "{#MsiPath}"; DestName: "Berill.msi"; Flags: dontcopy
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Berill"; Filename: "{app}\Berill.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\Berill"; Filename: "{app}\Berill.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Berill.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: CanLaunch
 
 [Code]
 var
-  InstallPage: TOutputMarqueeProgressWizardPage;
-  Installed: Boolean;
+  RemovePage: TOutputMarqueeProgressWizardPage;
+  PreviousRemoved: Boolean;
   RestartRequired: Boolean;
 
 #include "upgrade.iss"
 
-{ Older installers put Berill straight into the Windows folder. An upgrade to a new ProductCode is a major
-  upgrade, so Windows Installer can move it to another folder; a repair of the same package cannot. }
+{ Older installers put Berill straight into the Windows folder: the update moves it to a folder of its own. }
 function KeepExistingDirectory: Boolean;
 begin
-  Result := ExistingDirectory <> '';
-  if Result and (CompareText(RemoveBackslash(ExistingDirectory), RemoveBackslash(ExpandConstant('{win}'))) = 0) then
-    Result := CompareText(ExistingProduct, '{#ProductCode}') = 0;
+  Result := (ExistingDirectory <> '') and
+    (CompareText(RemoveBackslash(ExistingDirectory), RemoveBackslash(ExpandConstant('{win}'))) <> 0);
 end;
 
 function CanLaunch: Boolean;
 begin
-  Result := Installed and not RestartRequired and FileExists(ExpandConstant('{app}\Berill.exe'));
+  Result := not RestartRequired and FileExists(ExpandConstant('{app}\Berill.exe'));
 end;
 
 procedure InitializeWizard;
 begin
-  InstallPage := CreateOutputMarqueeProgressPage(CustomMessage('InstallTitle'),
+  RemovePage := CreateOutputMarqueeProgressPage(CustomMessage('InstallTitle'),
     CustomMessage('InstallDescription'));
   WizardForm.WizardBitmapImage.Visible := False;
   WizardForm.WizardBitmapImage2.Visible := False;
@@ -167,6 +182,10 @@ begin
   WizardForm.NoRadio.Left := ScaleX(24);
   WizardForm.NoRadio.Width := WizardForm.FinishedHeadingLabel.Width;
   FindInstalledBerill;
+#ifdef TestInstall
+  { A test installation goes where /DIR says, never over the installed Berill. }
+  ExistingDirectory := '';
+#endif
   if (ExistingDirectory <> '') and not KeepExistingDirectory then begin
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\Berill');
     WizardForm.SelectDirLabel.Caption := CustomMessage('MovedInstallation');
@@ -183,64 +202,144 @@ var
   Mode: Integer;
 begin
   if CurPageID = wpReady then begin
-    Mode := UpdateMode(ExistingProduct, ExistingVersion, '{#ProductCode}', '{#AppVersion}');
+    Mode := UpdateMode(ExistingVersion, '{#AppVersion}');
     if Mode = 1 then WizardForm.NextButton.Caption := CustomMessage('RepairButton')
     else if Mode = 2 then WizardForm.NextButton.Caption := CustomMessage('UpdateButton');
   end;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+{ An installation by an older, Windows Installer based setup is removed before the files are copied: its package
+  owns the same folder and shortcuts. The user's data lives in their profile and stays. }
+function RemoveMsiInstallation: String;
 var
-  ExitCode, Mode: Integer;
-  Params, Shortcut, LogFile: String;
-  Started: Boolean;
+  ExitCode: Integer;
+  LogFile: String;
 begin
   Result := '';
-  if Installed then Exit;
-  FindInstalledBerill;
-  if DetectionError <> '' then begin
-    Result := FmtMessage(CustomMessage('DetectionFailed'), [DetectionError]);
-    Exit;
-  end;
-  Mode := UpdateMode(ExistingProduct, ExistingVersion, '{#ProductCode}', '{#AppVersion}');
-  if Mode = -1 then begin
-    Result := FmtMessage(CustomMessage('NewerInstalled'), [ExistingVersion]);
-    Exit;
-  end;
-  if KeepExistingDirectory then WizardForm.DirEdit.Text := ExistingDirectory;
-  if WizardIsTaskSelected('desktopicon') then Shortcut := '1' else Shortcut := '0';
   ForceDirectories(ExpandConstant('{localappdata}\Berill\Installer Logs'));
-  LogFile := ExpandConstant('{localappdata}\Berill\Installer Logs\install-') +
+  LogFile := ExpandConstant('{localappdata}\Berill\Installer Logs\remove-') +
     GetDateTimeString('yyyymmdd-hhnnss', '-', ':') + '.log';
-  InstallPage.SetText(CustomMessage('InstallFiles'), CustomMessage('InstallWait'));
-  InstallPage.Show;
-  InstallPage.Animate;
+  RemovePage.SetText(CustomMessage('RemovingPrevious'), CustomMessage('RemovingPreviousWait'));
+  RemovePage.Show;
+  RemovePage.Animate;
   try
-    ExtractTemporaryFile('Berill.msi');
-    Params := '/i "' + ExpandConstant('{tmp}\Berill.msi') + '" /qn /norestart' +
-      ' /L*v "' + LogFile + '" INSTALLDIR="' + RemoveBackslashUnlessRoot(WizardDirValue) + '"' +
-      ' JP_INSTALL_DESKTOP_SHORTCUT=' + Shortcut + ' JP_INSTALL_STARTMENU_SHORTCUT=1';
-    if Mode = 1 then
-      Params := Params + ' REINSTALL=ALL REINSTALLMODE=vomus';
-    Started := Exec(ExpandConstant('{sys}\msiexec.exe'), Params, '', SW_HIDE,
-      ewWaitUntilTerminated, ExitCode);
-    if not Started then
+    if not Exec(ExpandConstant('{sys}\msiexec.exe'), '/x ' + ExistingProduct + ' /qn /norestart /L*v "' + LogFile + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
       Result := FmtMessage(CustomMessage('StartFailed'), [SysErrorMessage(ExitCode)])
     else if (ExitCode = 0) or (ExitCode = 3010) then begin
-      Installed := True;
+      PreviousRemoved := True;
       RestartRequired := ExitCode = 3010;
     end else if ExitCode = 1618 then
       Result := CustomMessage('InstallBusy')
     else if ExitCode = 1602 then
       Result := CustomMessage('InstallCancelled')
-    else if ExitCode = 1638 then
-      Result := FmtMessage(CustomMessage('VersionConflict'), [LogFile])
     else
-      Result := FmtMessage(CustomMessage('InstallFailed'), [IntToStr(ExitCode), LogFile]);
-    Log('Windows Installer exit code: ' + IntToStr(ExitCode));
+      Result := FmtMessage(CustomMessage('RemoveFailed'), [IntToStr(ExitCode), LogFile]);
+    Log('Windows Installer removal exit code: ' + IntToStr(ExitCode));
   finally
-    InstallPage.Hide;
+    RemovePage.Hide;
   end;
+end;
+
+{ Every Berill.exe started from Folder: the app and the MCP bridges AI assistants start, which Restart Manager does
+  not close. A file one of them holds could only be replaced, or deleted, after a restart. }
+function BerillProcesses(Folder: String): Variant;
+var
+  Wmi: Variant;
+begin
+  Wmi := CreateOleObject('WbemScripting.SWbemLocator');
+  Result := Wmi.ConnectServer('.', 'root\CIMV2').ExecQuery(
+    'SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = ''Berill.exe''');
+end;
+
+function InFolder(Process: Variant; Prefix: String): Boolean;
+var
+  Path: Variant;
+begin
+  Path := Process.ExecutablePath;
+  Result := not VarIsNull(Path) and (CompareText(Copy(String(Path), 1, Length(Prefix)), Prefix) = 0);
+end;
+
+function CountBerill(Folder: String): Integer;
+var
+  Processes, Process: Variant;
+  Index: Integer;
+  Prefix: String;
+begin
+  Result := 0;
+  Prefix := AddBackslash(Folder);
+  Processes := BerillProcesses(Folder);
+  for Index := 0 to Processes.Count - 1 do begin
+    Process := Processes.ItemIndex(Index);
+    if InFolder(Process, Prefix) then
+      Result := Result + 1;
+  end;
+end;
+
+procedure StopBerill(Folder: String);
+var
+  Processes, Process: Variant;
+  Index, Code: Integer;
+  Prefix: String;
+begin
+  Prefix := AddBackslash(Folder);
+  Processes := BerillProcesses(Folder);
+  for Index := 0 to Processes.Count - 1 do begin
+    Process := Processes.ItemIndex(Index);
+    if InFolder(Process, Prefix) then begin
+      Code := Process.Terminate(0);
+      Log('Stopped Berill process ' + IntToStr(Process.ProcessId) + ': ' + IntToStr(Code));
+    end;
+  end;
+end;
+
+{ Closes Berill running from Folder; asks first, unless setup runs silently (an update started by the app itself). }
+function CloseBerill(Folder: String): String;
+var
+  Attempt: Integer;
+begin
+  Result := '';
+  if (Folder = '') or (CountBerill(Folder) = 0) then Exit;
+  if not WizardSilent and
+    (MsgBox(CustomMessage('CloseRunning'), mbConfirmation, MB_YESNO) <> IDYES) then begin
+    Result := CustomMessage('StillRunning');
+    Exit;
+  end;
+  StopBerill(Folder);
+  for Attempt := 1 to 50 do begin
+    if CountBerill(Folder) = 0 then Exit;
+    Sleep(100);
+  end;
+  Result := CustomMessage('StillRunning');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if PreviousRemoved then Exit;
+  FindInstalledBerill;
+  if DetectionError <> '' then begin
+    Result := FmtMessage(CustomMessage('DetectionFailed'), [DetectionError]);
+    Exit;
+  end;
+  if UpdateMode(ExistingVersion, '{#AppVersion}') = -1 then begin
+    Result := FmtMessage(CustomMessage('NewerInstalled'), [ExistingVersion]);
+    Exit;
+  end;
+  try
+    Result := CloseBerill(WizardDirValue);
+#ifndef TestInstall
+    if (Result = '') and (ExistingDirectory <> '') then
+      Result := CloseBerill(ExistingDirectory);
+#endif
+  except
+    Log('Could not check running Berill: ' + GetExceptionMessage);
+  end;
+  if Result <> '' then Exit;
+#ifndef TestInstall
+  if ExistingProduct <> '' then
+    Result := RemoveMsiInstallation;
+#endif
 end;
 
 function NeedRestart: Boolean;

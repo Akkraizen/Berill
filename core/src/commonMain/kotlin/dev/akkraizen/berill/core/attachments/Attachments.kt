@@ -44,7 +44,7 @@ class Attachments(
   private val vault: SecretVault,
   private val encryption: SyncEncryption,
 ) {
-  private val http = createHttpClient()
+  private val http by lazy { createHttpClient() }
   private val mutex = Mutex()
   private val downloadMutex = Mutex()
   companion object {

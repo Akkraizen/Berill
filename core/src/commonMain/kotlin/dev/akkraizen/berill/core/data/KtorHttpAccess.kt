@@ -25,13 +25,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 class KtorHttpAccess : HttpAccess {
-  private val client = HttpClient {
-    install(HttpTimeout) {
-      requestTimeoutMillis = 20_000
-      connectTimeoutMillis = 10_000
-      socketTimeoutMillis = 20_000
+  // Created on the first request: building it at startup costs about half a second of Kotlin reflection.
+  private val client by lazy {
+    HttpClient {
+      install(HttpTimeout) {
+        requestTimeoutMillis = 20_000
+        connectTimeoutMillis = 10_000
+        socketTimeoutMillis = 20_000
+      }
+      expectSuccess = false
     }
-    expectSuccess = false
   }
 
   override suspend fun getJson(url: String, headers: Map<String, String>): JsonElement {
