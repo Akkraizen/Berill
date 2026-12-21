@@ -16,6 +16,7 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.cards.Stat
 import dev.akkraizen.berill.api.ui.cards.StatTiles
 import dev.akkraizen.berill.api.ui.dayMonth
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.mondayOfWeek
 import dev.akkraizen.berill.api.ui.toDateOrNull
 import dev.akkraizen.berill.api.ui.today
@@ -25,7 +26,8 @@ import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
 @Composable
 internal fun WorkoutsHomeCard(ctx: PluginContext) {
   val collection = remember(ctx) { logs(ctx) }
-  val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val loaded by remember(collection) { collection.observe() }.collectAsState(null)
+  val all = loaded ?: return LoadingLines()
   val monday = today().mondayOfWeek()
   val thisWeek = all.count { log -> log.value.date.toDateOrNull()?.let { it >= monday } == true }
   val last = all.maxByOrNull { it.value.date + it.value.createdAt.toString().padStart(15, '0') }?.value

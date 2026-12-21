@@ -16,6 +16,7 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.PluginPage
 import dev.akkraizen.berill.api.QuickAction
 import dev.akkraizen.berill.plugins.health.data.HealthActivity
+import dev.akkraizen.berill.plugins.health.data.HealthMetrics
 import dev.akkraizen.berill.plugins.health.data.HealthToday
 import dev.akkraizen.berill.plugins.health.data.MedicationReminders
 import dev.akkraizen.berill.plugins.health.i18n.HealthText
@@ -91,6 +92,7 @@ object HealthPlugin : BerillPlugin {
     MedicationReminders(ctx),
     HealthToday(ctx),
     HealthMcp(ctx),
+    HealthMetrics(ctx),
     CollectionDaySource(ctx, VITALS, { HealthText.pageVitals() }, describe = ::describeVital, page = PAGE_VITALS),
     CollectionDaySource(ctx, WELLBEING, {
       HealthText.pageWellbeing()

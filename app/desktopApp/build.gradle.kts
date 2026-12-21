@@ -5,6 +5,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 
 plugins {
@@ -32,9 +33,29 @@ dependencies {
   implementation(libs.compose.uiToolingPreview)
 }
 
+// The JVM build (Linux and macOS; Windows ships the native one) runs on JDK 25 with an AOT cache of the classes the
+// first screen needs, which the build records by starting the app once (see trainAotCache). The cache, unlike JDK
+// 21's CDS archive of app classes, still works once the app is installed at another path. -Pberill.runtimeJdk names
+// the JDK to use instead, and turns this on for a Windows build too.
+val windowsHost = System.getProperty("os.name").startsWith("Windows")
+val runtimeJdk = providers.gradleProperty("berill.runtimeJdk")
+val aotCache = runtimeJdk.isPresent || !windowsHost
+val AOT_JDK = 25
+val AOT_CACHE_FILE = "berill.aot"
+val AOT_TRAINING_EXTRA_MS = 4_000L
+val AOT_TRAINING_TIMEOUT_MIN = 5L
+
 compose.desktop {
   application {
     mainClass = "dev.akkraizen.berill.MainKt"
+    if (aotCache) {
+      javaHome = runtimeJdk.orElse(
+        javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(AOT_JDK)) }
+          .map { it.metadata.installationPath.asFile.absolutePath },
+      ).get()
+      // A cache that is missing or does not fit the runtime is skipped: the app then starts as without one.
+      jvmArgs += "-XX:AOTCache=\$APPDIR/$AOT_CACHE_FILE"
+    }
     // Skiko calls System.gc() every 30 s while frames are drawn; run it as a concurrent cycle, not a stop-the-world full GC.
     jvmArgs += listOf("-XX:+ExplicitGCInvokesConcurrent")
 
@@ -115,6 +136,26 @@ tasks.withType<AbstractJLinkTask>().configureEach {
 //   native build cannot load, so it starts them on the JVM.
 // Needs GraalVM 25 (GRAALVM_HOME or -Pgraalvm.home) and the MSVC build tools, which native-image finds by itself.
 // Windows only for now. What the app reaches by reflection is listed in native-image/; see its README.
+/** The JDK modules and jars external plugins run with in the native build; see packageNative. */
+val PLUGIN_MODULES = listOf("java.base", "java.logging", "jdk.unsupported")
+val PLUGIN_JAR_NAMES = listOf(
+  "kotlin-stdlib",
+  "kotlin-reflect",
+  "kotlinx-serialization-core-jvm",
+  "kotlinx-serialization-json-jvm",
+  "plugin-sdk-jvm",
+  "core-jvm",
+  "core-api-jvm",
+  // I18n keeps the language in Compose state and reads the system locale through Compose.
+  "runtime-desktop",
+  "ui-text-desktop",
+  "collection-jvm",
+  "annotation-jvm",
+  "kotlinx-coroutines-core-jvm",
+  "atomicfu-jvm",
+)
+val PLUGIN_JARS = Regex("(${PLUGIN_JAR_NAMES.joinToString("|") { Regex.escape(it) }})-\\d.*\\.jar")
+
 tasks.register("packageNative") {
   group = "compose desktop"
   description = "Builds the app with GraalVM native-image into build/native/Berill."
@@ -128,6 +169,9 @@ tasks.register("packageNative") {
   val version = rootProject.extra["appVersionName"] as String
   val output = layout.buildDirectory.dir("native/Berill")
   val work = layout.buildDirectory.dir("native/tmp")
+  val pluginModules = PLUGIN_MODULES
+  val pluginJarNames = PLUGIN_JAR_NAMES
+  val pluginJarPattern = PLUGIN_JARS
   inputs.dir(app)
   inputs.dir(metadata)
   inputs.property("graalvm", graal.orElse(""))
@@ -252,6 +296,11 @@ tasks.register("packageNative") {
       environment()["PATH"] =
         listOf("$windows\\System32", windows, "$windows\\System32\\WindowsPowerShell\\v1.0").joinToString(";")
     }
+    // awt.dll and the other JDK libraries import java.dll and jvm.dll, which native-image writes as shims from the
+    // static libraries in GraalVM's lib/static. A GraalVM missing those still builds, but the app then fails to
+    // load AWT whenever it starts from another folder than its own.
+    val shims = listOf("java.dll", "jvm.dll").filterNot { target.resolve(it).isFile }
+    check(shims.isEmpty()) { "native-image wrote no $shims: is $graalHome complete?" }
     val runtimeLibraries = listOf("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
       .map { graalHome.resolve("bin/$it") }
     runtimeLibraries.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
@@ -265,11 +314,99 @@ tasks.register("packageNative") {
       .orEmpty()
       .forEach { it.copyTo(target.resolve(it.name)) }
     source.resolve("app/resources").takeIf { it.isDirectory }?.copyRecursively(target.resolve("resources"))
-    source.resolve("runtime").copyRecursively(target.resolve("runtime"))
-    // Compose leaves the java launcher out of the runtime; plugins need it.
-    File(jdk.get(), "bin/java.exe").copyTo(target.resolve("runtime/bin/java.exe"))
-    jars.forEach { it.copyTo(target.resolve("app/${it.name}")) }
+    // External plugins get a Java runtime and jars of their own, cut down to what the plugin runner loads: plugin
+    // code may only use Kotlin, kotlinx.serialization and the plugin SDK (PluginClassRules), and the runner itself
+    // needs the SDK protocol and, to word a rejection, the app's I18n. Traced with -Xlog:class+load on a plugin that
+    // runs and on one the bytecode check rejects; the release smoke test runs both again on the finished folder.
+    run(
+      File(jdk.get(), "bin/jlink.exe").absolutePath,
+      "--add-modules", pluginModules.joinToString(","),
+      "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=zip-6",
+      "--generate-cds-archive",
+      "--output", target.resolve("runtime").absolutePath,
+    )
+    val pluginJars = jars.filter { jar -> pluginJarPattern.matches(jar.name) }
+    val missing = pluginJarNames.filter { name -> pluginJars.none { it.name.startsWith("$name-") } }
+    check(missing.isEmpty()) { "Jars the plugin runner needs are missing: $missing" }
+    pluginJars.forEach { it.copyTo(target.resolve("app/${it.name}")) }
   }
+}
+
+if (aotCache) {
+  tasks.withType<AbstractJPackageTask>()
+    .matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }
+    .configureEach {
+      val image = destinationDir
+      val jdk = compose.desktop.application.javaHome
+      val training = temporaryDir
+      val cacheFile = AOT_CACHE_FILE
+      val extraMs = AOT_TRAINING_EXTRA_MS
+      val timeoutMin = AOT_TRAINING_TIMEOUT_MIN
+      doLast {
+        val size = AotTraining.train(image.get().asFile, File(jdk), training, cacheFile, extraMs, timeoutMin)
+        logger.lifecycle("AOT cache: ${size / 1_048_576} MiB")
+      }
+    }
+}
+
+/**
+ * Starts the app in [image] once on a throwaway profile, with sample data, until shortly after its first screen,
+ * and saves the classes it loaded and linked as `app/berill.aot`. Like the CDS dump above it needs the runtime's own
+ * java launcher, which Compose strips: it is copied in from [jdk] for the run and removed again.
+ */
+object AotTraining {
+  fun train(image: File, jdk: File, work: File, cacheFile: String, extraMs: Long, timeoutMin: Long): Long {
+  val windows = System.getProperty("os.name").startsWith("Windows")
+  val config = image.walkTopDown().first { it.isFile && it.extension == "cfg" && it.parentFile.name == "app" }
+  val appDir = config.parentFile
+  val runtime = image.walkTopDown()
+    .first { it.isFile && it.name == "modules" && it.parentFile.name == "lib" && "runtime" in it.path }
+    .parentFile.parentFile
+  val values = config.readLines().mapNotNull { line ->
+    line.split('=', limit = 2).takeIf { it.size == 2 }?.let { (key, value) -> key.trim() to value.trim() }
+  }
+  fun expand(value: String) = value.replace("\$APPDIR", appDir.absolutePath)
+  val classpath = values.filter { it.first == "app.classpath" }.joinToString(File.pathSeparator) { expand(it.second) }
+  val mainClass = values.first { it.first == "app.mainclass" }.second
+  val options = values.filter { it.first == "java-options" }.map { expand(it.second) }
+    .filterNot { it.startsWith("-XX:AOTCache=") }
+  val java = runtime.resolve(if (windows) "bin/java.exe" else "bin/java")
+  val copied = !java.isFile
+  if (copied) {
+    jdk.resolve(java.relativeTo(runtime).path).copyTo(java)
+    java.setExecutable(true)
+  }
+  val cache = appDir.resolve(cacheFile)
+  val home = work.resolve("home")
+  home.deleteRecursively()
+  home.mkdirs()
+  try {
+    val command = mutableListOf<String>()
+    // The app needs a display; a Linux build machine without one gets a virtual one.
+    if (!windows && System.getenv("DISPLAY").isNullOrEmpty() &&
+      !System.getProperty("os.name").startsWith("Mac") && File("/usr/bin/xvfb-run").isFile
+    )
+      command += listOf("/usr/bin/xvfb-run", "-a")
+    command += listOf(java.absolutePath, "-XX:AOTCacheOutput=${cache.absolutePath}", "-Duser.home=${home.absolutePath}",
+      "-Dberill.trainingExitMs=$extraMs")
+    command += options
+    command += listOf("-cp", classpath, mainClass)
+    val log = work.resolve("training.log")
+    val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
+    if (!process.waitFor(timeoutMin, TimeUnit.MINUTES)) {
+      process.destroyForcibly()
+      error("The AOT cache training run did not finish; see ${log.absolutePath}")
+    }
+    check(process.exitValue() == 0 && cache.isFile) {
+      "The AOT cache training run failed (${process.exitValue()}):\n${log.readText().takeLast(4000)}"
+    }
+    return cache.length()
+  } finally {
+    if (copied)
+      java.delete()
+    home.deleteRecursively()
+  }
+}
 }
 
 tasks.withType<Test>().configureEach {

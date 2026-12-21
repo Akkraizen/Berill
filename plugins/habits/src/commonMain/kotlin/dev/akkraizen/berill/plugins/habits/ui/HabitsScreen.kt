@@ -56,6 +56,7 @@ import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.interaction.BerillChip
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
 import dev.akkraizen.berill.api.ui.interaction.DialogKeys
@@ -232,8 +233,10 @@ private fun HabitsDay(data: HabitsData) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun HabitsTodayCard(data: HabitsData) {
-  val defs by remember(data) { data.defs.observe() }.collectAsState(emptyList())
-  val days by remember(data) { data.days.observe() }.collectAsState(emptyList())
+  val loadedDefs by remember(data) { data.defs.observe() }.collectAsState(null)
+  val loadedDays by remember(data) { data.days.observe() }.collectAsState(null)
+  val defs = loadedDefs ?: return LoadingLines()
+  val days = loadedDays ?: return LoadingLines()
   val now = today()
   val record = days.firstOrNull { it.id == now.toString() }
   val active = defs.active()

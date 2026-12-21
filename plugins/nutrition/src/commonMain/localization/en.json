@@ -3,6 +3,8 @@
   "nativeName": "English",
   "pluralRule": "one-other",
   "messages": {
+    "nutrition.metricKcal": "calories",
+    "nutrition.metricKcalValue": "{value} kcal",
     "nutrition.activity": "Activity",
     "nutrition.activityLabel": "Sedentary — desk job",
     "nutrition.activityLabel.2": "Light — 1–3 workouts a week",

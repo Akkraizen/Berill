@@ -24,6 +24,7 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.YearMonth
 import dev.akkraizen.berill.api.ui.cards.Stat
 import dev.akkraizen.berill.api.ui.cards.StatTiles
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.feedback.Tone
 import dev.akkraizen.berill.api.ui.formatRub
 import dev.akkraizen.berill.api.ui.interaction.BerillTextField
@@ -45,8 +46,10 @@ import dev.akkraizen.berill.plugins.finance.i18n.FinanceText
 @Composable
 internal fun FinanceHomeCard(ctx: PluginContext) {
   val opsCollection = remember(ctx) { operations(ctx) }
-  val ops by remember(opsCollection) { opsCollection.observe() }.collectAsState(emptyList())
-  val accs by remember(ctx) { accounts(ctx).observe() }.collectAsState(emptyList())
+  val loadedOps by remember(opsCollection) { opsCollection.observe() }.collectAsState(null)
+  val loadedAccs by remember(ctx) { accounts(ctx).observe() }.collectAsState(null)
+  val ops = loadedOps ?: return LoadingLines()
+  val accs = loadedAccs ?: return LoadingLines()
   val s = summary(ops, YearMonth.current())
   val savings = accs.sumOf { balance(it.value, ops) }
   StatTiles(

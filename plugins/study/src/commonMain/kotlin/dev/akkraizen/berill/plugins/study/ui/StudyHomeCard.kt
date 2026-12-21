@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.deadlineInfo
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.feedback.color
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.toDateOrNull
@@ -39,7 +40,8 @@ fun statusIcon(status: TaskStatus): ImageVector = when (status) {
 
 @Composable
 internal fun NearestDeadlines(ctx: PluginContext) {
-  val all by remember(ctx) { tasks(ctx).observe() }.collectAsState(emptyList())
+  val loaded by remember(ctx) { tasks(ctx).observe() }.collectAsState(null)
+  val all = loaded ?: return LoadingLines()
   val nearest = activeSorted(all).take(5)
   if (nearest.isEmpty())
     EmptyHint(StudyText.noDeadlines())

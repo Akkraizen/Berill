@@ -3,6 +3,7 @@ package dev.akkraizen.berill.plugins.habits.i18n
 internal object HabitsText {
 
   val title = pluginI18n.tr("habits.title")
+  val metricDone = pluginI18n.tr("habits.metricDone")
   val description = pluginI18n.tr("habits.description")
   val todayCardTitle = pluginI18n.tr("habits.todayCardTitle")
 

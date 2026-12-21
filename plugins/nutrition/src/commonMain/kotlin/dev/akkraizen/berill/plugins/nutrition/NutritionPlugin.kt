@@ -20,6 +20,7 @@ import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.api.ui.formatMinutes
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.nutrition.data.NutritionHealth
+import dev.akkraizen.berill.plugins.nutrition.data.NutritionMetrics
 import dev.akkraizen.berill.plugins.nutrition.data.mealByHour
 import dev.akkraizen.berill.plugins.nutrition.data.nutritionPrefs
 import dev.akkraizen.berill.plugins.nutrition.i18n.NutritionText
@@ -39,7 +40,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 object NutritionPlugin : BerillPlugin {
-  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + NutritionMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> =
+    baseProvides(ctx) + NutritionMcp(ctx) + NutritionMetrics(ctx)
 
   const val HEALTH = "health_days"
   const val FOODS = "food_entries"

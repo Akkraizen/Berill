@@ -3,6 +3,7 @@
   "nativeName": "Русский",
   "pluralRule": "russian",
   "messages": {
+    "workouts.metricTrained": "была тренировка",
     "workouts.markAll": "Отметить всё",
     "workouts.exerciseType": "Тип упражнения",
     "workouts.durationInput": "Время, мин:сек",

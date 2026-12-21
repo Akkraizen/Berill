@@ -14,6 +14,7 @@ import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.cards.SectionCard
 import dev.akkraizen.berill.api.ui.display.HealthSummary
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.layout.PluginList
 import dev.akkraizen.berill.api.ui.nowMillis
 import dev.akkraizen.berill.api.ui.today
@@ -39,12 +40,14 @@ internal fun TodayPage(ctx: PluginContext) {
 }
 
 @Composable
-internal fun rememberTodayDoses(ctx: PluginContext): List<Dose> {
-  val meds by remember(ctx) { medications(ctx).observe() }.collectAsState(emptyList())
-  val taken by remember(ctx) { intakes(ctx).observe() }.collectAsState(emptyList())
+internal fun rememberTodayDoses(ctx: PluginContext): List<Dose>? {
+  val meds by remember(ctx) { medications(ctx).observe() }.collectAsState(null)
+  val taken by remember(ctx) { intakes(ctx).observe() }.collectAsState(null)
   val day = today()
   return remember(meds, taken, day) {
-    dosesOn(day, meds.map { it.id to it.value }, taken.associate { it.id to it.value })
+    val loadedMeds = meds ?: return@remember null
+    val loadedTaken = taken ?: return@remember null
+    dosesOn(day, loadedMeds.map { it.id to it.value }, loadedTaken.associate { it.id to it.value })
   }
 }
 
@@ -58,7 +61,7 @@ internal fun toggleDose(ctx: PluginContext, dose: Dose, status: IntakeStatus = I
 
 @Composable
 internal fun DosesCard(ctx: PluginContext) {
-  val doses = rememberTodayDoses(ctx)
+  val doses = rememberTodayDoses(ctx) ?: return LoadingLines(3)
   val prefs = rememberHealthPrefs(ctx)
   SectionCard(HealthText.todayDoses(), Icons.Outlined.Medication) {
     if (doses.isEmpty())

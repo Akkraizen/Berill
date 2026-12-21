@@ -1,5 +1,11 @@
 package dev.akkraizen.berill
 
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +53,7 @@ import dev.akkraizen.berill.desktop.createDesktopIntegration
 import dev.akkraizen.berill.desktop.macos.MacAppHandlers
 import dev.akkraizen.berill.desktop.ui.BerillIcon
 import dev.akkraizen.berill.desktop.NativeRuntime
+import dev.akkraizen.berill.desktop.StartupWatchdog
 import dev.akkraizen.berill.desktop.ui.StartupSplash
 import dev.akkraizen.berill.desktop.ui.tray.BerillTray
 import dev.akkraizen.berill.desktop.ui.window.CaptionArea
@@ -87,13 +94,20 @@ fun main(args: Array<String>) {
   I18n.language = cached.appLanguage
   // The core loads while AWT and Compose build the first frame, so the app is ready about when its window shows.
   val preload = CoroutineScope(Dispatchers.IO).async { createCore(desktop, dir) }
-  if (!background)
+  if (!background) {
     StartupSplash.show(cached)
+    StartupWatchdog.watch(File(dir, "logs"))
+  }
+  System.getProperty(TRAINING_EXIT_PROPERTY)?.toLongOrNull()?.let(StartupWatchdog::exitAfterStart)
   app(instance, desktop, dir, background, preload, cached)
 }
 
 private const val FIRST_FRAME_TIMEOUT_MS = 5_000L
 private const val SETTLE_MS = 100L
+private const val REVEAL_MS = 150
+
+/** Set by the build's AOT cache training run: the app exits this many milliseconds after its first screen. */
+private const val TRAINING_EXIT_PROPERTY = "berill.trainingExitMs"
 
 /** What starts the app: the installed launcher, or the native build's own executable when it is not installed. */
 private fun appLauncher(): String? =
@@ -154,12 +168,15 @@ private fun app(
         // The home cards fill in over the next few frames as their data arrives; they settle under the screen.
         delay(SETTLE_MS)
       }
+      StartupWatchdog.ready()
       StartupSplash.close(fade = true)
       withContext(Dispatchers.IO) { ready.startMcp() }
     }
     LaunchedEffect(Unit) {
-      if (runCatchingCancellable { preload.await() }.isFailure)
+      if (runCatchingCancellable { preload.await() }.isFailure) {
+        StartupWatchdog.ready()
         StartupSplash.close(fade = true)
+      }
     }
     val closeWindow: () -> Unit = {
       persistentWindow.save()
@@ -213,6 +230,17 @@ private fun app(
         firstFrame = true
       }
       DesktopWindowEffects(visible = windowVisible, placement = state.placement, caption = caption)
+      // Shown again from the tray, the window dissolves in from its background colour instead of appearing at
+      // once: a cover of that colour goes over the content as the window hides, and fades away once it is back.
+      // The first start has the startup screen for this.
+      var surface by remember { mutableStateOf(Color.Unspecified) }
+      val cover = remember { Animatable(0f) }
+      LaunchedEffect(windowVisible) {
+        if (!windowVisible)
+          cover.snapTo(1f)
+        else if (cover.value > 0f)
+          cover.animateTo(0f, tween(REVEAL_MS))
+      }
       LaunchedEffect(activations) {
         if (activations > 0) {
           window.toFront()
@@ -230,6 +258,7 @@ private fun app(
           windowChrome = { title ->
             val toolbar = MaterialTheme.colorScheme.surface
             LaunchedEffect(toolbar) { window.setCaptionColor(toolbar.toArgb()) }
+            SideEffect { surface = toolbar }
             WindowTitleBar(title = title, state = state, onClose = closeWindow, caption = caption, actions = {
               core?.let { ready ->
                 val onboarded by ready.onboarded.collectAsState()
@@ -257,6 +286,8 @@ private fun app(
         )
         if (!DesktopOs.isMac && !WindowsFrame.supported && state.placement == WindowPlacement.Floating)
           WindowResizeEdges()
+        if (cover.value > 0f && surface.isSpecified)
+          Box(Modifier.fillMaxSize().background(surface.copy(alpha = cover.value)))
       }
     }
   }

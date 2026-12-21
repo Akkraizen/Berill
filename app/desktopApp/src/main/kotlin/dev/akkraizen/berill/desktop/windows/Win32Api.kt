@@ -35,6 +35,8 @@ internal interface User32 : Library {
 
   fun PostThreadMessageW(threadId: Int, msg: Int, wParam: Pointer?, lParam: Pointer?): Boolean
 
+  fun MessageBoxW(hwnd: Pointer?, text: WString, caption: WString, type: Int): Int
+
   companion object {
     val INSTANCE: User32 by lazy { Native.load("user32", User32::class.java) }
   }

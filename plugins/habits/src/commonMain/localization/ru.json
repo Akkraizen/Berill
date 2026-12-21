@@ -3,6 +3,7 @@
   "nativeName": "Русский",
   "pluralRule": "russian",
   "messages": {
+    "habits.metricDone": "выполнение привычек",
     "habits.archived": "В архиве",
     "habits.archivedSuffix": " (в архиве)",
     "habits.best": "рекорд {n}",

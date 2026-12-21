@@ -1,5 +1,6 @@
 package dev.akkraizen.berill.core.ui.home
 
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,7 +131,7 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
   val actionReorder = remember { ReorderState() }
   fun prefs() = core.homePreferences.state.value
   val actionKeys = orderedKeys(listOf("core/new-note") + actions.map { (p, a) -> "${p.id}/${a.id}" }, preferences.actionOrder).filterNot { it in preferences.hiddenActions }
-  val keys = orderedKeys(listOf("core/today", "core/notes") + cards.map { (p, card) -> "${p.id}/${card.id}" }, if ("core/today" in preferences.cardOrder) preferences.cardOrder else listOf("core/today") + preferences.cardOrder).filterNot { it in preferences.hiddenCards }
+  val keys = orderedKeys(listOf("core/today", "core/notes", "core/insights") + cards.map { (p, card) -> "${p.id}/${card.id}" }, if ("core/today" in preferences.cardOrder) preferences.cardOrder else listOf("core/today") + preferences.cardOrder).filterNot { it in preferences.hiddenCards }
   val latestActions by rememberUpdatedState(actionKeys)
   val latestCards by rememberUpdatedState(keys)
 
@@ -197,6 +198,8 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
               TodayCard(core, editing)
             else if (cardKey == "core/notes")
               RecentNotesCard(core, editing)
+            else if (cardKey == "core/insights")
+              LinksCard(core, editing)
             else cards.firstOrNull { (p, card) -> "${p.id}/${card.id}" == cardKey }?.let { (p, card) ->
               HomeCardFrame(icon = p.icon, title = card.title(), editing = editing, onOpen = { core.nav.openSection(p.id) }) {
                 PluginScope(p) { card.content() }
@@ -221,11 +224,11 @@ private fun HomeContent(core: BerillCore, editing: Boolean) {
 }
 
 @Composable
-private fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = false, onOpen: () -> Unit, content: @Composable () -> Unit) {
+internal fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = false, onOpen: (() -> Unit)?, content: @Composable () -> Unit) {
   Surface(
     shape = MaterialTheme.shapes.extraLarge,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = if (editing) Modifier else Modifier.interactive(MaterialTheme.shapes.extraLarge, onClick = onOpen)
+    modifier = if (editing || onOpen == null) Modifier else Modifier.interactive(MaterialTheme.shapes.extraLarge, onClick = onOpen)
   ) {
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Row(
@@ -235,7 +238,7 @@ private fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = f
       ) {
         Ic(icon, tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (!editing)
+        if (!editing && onOpen != null)
           Ic(BerillIcons.Next, tint = MaterialTheme.colorScheme.primary)
         else
           Spacer(Modifier.width(32.dp))
@@ -247,9 +250,12 @@ private fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = f
 
 @Composable
 private fun RecentNotesCard(core: BerillCore, editing: Boolean = false) {
-  val notes by core.notes.observe().collectAsState(emptyList())
+  val loaded by core.notes.observe().collectAsState(null)
+  val notes = loaded.orEmpty()
       HomeCardFrame(icon = Tab.Notes.icon, title = CoreText.recentNotes(), editing = editing, onOpen = { core.nav.selectTab(Tab.Notes) }) {
-        if (notes.isEmpty()) {
+        if (loaded == null) {
+          LoadingLines(3)
+        } else if (notes.isEmpty()) {
           Text(CoreText.emptyYet(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
           notes.take(5).forEach { item ->
@@ -300,7 +306,7 @@ private fun EditableChip(label: String, icon: ImageVector, modifier: Modifier, o
 @Composable
 private fun HiddenBar(core: BerillCore, enabled: List<BerillPlugin>) {
   val prefs by core.homePreferences.state.collectAsState()
-  val cardNames = listOf("core/today" to CoreText.today(), "core/notes" to CoreText.recentNotes()) + enabled.flatMap { p -> p.homeCards(core.plugins.context(p)).map { "${p.id}/${it.id}" to it.title() } }
+  val cardNames = listOf("core/today" to CoreText.today(), "core/notes" to CoreText.recentNotes(), "core/insights" to CoreText.insightsTitle()) + enabled.flatMap { p -> p.homeCards(core.plugins.context(p)).map { "${p.id}/${it.id}" to it.title() } }
   val actionNames = listOf("core/new-note" to CoreText.newNote()) + enabled.flatMap { p -> p.quickActions(core.plugins.context(p)).map { "${p.id}/${it.id}" to it.label() } }
   val hiddenCards = cardNames.filter { it.first in prefs.hiddenCards }
   val hiddenActions = actionNames.filter { it.first in prefs.hiddenActions }

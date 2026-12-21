@@ -33,6 +33,7 @@ import dev.akkraizen.berill.api.observe
 import dev.akkraizen.berill.api.observeBoolean
 import dev.akkraizen.berill.api.set
 import dev.akkraizen.berill.api.ui.cards.SectionCard
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.planner.data.PlannerData
 import dev.akkraizen.berill.plugins.planner.data.PlannerReminders
@@ -114,9 +115,9 @@ object PlannerPlugin : BerillPlugin {
   override fun homeCards(ctx: PluginContext) = listOf(
     HomeCard("today", PlannerText.todayPlans, order = 15) {
       val data = remember(ctx) { PlannerData(ctx) }
-      val all by remember(data) { data.tasks.observe() }.collectAsState(emptyList())
+      val all by remember(data) { data.tasks.observe() }.collectAsState(null)
       val deadlines by remember(data) { data.deadlines() }.collectAsState(emptyList())
-      DayCard(data, today(), all, deadlines, compact = false, showHeader = false)
+      all?.let { DayCard(data, today(), it, deadlines, compact = false, showHeader = false) } ?: LoadingLines()
     },
   )
 

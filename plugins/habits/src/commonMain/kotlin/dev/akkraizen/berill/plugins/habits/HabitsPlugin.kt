@@ -17,6 +17,7 @@ import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.api.ui.animation.AnimatedRoute
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.habits.data.HabitsData
+import dev.akkraizen.berill.plugins.habits.data.HabitsMetrics
 import dev.akkraizen.berill.plugins.habits.data.HabitsToday
 import dev.akkraizen.berill.plugins.habits.i18n.HabitsText
 import dev.akkraizen.berill.plugins.habits.mcp.HabitsMcp
@@ -27,7 +28,7 @@ import dev.akkraizen.berill.plugins.habits.ui.HabitsTodayCard
 import dev.akkraizen.berill.plugins.habits.widgets.habitsWidgets
 
 object HabitsPlugin : BerillPlugin {
-  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + HabitsMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + HabitsMcp(ctx) + HabitsMetrics(ctx)
 
   const val HABITS = "habits"
   const val HABIT_DAYS = "habit_days"

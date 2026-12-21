@@ -6,6 +6,7 @@ import dev.akkraizen.berill.plugins.workouts.data.mode
 
 internal object WorkoutsText {
   val dayLimit = pluginI18n.tr("workouts.dayLimit")
+  val metricTrained = pluginI18n.tr("workouts.metricTrained")
   val assignProgram = pluginI18n.tr("workouts.assignProgram")
   val resetWeekProgram = pluginI18n.tr("workouts.resetWeekProgram")
   val assignHint = pluginI18n.tr("workouts.assignHint")

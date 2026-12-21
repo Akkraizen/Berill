@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.formatInt
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.health.data.IntakeStatus
@@ -17,7 +18,7 @@ import dev.akkraizen.berill.plugins.health.i18n.HealthText
 
 @Composable
 internal fun HealthHomeCard(ctx: PluginContext) {
-  val doses = rememberTodayDoses(ctx)
+  val doses = rememberTodayDoses(ctx) ?: return LoadingLines()
   val prefs = rememberHealthPrefs(ctx)
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (doses.isEmpty())

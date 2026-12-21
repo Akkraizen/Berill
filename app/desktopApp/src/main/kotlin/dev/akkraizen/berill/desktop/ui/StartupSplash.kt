@@ -15,6 +15,7 @@ import dev.akkraizen.berill.desktop.DesktopOs
 import dev.akkraizen.berill.desktop.ui.window.SavedWindow
 import dev.akkraizen.berill.desktop.ui.window.WindowPersistence
 import dev.akkraizen.berill.desktop.ui.window.screenWorkAreas
+import dev.akkraizen.berill.desktop.ui.window.setRoundedCorners
 import dev.akkraizen.berill.desktop.windows.WindowFrameApi
 import dev.akkraizen.berill.desktop.windows.WindowsFrame
 import org.jetbrains.skiko.SystemTheme
@@ -89,6 +90,10 @@ internal object StartupSplash {
           // Windows until it is gone. The app's window shows and is activated while still half-built, and
           // anything less would let it come up over the screen.
           isAlwaysOnTop = true
+          // The app's window has the system's rounded corners on Windows 11; the startup screen gets them too,
+          // before it first shows, so that its square ones do not stand out as it dissolves into the window.
+          addNotify()
+          setRoundedCorners(true)
           isVisible = true
         }
         window = splash
@@ -119,9 +124,19 @@ internal object StartupSplash {
           window?.let { runCatching { it.isAlwaysOnTop = false } }
         Thread.sleep(ABOVE_POLL_MS)
       }
-      close()
+      if (!failed)
+        close()
     }
   }
+
+  /** Turns the screen into an error that stays until the app is closed: the start hung (see StartupWatchdog). */
+  fun fail(title: String, detail: String) {
+    failed = true
+    window?.let { (it as? SplashWindow)?.failure = title to detail }
+  }
+
+  @Volatile
+  private var failed = false
 
   /**
    * Closes the screen. With [fade] it dissolves into the window beneath: slowly at first, so that the app's
@@ -262,11 +277,20 @@ private class SplashWindow(private val colors: SplashColors, private val title: 
   private var spinnerAngle = 90.0
   private var spinnerArea = Rectangle()
 
+  /** A title and a detail shown instead of the loading status and spinner. */
+  @Volatile
+  var failure: Pair<String, String>? = null
+  private var drawnFailure: Pair<String, String>? = null
+
   /** Draws straight onto the window from the calling thread: everything, or only the turning spinner. */
   fun drawNow(full: Boolean) {
     val graphics = runCatching { getGraphics() }.getOrNull() ?: return
     try {
-      if (full)
+      val failure = failure
+      if (failure != null && failure === drawnFailure)
+        return
+      drawnFailure = failure
+      if (full || failure != null)
         paint(graphics)
       else
         spinner(graphics as Graphics2D)
@@ -290,6 +314,17 @@ private class SplashWindow(private val colors: SplashColors, private val title: 
       var y = TITLE_BAR + (height - TITLE_BAR - CONTENT_HEIGHT) / 2.0
       mosaic(g, centerX - LOGO / 2.0, y)
       y += LOGO + GAP
+      val failure = failure
+      if (failure != null) {
+        spinnerArea = Rectangle()
+        text(g, failure.first, titleFont, colors.onSurface, centerX, y, TITLE_LINE)
+        y += TITLE_LINE + GAP
+        failure.second.lines().forEach { line ->
+          text(g, line, bodyFont, colors.onSurfaceVariant, centerX, y, BODY_LINE)
+          y += BODY_LINE
+        }
+        return
+      }
       text(g, title, titleFont, colors.onSurface, centerX, y, TITLE_LINE)
       y += TITLE_LINE + GAP
       text(g, loading, bodyFont, colors.onSurfaceVariant, centerX, y, BODY_LINE)

@@ -3,6 +3,7 @@
   "nativeName": "English",
   "pluralRule": "one-other",
   "messages": {
+    "habits.metricDone": "habits done",
     "habits.archived": "Archived",
     "habits.archivedSuffix": " (archived)",
     "habits.best": "best {n}",

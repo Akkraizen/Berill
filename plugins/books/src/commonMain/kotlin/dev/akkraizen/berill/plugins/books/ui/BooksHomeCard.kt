@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.BoundedList
 import dev.akkraizen.berill.api.ui.media.Cover
@@ -28,7 +29,8 @@ import dev.akkraizen.berill.plugins.books.i18n.BooksText
 
 @Composable
 internal fun ReadingNow(ctx: PluginContext) {
-  val all by remember(ctx) { books(ctx).observe() }.collectAsState(emptyList())
+  val loaded by remember(ctx) { books(ctx).observe() }.collectAsState(null)
+  val all = loaded ?: return LoadingLines()
   val reading = all.filter { it.value.normalizedStatus == READING }
     .sortedByDescending { it.value.started ?: "" }
   if (reading.isEmpty())

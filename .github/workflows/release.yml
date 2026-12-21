@@ -104,6 +104,14 @@ jobs:
           "INNO_COMPILER=$destination/ISCC.exe" | Add-Content -LiteralPath $env:GITHUB_ENV
       - name: Build Windows installer
         run: ./scripts/windows-installer/build.ps1 -Compiler $env:INNO_COMPILER -OutputDirectory (Join-Path $PWD dist)
+      # Reflection the native-image metadata misses breaks only at run time: start the built app before it ships.
+      - name: Smoke-test the native app
+        run: |
+          ./gradlew.bat :external-plugins:counters:jvmJar --no-configuration-cache --console=plain
+          if ($LASTEXITCODE -ne 0) { throw 'Building the sample plugin failed.' }
+          $plugin = Get-ChildItem external-plugins/counters/build/libs/counters-jvm-*.jar | Select-Object -First 1
+          python scripts/release/native-smoke.py app/desktopApp/build/native/Berill $plugin.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'The native smoke test failed.' }
       - name: Generate checksums
         run: |
           $version = (./scripts/release/version.ps1).Name
@@ -137,7 +145,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
+          java-version: |
+            25
+            21
           cache: gradle
       - name: Validate release version
         shell: pwsh
@@ -174,7 +185,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
+          java-version: |
+            25
+            21
           cache: gradle
       - name: Validate release version
         shell: pwsh
@@ -184,7 +198,7 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fakeroot rpm
+          sudo apt-get install -y --no-install-recommends fakeroot rpm xvfb xauth
       - name: Build Linux packages
         run: |
           set -euo pipefail

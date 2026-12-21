@@ -50,7 +50,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
+          java-version: |
+            25
+            21
           cache: gradle
       - name: Test and build the macOS app
         run: |

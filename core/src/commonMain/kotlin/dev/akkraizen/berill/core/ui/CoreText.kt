@@ -37,6 +37,38 @@ internal object CoreText {
 
   val newNote = Tr("core.newNote")
   val recentNotes = Tr("core.recentNotes")
+  val insightsTitle = Tr("core.insightsTitle")
+  val insightsEmpty = Tr("core.insightsEmpty")
+  fun insightsHint(days: Int) = Tr("core.insightsHint", "days" to days)
+  fun insightLink(activity: String, threshold: String, feeling: String, higher: String, lower: String) = Tr(
+    "core.insightLink",
+    "activity" to activity,
+    "threshold" to threshold,
+    "feeling" to feeling,
+    "higher" to higher,
+    "lower" to lower,
+  )
+  fun insightLinkYesNo(activity: String, feeling: String, higher: String, lower: String) =
+    Tr("core.insightLinkYesNo", "activity" to activity, "feeling" to feeling, "higher" to higher, "lower" to lower)
+  fun insightDays(days: Int) = Tr("core.insightDays", "days" to days)
+  val insightStrong = Tr("core.insightStrong")
+  val insightModerate = Tr("core.insightModerate")
+  fun insightWeekday(metric: String, best: String, bestValue: String, worst: String, worstValue: String) = Tr(
+    "core.insightWeekday",
+    "metric" to metric,
+    "best" to best,
+    "bestValue" to bestValue,
+    "worst" to worst,
+    "worstValue" to worstValue,
+  )
+  fun insightWeeks(weeks: Int) = Tr("core.insightWeeks", "weeks" to weeks)
+  val onMondays = Tr("core.onMondays")
+  val onTuesdays = Tr("core.onTuesdays")
+  val onWednesdays = Tr("core.onWednesdays")
+  val onThursdays = Tr("core.onThursdays")
+  val onFridays = Tr("core.onFridays")
+  val onSaturdays = Tr("core.onSaturdays")
+  val onSundays = Tr("core.onSundays")
   val emptyYet = Tr("core.emptyYet")
 
   val untitled = Tr("core.untitled")

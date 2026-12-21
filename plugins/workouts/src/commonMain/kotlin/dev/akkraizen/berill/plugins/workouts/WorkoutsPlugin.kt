@@ -19,6 +19,7 @@ import dev.akkraizen.berill.api.PluginPermissions
 import dev.akkraizen.berill.api.QuickAction
 import dev.akkraizen.berill.api.label
 import dev.akkraizen.berill.plugins.workouts.data.EXERCISE_DB_HOST
+import dev.akkraizen.berill.plugins.workouts.data.WorkoutsMetrics
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutsToday
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.i18n.CatalogText
@@ -35,7 +36,8 @@ import dev.akkraizen.berill.plugins.workouts.ui.WorkoutsSettings
 import dev.akkraizen.berill.plugins.workouts.widgets.workoutsWidgets
 
 object WorkoutsPlugin : BerillPlugin {
-  override fun provides(ctx: PluginContext): List<Capability> = baseProvides(ctx) + WorkoutsMcp(ctx)
+  override fun provides(ctx: PluginContext): List<Capability> =
+    baseProvides(ctx) + WorkoutsMcp(ctx) + WorkoutsMetrics(ctx)
 
   const val PROGRAMS = "workout_programs"
   const val CYCLES = "workout_cycles"

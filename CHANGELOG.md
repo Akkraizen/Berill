@@ -9,6 +9,73 @@ are released together with them.
 
 ## [Unreleased]
 
+### Added
+
+#### Home
+
+- A Links card finds connections between sections in the last 60 days, for example "On days when you
+  trained, energy averages 4.2 against 3.4" or that habits go best on Tuesdays and worst on Sundays. Sleep,
+  steps, workouts and calories are compared with wellbeing, mood and energy; a link shows once there are at
+  least two weeks of entries in both sections and the difference is clear.
+- Cards show grey placeholder lines while their data loads, instead of saying there is nothing yet.
+
+#### Workouts
+
+- The cycle card lists which program runs in which weeks and steps through the weeks with their dates; any
+  day of the week shown can be started, also before the cycle begins or after it ends.
+- Each week compares the plan with the journal: every day shows done, in progress or missed, with sets and
+  volume, and opens its log instead of starting a duplicate. A strip with one cell per week shows how each
+  went; weeks before training started show as untracked.
+- A Today page with this week of the cycle and the workout in progress or planned next, a Programs page,
+  and a 1RM card that lists the maxes programs need and offers to raise one a logged set beat.
+- A finished workout shows its tonnage against the last time the same day was done, and new records.
+- Muscle balance compares the week with the cycle week on its dates or with a program, and lists exercises
+  whose weights in % have no 1RM.
+
+#### Planner
+
+- The week view is an agenda: a strip of seven days marks deadlines and tasks, busy days get a row each, and
+  free days in a row fold into one. One field adds tasks to the whole week; a leading weekday
+  ("fri 18:00 Call") picks the day.
+
+#### Android
+
+- Berill syncs while closed, so widgets, reminders and the next launch see changes from other devices.
+- A tapped widget checkbox flips at once; widgets shrink to a header or turn into a scrolling list by height.
+
+#### Desktop
+
+- If Berill has not shown its window 15 seconds after start, it writes the state of every thread to the log,
+  says so on the startup screen and, on Windows, offers to open the log folder and close the app.
+
+### Changed
+
+- Berill for Windows is a native app built with GraalVM: the window shows in about a second, and the
+  installer is half the size (92 MB). Updating removes an older MSI installation in place.
+- A startup screen shows at once and dissolves into the first screen; it stays above Berill's window only,
+  with the same rounded corners.
+- On Linux and macOS the app ships with a cache of the classes it loads at start, which brings the window
+  up sooner.
+- Opening Berill from the tray takes one click, and the window fades in instead of appearing at once.
+- On Windows the window keeps the system shadow, snap layouts and resize borders.
+- Dates are shown and typed as "17.12.2026"; numbers group thousands ("4 875 kg") and use the language's
+  decimal separator.
+- Long lists, such as a month of operations or the exercise catalogue, scroll smoothly, and typing in a
+  note no longer makes other open screens reload.
+- Finance is split into Overview and Transactions; empty sections explain what to add, with a button for it.
+- The welcome screen's background glows evenly instead of showing the edge of each light spot.
+- The MCP bridge starts about half a second faster and reconnects only requests that never reached Berill.
+
+### Fixed
+
+- The desktop app no longer stutters every 30 seconds while drawing.
+- The `Berill --mcp` bridge exits when its client closes instead of hanging.
+- Scheduled reminders on Android and archive import no longer fail on data written by another version.
+- Study deadlines no longer show their subject's id instead of its title.
+- No light dots show at the rounded top corners of the window in the dark theme.
+- Running Berill from the source tree no longer shows the installed app's window instead or changes its
+  autostart: it uses its own `~/.berill-dev` profile with sample data.
+
 ## [1.3.2] - 2026-11-25
 
 ### Fixed

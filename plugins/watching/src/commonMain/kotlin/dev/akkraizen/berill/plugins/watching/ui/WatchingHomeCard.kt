@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.feedback.EmptyHint
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.interaction.interactive
 import dev.akkraizen.berill.api.ui.layout.BoundedList
@@ -46,7 +47,8 @@ fun mediaIcon(media: MediaKind): ImageVector = when (media) {
 @Composable
 internal fun WatchingNow(ctx: PluginContext) {
   val collection = remember(ctx) { titles(ctx) }
-  val all by remember(collection) { collection.observe() }.collectAsState(emptyList())
+  val loaded by remember(collection) { collection.observe() }.collectAsState(null)
+  val all = loaded ?: return LoadingLines()
   val now = all.filter { it.value.normalizedStatus == WATCHING }
     .sortedByDescending { it.value.started ?: "" }
   if (now.isEmpty())

@@ -3,6 +3,7 @@
   "nativeName": "English",
   "pluralRule": "one-other",
   "messages": {
+    "workouts.metricTrained": "you trained",
     "workouts.markAll": "Mark all as done",
     "workouts.exerciseType": "Exercise type",
     "workouts.durationInput": "Duration, min:sec",

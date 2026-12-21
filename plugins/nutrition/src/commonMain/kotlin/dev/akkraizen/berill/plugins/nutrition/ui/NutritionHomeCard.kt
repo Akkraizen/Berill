@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.akkraizen.berill.api.PluginContext
 import dev.akkraizen.berill.api.ui.cards.Stat
 import dev.akkraizen.berill.api.ui.cards.StatTiles
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.feedback.Tone
 import dev.akkraizen.berill.api.ui.today
 import dev.akkraizen.berill.plugins.nutrition.NutritionPlugin
@@ -35,7 +36,8 @@ internal fun NutritionHomeCard(ctx: PluginContext) {
   val prefs = rememberNutritionPrefs(ctx)
   val day = today().toString()
   val foodCollection = remember(ctx) { foods(ctx) }
-  val all by remember(foodCollection) { foodCollection.observe() }.collectAsState(emptyList())
+  val loaded by remember(foodCollection) { foodCollection.observe() }.collectAsState(null)
+  val all = loaded ?: return LoadingLines()
   val waterCollection = remember(ctx) { water(ctx) }
   val waterToday by
     remember(waterCollection, day) { waterCollection.observe(day) }.collectAsState(null)

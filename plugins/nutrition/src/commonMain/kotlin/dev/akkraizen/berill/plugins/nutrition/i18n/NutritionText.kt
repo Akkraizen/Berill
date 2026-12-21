@@ -10,6 +10,8 @@ import dev.akkraizen.berill.plugins.nutrition.data.formatNum
 internal object NutritionText {
 
   val title = pluginI18n.tr("nutrition.title")
+  val metricKcal = pluginI18n.tr("nutrition.metricKcal")
+  fun metricKcalValue(value: String) = pluginI18n.tr("nutrition.metricKcalValue", "value" to value)
   val description = pluginI18n.tr("nutrition.description")
   val pageDiary = pluginI18n.tr("nutrition.pageDiary")
   val pageWeight = pluginI18n.tr("nutrition.pageWeight")

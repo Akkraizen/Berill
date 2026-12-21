@@ -43,6 +43,7 @@ import dev.akkraizen.berill.api.TodayKind
 import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.dayMonth
 import dev.akkraizen.berill.api.ui.display.Ic
+import dev.akkraizen.berill.api.ui.feedback.LoadingLines
 import dev.akkraizen.berill.api.ui.feedback.ProgressLine
 import dev.akkraizen.berill.api.ui.interaction.RowSwipeAction
 import dev.akkraizen.berill.api.ui.interaction.SwipeActions
@@ -64,7 +65,8 @@ internal fun todayIcon(kind: TodayKind): ImageVector = when (kind) {
 @Composable
 internal fun TodayCard(core: BerillCore, editing: Boolean) {
   val date = today()
-  val items by remember(date) { core.todayFeed.observe(date) }.collectAsState(emptyList())
+  val loaded by remember(date) { core.todayFeed.observe(date) }.collectAsState(null)
+  val items = loaded.orEmpty()
   var expanded by rememberSaveable { mutableStateOf(false) }
   val open = items.filter { it.done != true }
   val finished = items.filter { it.done == true }
@@ -83,7 +85,9 @@ internal fun TodayCard(core: BerillCore, editing: Boolean) {
       }
       if (checkable > 0)
         ProgressLine(finished.size / checkable.toFloat())
-      if (items.isEmpty())
+      if (loaded == null)
+        LoadingLines()
+      else if (items.isEmpty())
         Text(CoreText.todayEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
       val visible = if (expanded || editing) open else open.take(LIMIT)
       visible.forEach { item -> SwipeableTodayRow(core, item, editing) }

@@ -3,6 +3,8 @@
   "nativeName": "Русский",
   "pluralRule": "russian",
   "messages": {
+    "nutrition.metricKcal": "калории",
+    "nutrition.metricKcalValue": "{value} ккал",
     "nutrition.activity": "Активность",
     "nutrition.activityLabel": "Минимальная — сидячая работа",
     "nutrition.activityLabel.2": "Низкая — 1–3 тренировки в неделю",

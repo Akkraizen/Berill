@@ -8,6 +8,7 @@ internal object HealthText {
   val pageVitals = pluginI18n.tr("health.pageVitals")
   val pageWellbeing = pluginI18n.tr("health.pageWellbeing")
   val pageSleep = pluginI18n.tr("health.pageSleep")
+  val metricSleep = pluginI18n.tr("health.metricSleep")
   val homeCard = pluginI18n.tr("health.homeCard")
   val quickWellbeing = pluginI18n.tr("health.quickWellbeing")
   val quickVitals = pluginI18n.tr("health.quickVitals")
