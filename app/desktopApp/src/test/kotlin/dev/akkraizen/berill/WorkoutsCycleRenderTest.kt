@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import dev.akkraizen.berill.api.ui.minusDays
 import dev.akkraizen.berill.api.ui.mondayOfWeek
@@ -33,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -108,7 +110,8 @@ class WorkoutsCycleRenderTest {
     val base = ProgramWeek("Базовая сила", days)
     val deload = ProgramWeek("Разгрузка", days)
     val peak = ProgramWeek("Пиковая фаза", days)
-    for (width in listOf(400, 900)) {
+    // Fractional densities make cell widths that do not divide into whole pixels.
+    for ((width, density) in listOf(400 to 1f, 900 to 1f, 830 to 1.25f, 1290 to 1.5f)) {
       val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
       BerillDatabase.Schema.create(driver)
       val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -128,7 +131,7 @@ class WorkoutsCycleRenderTest {
       )
       ProgramsTabState.selected = ProgramsTab.CYCLE
       val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_PROGRAM }
-      val scene = ImageComposeScene(width, 700) {
+      val scene = ImageComposeScene(width, 700, Density(density)) {
         MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { page.content(ctx) } }
       }
       try {
@@ -151,6 +154,18 @@ class WorkoutsCycleRenderTest {
         assertTrue("Неделя 7: Разгрузка" in descriptions, "no short band at $width: $descriptions")
         assertTrue("Базовая сила" in texts, "the long program is not named at $width: $texts")
         assertTrue("Разгрузка (7, 13)" in texts, "the short program is not in the legend at $width: $texts")
+        fun edges(description: String) = all.first {
+          description in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        }.let { it.positionInRoot.x to it.positionInRoot.x + it.size.width }
+        listOf(
+          "Недели 1–6: Базовая сила" to 1..6,
+          "Недели 8–12: Пиковая фаза" to 8..12,
+          "Неделя 13: Разгрузка" to 13..13,
+        )
+          .forEach { (band, weeks) ->
+            val cells = edges("Неделя ${weeks.first}: впереди").first to edges("Неделя ${weeks.last}: впереди").second
+            assertEquals(cells, edges(band), "$band is off its weeks at $width, density $density")
+          }
       } finally {
         scene.close()
         scope.cancel()

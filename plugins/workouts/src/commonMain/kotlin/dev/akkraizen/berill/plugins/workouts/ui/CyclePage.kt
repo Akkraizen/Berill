@@ -99,7 +99,6 @@ import dev.akkraizen.berill.plugins.workouts.data.progress
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.data.weekSpans
 import dev.akkraizen.berill.plugins.workouts.i18n.WorkoutsText
-import kotlin.math.roundToInt
 
 internal fun Cycle.weekNow(): Int? = currentWeek(start.toDateOrNull()?.let { -it.daysFromToday() })
 
@@ -283,20 +282,27 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
   val scroll = rememberScrollState()
   val density = LocalDensity.current
   BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val cell = maxOf((maxWidth - WEEK_CELL_GAP * (total - 1)) / total, WEEK_CELL_MIN)
-    val viewport = maxWidth
-    fun width(span: WeekSpan) = cell * (span.to - span.from + 1) + WEEK_CELL_GAP * (span.to - span.from)
-    val named = spans.namedSpans { width(it) >= PROGRAM_BAND_MIN }
+    // Whole pixels: fractional widths round differently for a cell and for a band over several, and drift apart.
+    val viewport = constraints.maxWidth
+    val gap = with(density) { WEEK_CELL_GAP.roundToPx() }
+    val minCell = with(density) { WEEK_CELL_MIN.roundToPx() }
+    val free = viewport - gap * (total - 1)
+    val cell = maxOf(free / total, minCell)
+    // Pixels left over from the division go to the first cells, one each, so the strip fills the card.
+    val wider = (free - cell * total).coerceAtLeast(0)
+    fun start(week: Int) = (cell + gap) * (week - 1) + minOf(week - 1, wider)
+    fun width(from: Int, to: Int) = with(density) { (start(to + 1) - gap - start(from)).toDp() }
+    val spacing = with(density) { gap.toDp() }
+    val named = spans.namedSpans { width(it.from, it.to) >= PROGRAM_BAND_MIN }
     val namedKeys = named.map { it.programKey }.toSet()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
       LaunchedEffect(shown, cell, viewport) {
-        val step = with(density) { (cell + WEEK_CELL_GAP).toPx() }
-        val centered = step * (shown - 1) - (with(density) { viewport.toPx() } - step) / 2
-        scroll.animateScrollTo(centered.roundToInt().coerceAtLeast(0))
+        val centered = start(shown) - (viewport - cell) / 2
+        scroll.animateScrollTo(centered.coerceAtLeast(0))
       }
       Column(Modifier.horizontalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (banded)
-          Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
             spans.forEach { span ->
               val weeks = if (span.from == span.to)
                 WorkoutsText.week(span.from)()
@@ -307,18 +313,18 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
                 weeks,
                 tone = tone(span),
                 labelled = span in named,
-                modifier = Modifier.width(width(span)),
+                modifier = Modifier.width(width(span.from, span.to)),
               )
             }
           }
-        Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
           progress.forEach { p ->
             WeekCell(
               p,
               selected = p.week == shown,
               current = p.week == now,
               untracked = p.week in untracked,
-              Modifier.width(cell),
+              Modifier.width(width(p.week, p.week)),
             ) { onSelect(p.week) }
           }
         }

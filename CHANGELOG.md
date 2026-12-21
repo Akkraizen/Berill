@@ -9,6 +9,10 @@ are released together with them.
 
 ## [Unreleased]
 
+### Fixed
+
+- Workouts: program bands over the week strip line up with their weeks instead of drifting to the right.
+
 ## [1.4.2] - 2026-12-21
 
 ### Fixed
