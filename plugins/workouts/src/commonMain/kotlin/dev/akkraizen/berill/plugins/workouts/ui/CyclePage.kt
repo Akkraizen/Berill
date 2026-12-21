@@ -81,6 +81,7 @@ import dev.akkraizen.berill.plugins.workouts.data.DayStatus
 import dev.akkraizen.berill.plugins.workouts.data.PlannedExercise
 import dev.akkraizen.berill.plugins.workouts.data.ProgramWeek
 import dev.akkraizen.berill.plugins.workouts.data.WeekProgress
+import dev.akkraizen.berill.plugins.workouts.data.WeekSpan
 import dev.akkraizen.berill.plugins.workouts.data.WeekState
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutDay
 import dev.akkraizen.berill.plugins.workouts.data.WorkoutLog
@@ -91,7 +92,9 @@ import dev.akkraizen.berill.plugins.workouts.data.daysForWeek
 import dev.akkraizen.berill.plugins.workouts.data.formatKg
 import dev.akkraizen.berill.plugins.workouts.data.logFromPlan
 import dev.akkraizen.berill.plugins.workouts.data.logs
+import dev.akkraizen.berill.plugins.workouts.data.namedSpans
 import dev.akkraizen.berill.plugins.workouts.data.planned
+import dev.akkraizen.berill.plugins.workouts.data.programKey
 import dev.akkraizen.berill.plugins.workouts.data.progress
 import dev.akkraizen.berill.plugins.workouts.data.startWorkout
 import dev.akkraizen.berill.plugins.workouts.data.weekSpans
@@ -250,7 +253,7 @@ private fun weekPlanTitle(plan: ProgramWeek?): String =
 private val WEEK_CELL_MIN = 32.dp
 private val WEEK_CELL_GAP = 4.dp
 
-/** Narrower than this a program name is cut to a few letters, which reads as noise: the bands are left out then. */
+/** Narrower than this a program name is cut to a few letters, which reads as noise: the legend names it then. */
 private val PROGRAM_BAND_MIN = 88.dp
 
 /**
@@ -264,37 +267,37 @@ private fun untrackedWeeks(progress: List<WeekProgress>): Set<Int> {
 }
 
 /**
- * Every week of the cycle as one cell, filled by how it went, under bands naming the program each run of weeks
- * follows when there is room to read the names. Tapping a cell shows that week; a dot marks the current one.
+ * Every week of the cycle as one cell, filled by how it went, under bands showing the program each run of weeks
+ * follows. A program whose bands are all too narrow for its name is named in the legend instead. Tapping a cell
+ * shows that week; a dot marks the current one.
  * When the cells would get narrower than a tap target the strip scrolls sideways and keeps the shown week in view.
  */
 @Composable
 private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: Int?, onSelect: (Int) -> Unit) {
   val total = progress.size
-  val spans = c.weekSpans()
+  val spans = remember(c) { c.weekSpans() }
+  val banded = spans.size > 1 || spans.first().plan != null
+  val programs = spans.mapNotNull { it.programKey }.distinct()
+  fun tone(span: WeekSpan) = span.programKey?.let { programs.indexOf(it) }
   val untracked = remember(progress) { untrackedWeeks(progress) }
   val scroll = rememberScrollState()
   val density = LocalDensity.current
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-      val cell = maxOf((maxWidth - WEEK_CELL_GAP * (total - 1)) / total, WEEK_CELL_MIN)
-      val viewport = maxWidth
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val cell = maxOf((maxWidth - WEEK_CELL_GAP * (total - 1)) / total, WEEK_CELL_MIN)
+    val viewport = maxWidth
+    fun width(span: WeekSpan) = cell * (span.to - span.from + 1) + WEEK_CELL_GAP * (span.to - span.from)
+    val named = spans.namedSpans { width(it) >= PROGRAM_BAND_MIN }
+    val namedKeys = named.map { it.programKey }.toSet()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
       LaunchedEffect(shown, cell, viewport) {
         val step = with(density) { (cell + WEEK_CELL_GAP).toPx() }
         val centered = step * (shown - 1) - (with(density) { viewport.toPx() } - step) / 2
         scroll.animateScrollTo(centered.roundToInt().coerceAtLeast(0))
       }
       Column(Modifier.horizontalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val programs = spans.mapNotNull { programKey(it.plan) }.distinct()
-        val readable = spans
-          .distinctBy { programKey(it.plan) }
-          .all { cell * (it.to - it.from + 1) + WEEK_CELL_GAP * (it.to - it.from) >= PROGRAM_BAND_MIN }
-        if ((spans.size > 1 || spans.first().plan != null) && readable)
+        if (banded)
           Row(horizontalArrangement = Arrangement.spacedBy(WEEK_CELL_GAP)) {
-            val named = mutableSetOf<String?>()
             spans.forEach { span ->
-              val n = span.to - span.from + 1
-              val key = programKey(span.plan)
               val weeks = if (span.from == span.to)
                 WorkoutsText.week(span.from)()
               else
@@ -302,9 +305,9 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
               ProgramBand(
                 weekPlanTitle(span.plan),
                 weeks,
-                tone = key?.let { programs.indexOf(it) },
-                labelled = named.add(key),
-                modifier = Modifier.width(cell * n + WEEK_CELL_GAP * (n - 1)),
+                tone = tone(span),
+                labelled = span in named,
+                modifier = Modifier.width(width(span)),
               )
             }
           }
@@ -320,32 +323,58 @@ private fun WeekStrip(c: Cycle, progress: List<WeekProgress>, shown: Int, now: I
           }
         }
       }
+      if (banded)
+        ProgramLegend(spans.filter { it.programKey !in namedKeys }, ::tone)
+      WeekLegend(
+        progress.filter { it.week !in untracked }.map { it.state }.toSet(),
+        untracked = untracked.isNotEmpty(),
+        current = now != null,
+      )
     }
-    WeekLegend(
-      progress.filter { it.week !in untracked }.map { it.state }.toSet(),
-      untracked = untracked.isNotEmpty(),
-      current = now != null,
-    )
   }
 }
 
-/** Bands of the same program share a key, so they share a tone and only the first one is named. */
-private fun programKey(plan: ProgramWeek?): String? = plan?.let { it.programId ?: it.title }
-
-/**
- * A program over the weeks it runs. Each program keeps one tone wherever it recurs and the cycle's template is
- * neutral, so a repeated band needs no name of its own: only the first band of a program is labelled, which keeps
- * one-week bands from showing a cut-off name.
- */
+/** Names the programs whose bands have no room for it, with their weeks: tones repeat after a few programs. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProgramBand(title: String, weeks: String, tone: Int?, labelled: Boolean, modifier: Modifier) {
+private fun ProgramLegend(spans: List<WeekSpan>, tone: (WeekSpan) -> Int?) {
+  if (spans.isEmpty())
+    return
+  FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    spans.groupBy { it.programKey }.values.forEach { runs ->
+      val weeks = runs.joinToString(", ") { if (it.from == it.to) "${it.from}" else "${it.from}–${it.to}" }
+      LegendEntry("${weekPlanTitle(runs.first().plan)} ($weeks)") {
+        Box(
+          Modifier.size(10.dp).clip(MaterialTheme.shapes.extraSmall).background(programTone(tone(runs.first())).first),
+        )
+      }
+    }
+  }
+}
+
+/** Background and text colour of a program; the cycle's own template has no tone and stays neutral. */
+@Composable
+private fun programTone(tone: Int?): Pair<Color, Color> {
   val colors = MaterialTheme.colorScheme
-  val (background, content) = when (tone?.rem(3)) {
+  return when (tone?.rem(3)) {
     null -> colors.surfaceContainerHighest to colors.onSurfaceVariant
     0 -> colors.secondaryContainer to colors.onSecondaryContainer
     1 -> colors.tertiaryContainer to colors.onTertiaryContainer
     else -> colors.primaryContainer to colors.onPrimaryContainer
   }
+}
+
+/**
+ * A program over the weeks it runs. Each program keeps one tone wherever it recurs and the cycle's template is
+ * neutral, so a repeated band needs no name of its own: only one band of a program is labelled, and none when they
+ * are all too narrow.
+ */
+@Composable
+private fun ProgramBand(title: String, weeks: String, tone: Int?, labelled: Boolean, modifier: Modifier) {
+  val (background, content) = programTone(tone)
   Text(
     if (labelled) title else "",
     modifier

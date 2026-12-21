@@ -23,6 +23,16 @@ class WorkoutsModelTest {
   }
 
   @Test
+  fun shortProgramsDoNotTakeTheNamesOfLongOnesAway() {
+    val cycle = Cycle(weeks = 13)
+      .applyProgram(Program("Base"), (1..6).toSet(), "base")
+      .applyProgram(Program("Deload"), setOf(7, 13), "deload")
+      .applyProgram(Program("Peak"), setOf(8) + (10..12), "peak")
+    val named = cycle.weekSpans().namedSpans { it.to - it.from >= 2 }
+    assertEquals(listOf("base" to 1, "peak" to 10), named.map { it.programKey to it.from })
+  }
+
+  @Test
   fun weeklyPercentOverrideUsesMaxWithoutAdditionalProgressionOrDeload() {
     val cycle = Cycle(
       weeks = 4,

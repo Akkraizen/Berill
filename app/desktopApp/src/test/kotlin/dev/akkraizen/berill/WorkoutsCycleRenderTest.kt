@@ -102,4 +102,59 @@ class WorkoutsCycleRenderTest {
       scope.cancel()
     }
   }
+
+  @Test fun longCycleNamesShortProgramsInTheLegend() = runBlocking(Dispatchers.Main) {
+    val days = listOf(WorkoutDay("День 1", listOf(Exercise("Присед", 5, "5", 100.0))))
+    val base = ProgramWeek("Базовая сила", days)
+    val deload = ProgramWeek("Разгрузка", days)
+    val peak = ProgramWeek("Пиковая фаза", days)
+    for (width in listOf(400, 900)) {
+      val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+      BerillDatabase.Schema.create(driver)
+      val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+      val core = BerillCore(driver, listOf(WorkoutsPlugin), scope)
+      core.appearance.setLanguage("ru")
+      val ctx = core.plugins.context(WorkoutsPlugin)
+      ctx.data.collection(WorkoutsPlugin.CYCLES, Cycle.serializer()).save(
+        "c",
+        Cycle(
+          title = "Длинный цикл",
+          weeks = 13,
+          start = today().mondayOfWeek().toString(),
+          days = days,
+          weekPrograms = (1..6).associateWith { base } + (8..12).associateWith { peak } +
+            mapOf(7 to deload, 13 to deload),
+        ),
+      )
+      ProgramsTabState.selected = ProgramsTab.CYCLE
+      val page = WorkoutsPlugin.pages.first { it.id == WorkoutsPlugin.PAGE_PROGRAM }
+      val scene = ImageComposeScene(width, 700) {
+        MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { page.content(ctx) } }
+      }
+      try {
+        repeat(12) {
+          delay(40)
+          scene.render(System.nanoTime()).close()
+        }
+        scene.render(System.nanoTime()).use { image ->
+          image.encodeToData()!!.use { data ->
+            File(System.getProperty("berill.uiEvidenceDir"), "workouts-cycle-13-weeks-$width.png").apply {
+              parentFile.mkdirs()
+              writeBytes(data.bytes)
+            }
+          }
+        }
+        val all = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+        val descriptions = all.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        val texts = all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+        assertTrue("Недели 1–6: Базовая сила" in descriptions, "no band at $width: $descriptions")
+        assertTrue("Неделя 7: Разгрузка" in descriptions, "no short band at $width: $descriptions")
+        assertTrue("Базовая сила" in texts, "the long program is not named at $width: $texts")
+        assertTrue("Разгрузка (7, 13)" in texts, "the short program is not in the legend at $width: $texts")
+      } finally {
+        scene.close()
+        scope.cancel()
+      }
+    }
+  }
 }

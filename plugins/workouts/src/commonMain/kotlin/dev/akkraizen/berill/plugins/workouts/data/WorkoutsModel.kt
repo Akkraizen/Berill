@@ -98,6 +98,17 @@ fun Cycle.weekSpans(): List<WeekSpan> {
   return spans
 }
 
+/** Weeks of the same program share a key wherever they recur; null is the cycle's own template. */
+internal val WeekSpan.programKey: String?
+  get() = plan?.let { it.programId ?: it.title }
+
+/**
+ * Which spans carry their program's name: the first one of each program that [fits] it. Programs with no such span
+ * are left out, so they have to be named elsewhere.
+ */
+internal fun List<WeekSpan>.namedSpans(fits: (WeekSpan) -> Boolean): Set<WeekSpan> =
+  filter(fits).distinctBy { it.programKey }.toSet()
+
 fun Cycle.applyProgram(program: Program, selectedWeeks: Set<Int>, programId: String? = null): Cycle {
   require(program.days.size <= MAX_PROGRAM_DAYS)
   require(selectedWeeks.isNotEmpty() && selectedWeeks.all { it in 1..weeks })

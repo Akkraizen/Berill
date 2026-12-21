@@ -9,6 +9,11 @@ are released together with them.
 
 ## [Unreleased]
 
+### Fixed
+
+- Workouts: the week strip always shows which program runs when. One short program in a long cycle no longer
+  hides all the bands; programs too short for a name are listed under the strip.
+
 ## [1.4.1] - 2026-12-21
 
 ### Fixed
