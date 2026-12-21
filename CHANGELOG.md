@@ -9,6 +9,8 @@ are released together with them.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-21
+
 ### Fixed
 
 - Workouts: the week strip always shows which program runs when. One short program in a long cycle no longer
@@ -527,7 +529,8 @@ First public release.
   processes; a sample `counters` plugin.
 - Release, deployment, and server workflows for GitHub Actions.
 
-[Unreleased]: https://github.com/Akkraizen/Berill/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/Akkraizen/Berill/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/Akkraizen/Berill/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/Akkraizen/Berill/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Akkraizen/Berill/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Akkraizen/Berill/compare/v1.3.1...v1.3.2
