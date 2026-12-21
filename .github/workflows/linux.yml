@@ -47,13 +47,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The packaged app runs on JetBrains Runtime 25 (its AOT cache). Temurin 24 and later ship without jmods,
+      # which ProGuard reads the JDK's classes from.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains
+          java-version: '25'
+      # Gradle runs on Temurin 21, set up last so it stays JAVA_HOME.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
-          java-version: |
-            25
-            21
+          java-version: '21'
           cache: gradle
       - name: Install packaging tools
         run: |

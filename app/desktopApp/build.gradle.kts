@@ -49,10 +49,18 @@ compose.desktop {
   application {
     mainClass = "dev.akkraizen.berill.MainKt"
     if (aotCache) {
-      javaHome = runtimeJdk.orElse(
-        javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(AOT_JDK)) }
+      // JetBrains Runtime: Temurin 24 and later ship without jmods, and ProGuard reads the JDK's classes from them.
+      val jdk = runtimeJdk.orElse(
+        javaToolchains.launcherFor {
+          languageVersion.set(JavaLanguageVersion.of(AOT_JDK))
+          vendor.set(JvmVendorSpec.JETBRAINS)
+        }
           .map { it.metadata.installationPath.asFile.absolutePath },
       ).get()
+      check(File(jdk, "jmods/java.base.jmod").isFile) {
+        "$jdk has no jmods, which the release build's ProGuard needs: use a JDK that ships them, such as JetBrains Runtime."
+      }
+      javaHome = jdk
       // A cache that is missing or does not fit the runtime is skipped: the app then starts as without one.
       jvmArgs += "-XX:AOTCache=\$APPDIR/$AOT_CACHE_FILE"
     }
@@ -289,12 +297,16 @@ tasks.register("packageNative") {
     val argFile = tmp.resolve("native-image.args")
     argFile.writeText(args.joinToString("\n"), Charsets.UTF_8)
     run(nativeImage.absolutePath, "@${argFile.absolutePath}") {
-      // native-image sets up MSVC with Visual Studio's own scripts, which fail on some PATH entries, so it gets a
-      // plain one.
-      val windows = System.getenv("SystemRoot") ?: "C:\\Windows"
-      environment().keys.removeAll { it.equals("PATH", ignoreCase = true) || it == "INCLUDE" || it == "LIB" }
-      environment()["PATH"] =
-        listOf("$windows\\System32", windows, "$windows\\System32\\WindowsPowerShell\\v1.0").joinToString(";")
+      // An MSVC environment set up beforehand (vcvarsall.bat, as graalvm/setup-graalvm does in the release workflow)
+      // is used as it is.
+      // Otherwise native-image sets one up with Visual Studio's own scripts, which fail on some PATH entries, so it
+      // gets a plain one.
+      if (System.getenv("VCINSTALLDIR") == null) {
+        val windows = System.getenv("SystemRoot") ?: "C:\\Windows"
+        environment().keys.removeAll { it.equals("PATH", ignoreCase = true) || it == "INCLUDE" || it == "LIB" }
+        environment()["PATH"] =
+          listOf("$windows\\System32", windows, "$windows\\System32\\WindowsPowerShell\\v1.0").joinToString(";")
+      }
     }
     // awt.dll and the other JDK libraries import java.dll and jvm.dll, which native-image writes as shims from the
     // static libraries in GraalVM's lib/static. A GraalVM missing those still builds, but the app then fails to

@@ -87,6 +87,8 @@ jobs:
           Copy-Item 'app/androidApp/build/outputs/apk/release/androidApp-release.apk' "dist/Berill-$version-android.apk"
           Copy-Item 'app/androidApp/build/outputs/bundle/release/androidApp-release.aab' "dist/Berill-$version-android.aab"
       # The desktop app is compiled by GraalVM native-image (GRAALVM_HOME); Gradle itself keeps running on Java 21.
+      # On Windows the action also sets up MSVC (vcvarsall.bat x64) for the steps after it; packageNative keeps that
+      # environment as it is.
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '25'
@@ -142,13 +144,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The packaged app runs on JetBrains Runtime 25 (its AOT cache). Temurin 24 and later ship without jmods,
+      # which ProGuard reads the JDK's classes from.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains
+          java-version: '25'
+      # Gradle runs on Temurin 21, set up last so it stays JAVA_HOME.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
-          java-version: |
-            25
-            21
+          java-version: '21'
           cache: gradle
       - name: Validate release version
         shell: pwsh
@@ -182,13 +188,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The packaged app runs on JetBrains Runtime 25 (its AOT cache). Temurin 24 and later ship without jmods,
+      # which ProGuard reads the JDK's classes from.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains
+          java-version: '25'
+      # Gradle runs on Temurin 21, set up last so it stays JAVA_HOME.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # 25 runs the packaged app (its AOT cache); 21, listed last, stays JAVA_HOME for Gradle.
-          java-version: |
-            25
-            21
+          java-version: '21'
           cache: gradle
       - name: Validate release version
         shell: pwsh
