@@ -42,7 +42,7 @@ internal fun QuickWorkoutDialog(ctx: PluginContext, onDismiss: () -> Unit, onErr
   val draft = rememberQuickDraft(QuickEntryKind.WORKOUT, QuickWorkoutDraft.serializer(), initial)
   var value by draft
   val collection = remember(ctx) { logs(ctx) }
-  val recent by collection.observe().collectAsState(emptyList())
+  val recent by remember(collection) { collection.observe() }.collectAsState(emptyList())
   val popup = rememberPopupContext(ctx, onDismiss)
   val active = value.activeId?.takeIf { collection.get(it) != null }
   QuickActionDialog(WorkoutsText.quickWorkout(), Icons.Outlined.FitnessCenter, onDismiss) {

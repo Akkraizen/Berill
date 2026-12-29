@@ -533,7 +533,8 @@ private fun ProjectCard(info: ProjectInfo, onOpen: () -> Unit) {
 @Composable
 internal fun ProjectScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { projects(ctx) }
-  val project by remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val project by remember(collection, id) { collection.observe(id) }
+    .collectAsState(remember(collection, id) { collection.get(id) })
   LaunchedEffect(id, project?.tasksMigrated) { if (project?.tasksMigrated == false) migrateChecklist(ctx, id) }
   val p = project ?: run {
     EmptyHint(ProjectsText.deleted())

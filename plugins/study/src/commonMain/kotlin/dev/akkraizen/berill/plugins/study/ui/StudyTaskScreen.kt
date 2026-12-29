@@ -42,7 +42,8 @@ import dev.akkraizen.berill.plugins.study.i18n.StudyText
 internal fun TaskScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { tasks(ctx) }
   val subjectNames by remember(ctx) { subjects(ctx).observe() }.collectAsState(emptyList())
-  val task by remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val task by remember(collection, id) { collection.observe(id) }
+    .collectAsState(remember(collection, id) { collection.get(id) })
   val t = task
     ?: run {
       EmptyHint(StudyText.taskDeleted())

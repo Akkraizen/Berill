@@ -176,7 +176,8 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { subjects(ctx) }
   val allTasks by remember(ctx) { tasks(ctx).observe() }.collectAsState(emptyList())
   val subject by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }
+      .collectAsState(remember(collection, id) { collection.get(id) })
   val s = subject
     ?: run {
       EmptyHint(StudyText.subjectDeleted())

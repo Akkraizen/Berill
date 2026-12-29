@@ -1,0 +1,15 @@
+# Code to compile ahead of time. The app is not installed from Google Play, so no cloud profile arrives with it.
+# The system applies these rules when it next optimizes apps (usually overnight, while charging), not at install.
+# The `;` after the class pattern is required: without it the rule matches nothing, and the build says nothing.
+HPLdev/akkraizen/berill/**;->**(**)**
+Ldev/akkraizen/berill/**;
+HPLandroidx/compose/animation/**;->**(**)**
+HPLandroidx/compose/foundation/**;->**(**)**
+HPLandroidx/compose/material3/**;->**(**)**
+HPLandroidx/compose/runtime/**;->**(**)**
+HPLandroidx/compose/ui/**;->**(**)**
+Landroidx/compose/**;
+HPLapp/cash/sqldelight/**;->**(**)**
+HPLkotlinx/coroutines/**;->**(**)**
+HPLkotlinx/datetime/**;->**(**)**
+HPLkotlinx/serialization/**;->**(**)**

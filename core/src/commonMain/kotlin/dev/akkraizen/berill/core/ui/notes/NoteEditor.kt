@@ -315,7 +315,7 @@ private fun openWikiLink(core: BerillCore, page: String) {
 
 @Composable
 private fun NoteMetaActions(core: BerillCore, id: String) {
-  val note by remember(id) { core.notes.observeNote(id) }.collectAsState(core.notes.get(id))
+  val note by remember(id) { core.notes.observeNote(id) }.collectAsState(remember(id) { core.notes.get(id) })
   val current = note ?: return
   var palette by remember { mutableStateOf(false) }
   IconButton(onClick = { core.notes.setPinned(id, !current.pinned) }) {

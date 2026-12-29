@@ -81,7 +81,7 @@ internal fun QuickFoodDialog(ctx: PluginContext, onDismiss: () -> Unit, onError:
   val draft = rememberQuickDraft(QuickEntryKind.FOOD, QuickFoodDraft.serializer(), initial)
   val value = draft.value
   val collection = remember(ctx) { foods(ctx) }
-  val recent by collection.observe().collectAsState(emptyList())
+  val recent by remember(collection) { collection.observe() }.collectAsState(emptyList())
   var repeatMeal by remember { mutableStateOf<QuickMealTemplate?>(null) }
   val popup = rememberPopupContext(ctx, onDismiss)
   QuickActionDialog(NutritionText.quickFood(), Icons.Outlined.Restaurant, onDismiss) {

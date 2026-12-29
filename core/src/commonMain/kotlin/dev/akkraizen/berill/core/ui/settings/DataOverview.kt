@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +26,7 @@ import dev.akkraizen.berill.protocol.Collections
 @Composable
 internal fun DataOverview(core: BerillCore) {
   ArchiveSettings(core)
-  val counts by core.store.observeCounts().collectAsState(emptyMap())
+  val counts by remember(core) { core.store.observeCounts() }.collectAsState(emptyMap())
 
   fun owner(name: String) = when (name) {
     Collections.NOTES -> Tab.Notes.title to Tab.Notes.icon

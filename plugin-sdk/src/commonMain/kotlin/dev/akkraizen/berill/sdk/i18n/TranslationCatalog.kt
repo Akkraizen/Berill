@@ -80,6 +80,8 @@ class TranslationCatalog private constructor(
 
       else -> error("$key is a list; use list()")
     }
+    if ('{' !in template && '}' !in template)
+      return template
     val values = if (count == null) arguments else arguments + ("n" to count)
     return PLACEHOLDER.replace(template) { match ->
       when (match.value) {
@@ -108,9 +110,21 @@ class TranslationCatalog private constructor(
 
   private fun resolve(key: String, language: String): Pair<String, JsonElement>? {
     val values = messages[key] ?: return null
-    val candidates = languageCandidates(language) + languageCandidates(fallbackLanguage)
-    val code = candidates.firstOrNull { it in values } ?: values.keys.first()
+    val code = candidates(language).firstOrNull { it in values } ?: values.keys.first()
     return code to values.getValue(code)
+  }
+
+  /** The languages to try for the last requested one: a screen asks for hundreds of texts, all in one language. */
+  private var lastCandidates: Pair<String, List<String>>? = null
+
+  private fun candidates(language: String): List<String> {
+    lastCandidates?.let { (requested, codes) ->
+      if (requested == language)
+        return codes
+    }
+    val codes = languageCandidates(language) + languageCandidates(fallbackLanguage)
+    lastCandidates = language to codes
+    return codes
   }
 
   companion object {

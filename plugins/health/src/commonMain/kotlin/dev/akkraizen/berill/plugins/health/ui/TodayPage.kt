@@ -80,7 +80,8 @@ internal fun DosesCard(ctx: PluginContext) {
 private fun QuickWellbeingCard(ctx: PluginContext) {
   val collection = remember(ctx) { wellbeing(ctx) }
   val key = today().toString()
-  val day by remember(collection, key) { collection.observe(key) }.collectAsState(collection.get(key))
+  val day by remember(collection, key) { collection.observe(key) }
+    .collectAsState(remember(collection, key) { collection.get(key) })
   val current = day ?: WellbeingDay(key)
   fun update(next: WellbeingDay) {
     if (next.isEmpty)

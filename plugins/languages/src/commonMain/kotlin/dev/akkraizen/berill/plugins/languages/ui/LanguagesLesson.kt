@@ -24,7 +24,8 @@ import dev.akkraizen.berill.plugins.languages.i18n.LanguagesText
 internal fun LessonScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { lessons(ctx) }
   val lesson by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }
+      .collectAsState(remember(collection, id) { collection.get(id) })
   val l = lesson
     ?: run {
       EmptyHint(LanguagesText.lessonDeleted())

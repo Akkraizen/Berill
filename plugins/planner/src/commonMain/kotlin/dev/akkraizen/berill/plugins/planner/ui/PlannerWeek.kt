@@ -83,7 +83,8 @@ internal fun GoalsCard(data: PlannerData, weekId: String, goals: List<Item<Plann
 @Composable
 internal fun WeekSummary(data: PlannerData, weekId: String) {
   val notes by
-    remember(data, weekId) { data.weeks.observe(weekId) }.collectAsState(data.weeks.get(weekId))
+    remember(data, weekId) { data.weeks.observe(weekId) }
+      .collectAsState(remember(data, weekId) { data.weeks.get(weekId) })
   SectionCard(PlannerText.weekSummary(), Icons.Outlined.Description) {
     key(weekId) {
       CommitTextField(

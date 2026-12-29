@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import dev.akkraizen.berill.api.BerillPlugin
 import dev.akkraizen.berill.core.attachments.FileAttachmentCache
@@ -19,13 +20,29 @@ import dev.akkraizen.berill.core.ui.theme.PreferencesAppearanceCache
 import dev.akkraizen.berill.core.update.AndroidUpdateInstaller
 import java.io.File
 
+/**
+ * With write-ahead logging a read does not wait for a write in progress: otherwise a sync page being saved
+ * in the background holds the only connection, and a screen opened meanwhile freezes until it is done.
+ */
+private fun openSqliteDriver(context: Context) = AndroidSqliteDriver(
+  schema = BerillDatabase.Schema,
+  context = context,
+  name = "berill.db",
+  callback = object : AndroidSqliteDriver.Callback(BerillDatabase.Schema) {
+    override fun onConfigure(db: SupportSQLiteDatabase) {
+      super.onConfigure(db)
+      db.enableWriteAheadLogging()
+    }
+  },
+)
+
 fun createAndroidCore(context: Context, plugins: List<BerillPlugin>): BerillCore {
   installFileLog(File(context.applicationContext.filesDir, "logs")) { line ->
     runCatching { Log.println(if (line.contains(" ERROR ")) Log.ERROR else Log.INFO, "Berill", line) }
   }
   logStartup("Android ${Build.VERSION.RELEASE} (${Build.MODEL})")
   return BerillCore(
-    driver = AndroidSqliteDriver(BerillDatabase.Schema, context.applicationContext, "berill.db"),
+    driver = openSqliteDriver(context.applicationContext),
     plugins = plugins,
     scope = coreScope(),
     reminderScheduler = AndroidReminderScheduler(context.applicationContext),

@@ -25,7 +25,7 @@ internal fun QuickNoteDialog(core: BerillCore, onDismiss: () -> Unit) {
   val entries = LocalQuickEntries.current
   val draft = rememberQuickDraft(QuickEntryKind.NOTE, Note.serializer(), Note())
   var note by draft
-  val recent by core.notes.observe().collectAsState(emptyList())
+  val recent by remember(core) { core.notes.observe() }.collectAsState(emptyList())
   val valid = note.title.isNotBlank() || note.body.isNotBlank()
   QuickActionDialog(CoreText.newNote(), BerillIcons.Add, onDismiss) {
     QuickForm {

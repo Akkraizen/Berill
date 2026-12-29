@@ -38,7 +38,7 @@ internal fun QuickOperationDialog(ctx: PluginContext, onDismiss: () -> Unit, onE
   val draft = rememberQuickDraft(QuickEntryKind.OPERATION, QuickOperationDraft.serializer(), initial)
   var value by draft
   val collection = remember(ctx) { operations(ctx) }
-  val recent by collection.observe().collectAsState(emptyList())
+  val recent by remember(collection) { collection.observe() }.collectAsState(emptyList())
   val accs by remember(ctx) { accounts(ctx).observe() }.collectAsState(emptyList())
   val categories = rememberCategories(ctx)
   val category = value.category?.takeIf { it in categories[value.kind].orEmpty() } ?: categories.firstFor(value.kind)

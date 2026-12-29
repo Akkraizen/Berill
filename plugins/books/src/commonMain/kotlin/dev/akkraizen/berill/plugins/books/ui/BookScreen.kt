@@ -46,7 +46,8 @@ import dev.akkraizen.berill.plugins.books.i18n.BooksText
 @Composable
 internal fun BookScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { books(ctx) }
-  val book by remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+  val book by remember(collection, id) { collection.observe(id) }
+    .collectAsState(remember(collection, id) { collection.get(id) })
   val b = book
     ?: run {
       EmptyHint(BooksText.bookDeleted())

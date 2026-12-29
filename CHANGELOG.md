@@ -9,6 +9,16 @@ are released together with them.
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: switching between sections takes less work; the system now gets a list of the app's code to compile
+  ahead of time, and reading data no longer waits for a background sync to finish saving.
+- Home and Habits: the progress wave no longer moves, so these screens stop redrawing and using power while idle.
+- Android: the app's code is now shrunk and optimized (R8), so the download is about 6 MB instead of 23 MB.
+- Reading, Watching and Projects: opening a section with many items no longer freezes the screen; cards of a long
+  board or list are added as you scroll.
+- Android: external plugins start again; their process crashed before the plugin could load.
+
 ## [1.4.3] - 2026-12-21
 
 ### Fixed

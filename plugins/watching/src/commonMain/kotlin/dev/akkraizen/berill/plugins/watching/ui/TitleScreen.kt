@@ -50,7 +50,8 @@ import dev.akkraizen.berill.plugins.watching.i18n.WatchingText
 internal fun TitleScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { titles(ctx) }
   val title by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }
+      .collectAsState(remember(collection, id) { collection.get(id) })
   val t = title
     ?: run {
       EmptyHint(WatchingText.titleDeleted())

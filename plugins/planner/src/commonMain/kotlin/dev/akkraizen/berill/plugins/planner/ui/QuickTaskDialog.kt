@@ -24,7 +24,7 @@ internal fun QuickTaskDialog(ctx: PluginContext, onDismiss: () -> Unit, onError:
   val initial = remember { PlannerTask(date = today().toString()) }
   val draft = rememberQuickDraft(QuickEntryKind.TASK, PlannerTask.serializer(), initial)
   var task by draft
-  val recent by data.tasks.observe().collectAsState(emptyList())
+  val recent by remember(data) { data.tasks.observe() }.collectAsState(emptyList())
   val valid = task.text.isNotBlank() && task.date.orEmpty().toDateOrNull() != null
   QuickActionDialog(I18n.text("quick.task"), Icons.Outlined.CalendarMonth, onDismiss) {
     QuickForm {

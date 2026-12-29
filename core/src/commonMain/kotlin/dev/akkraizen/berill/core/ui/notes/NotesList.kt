@@ -86,7 +86,7 @@ import dev.akkraizen.berill.core.ui.CoreText
 
 @Composable
 internal fun NotesList(core: BerillCore, openedId: String?) {
-  val notes by core.notes.observe().collectAsState(emptyList())
+  val notes by remember(core) { core.notes.observe() }.collectAsState(emptyList())
   val view by core.notesView.state.collectAsState()
   var query by rememberDraft("notes/list/query")
   var tag by rememberDraft("notes/list/tag")

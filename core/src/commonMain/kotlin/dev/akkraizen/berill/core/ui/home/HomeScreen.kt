@@ -250,7 +250,7 @@ internal fun HomeCardFrame(icon: ImageVector, title: String, editing: Boolean = 
 
 @Composable
 private fun RecentNotesCard(core: BerillCore, editing: Boolean = false) {
-  val loaded by core.notes.observe().collectAsState(null)
+  val loaded by remember(core) { core.notes.observe() }.collectAsState(null)
   val notes = loaded.orEmpty()
       HomeCardFrame(icon = Tab.Notes.icon, title = CoreText.recentNotes(), editing = editing, onOpen = { core.nav.selectTab(Tab.Notes) }) {
         if (loaded == null) {

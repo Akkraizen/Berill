@@ -310,7 +310,8 @@ private fun AddRecipeDialog(onDismiss: () -> Unit, onAdd: (Recipe) -> Unit) {
 internal fun RecipeScreen(ctx: PluginContext, id: String) {
   val collection = remember(ctx) { recipes(ctx) }
   val recipe by
-    remember(collection, id) { collection.observe(id) }.collectAsState(collection.get(id))
+    remember(collection, id) { collection.observe(id) }
+      .collectAsState(remember(collection, id) { collection.get(id) })
   val r = recipe
     ?: run {
       EmptyHint(RecipesText.recipeDeleted())
