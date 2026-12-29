@@ -6,6 +6,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -159,10 +162,11 @@ internal fun FinanceAutomation(ctx: PluginContext, ops: List<Item<Operation>>) {
     }
   }
   if (adding) {
+    val accounts by remember(ctx) { accounts(ctx).observe() }.collectAsState(emptyList())
     EditOperationDialog(
       initial = Operation(date = today().toString()),
       categories = rememberCategories(ctx),
-      accounts = accounts(ctx).all().map { it.value.title },
+      accounts = accounts.map { it.value.title },
       onDismiss = { adding = false },
       onSave = { op ->
         val date = runCatching { LocalDate.parse(op.date) }.getOrNull() ?: today()

@@ -303,8 +303,11 @@ private fun NotePreview(core: BerillCore, draft: NoteDraft, id: String) {
 }
 
 private fun openWikiLink(core: BerillCore, page: String) {
-  core.notes.findByTitle(page)?.let { core.nav.openNote(it); return }
   core.scope.launch {
+    core.notes.findByTitle(page)?.let {
+      core.nav.openNote(it)
+      return@launch
+    }
     val record = core.connections.findRecord(page)
     if (record != null)
       record.open()

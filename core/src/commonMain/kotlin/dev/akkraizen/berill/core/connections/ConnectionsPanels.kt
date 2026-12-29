@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,10 +37,12 @@ import dev.akkraizen.berill.core.widgets.journalMood
 import dev.akkraizen.berill.protocol.SyncRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.*
 import kotlin.time.Clock
@@ -101,10 +104,17 @@ internal fun TrashDialog(core: BerillCore, close: () -> Unit) {
       }
     }
   }
-  fun restore(record: SyncRecord) {
-    core.connections.errors.run(FailureOperation.RESTORE) {
-      core.store.restore(record.collection, record.id)
-      deleted = core.store.deletedRecords()
+  val scope = rememberCoroutineScope()
+
+  /** Changes the trash off the UI thread and shows what is left in it. */
+  fun change(operation: FailureOperation, block: () -> Unit) {
+    scope.launch {
+      core.connections.errors.runSuspending(operation) {
+        deleted = withContext(NonCancellable + Dispatchers.Default) {
+          block()
+          core.store.deletedRecords()
+        }
+      }
     }
   }
   ConnectionPanel(ConnectionsText.trash(), Icons.Outlined.DeleteOutline, close) {
@@ -129,7 +139,7 @@ internal fun TrashDialog(core: BerillCore, close: () -> Unit) {
             clearAll = false
             pending = listOf(record)
           },
-          onRestore = { restore(record) },
+          onRestore = { change(FailureOperation.RESTORE) { core.store.restore(record.collection, record.id) } },
         )
       }
     }
@@ -138,11 +148,8 @@ internal fun TrashDialog(core: BerillCore, close: () -> Unit) {
     ConfirmPurgeDialog(
       clearAll,
       onConfirm = {
-        core.connections.errors.run(FailureOperation.DELETE) {
-          core.store.purgeDeleted(batch)
-          deleted = core.store.deletedRecords()
-          pending = null
-        }
+        pending = null
+        change(FailureOperation.DELETE) { core.store.purgeDeleted(batch) }
       },
       onDismiss = { pending = null },
     )

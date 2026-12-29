@@ -110,8 +110,10 @@ internal fun RecipePhotos(ctx: PluginContext, recipeId: String, recipe: Recipe, 
   }
 
   suspend fun addFiles(files: List<PickedFile>) {
-    val last = collection.all().filter { it.value.recipe == recipeId }
-      .maxOfOrNull { it.value.position ?: it.value.createdAt } ?: -1L
+    val last = withContext(Dispatchers.Default) {
+      collection.all().filter { it.value.recipe == recipeId }
+        .maxOfOrNull { it.value.position ?: it.value.createdAt } ?: -1L
+    }
     val created = nowMillis()
     files.forEachIndexed { index, file ->
       collection.save(

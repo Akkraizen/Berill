@@ -81,6 +81,8 @@ class SharedSqliteDriver(url: String, properties: Properties) : JdbcDriver() {
 
     fun properties(): Properties = Properties().apply {
       setProperty("journal_mode", "WAL")
+      // With WAL this keeps the database intact and spares every save, made on the UI thread, a wait for the disk.
+      setProperty("synchronous", "NORMAL")
       setProperty("busy_timeout", "15000")
       setProperty("transaction_mode", "IMMEDIATE")
     }

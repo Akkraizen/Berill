@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +47,19 @@ import dev.akkraizen.berill.plugins.health.data.vitals
 import dev.akkraizen.berill.plugins.health.data.wellbeing
 import dev.akkraizen.berill.plugins.health.i18n.HealthText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun QuickVitalDialog(ctx: PluginContext, onDismiss: () -> Unit, onError: (Exception) -> Unit) {
   val entries = LocalQuickEntries.current
   val collection = remember(ctx) { vitals(ctx) }
-  val draft = remember {
-    VitalDraft(collection.all().maxByOrNull { it.value.createdAt }?.value?.type ?: VitalType.PULSE)
+  val draft = remember { VitalDraft(VitalType.PULSE) }
+  LaunchedEffect(collection) {
+    val last = withContext(Dispatchers.Default) { collection.all().maxByOrNull { it.value.createdAt }?.value?.type }
+    // The type picked or the value typed meanwhile stays.
+    if (last != null && draft.type == VitalType.PULSE && draft.first.isEmpty())
+      draft.type = last
   }
   val problem = draft.entry().problem()
   fun save(again: Boolean) {

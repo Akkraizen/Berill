@@ -23,6 +23,9 @@ import java.io.File
 /**
  * With write-ahead logging a read does not wait for a write in progress: otherwise a sync page being saved
  * in the background holds the only connection, and a screen opened meanwhile freezes until it is done.
+ *
+ * With synchronous=NORMAL a save does not wait for the disk either. The database stays intact in any case;
+ * only a power cut can lose the last moments, a crash or a killed app cannot.
  */
 private fun openSqliteDriver(context: Context) = AndroidSqliteDriver(
   schema = BerillDatabase.Schema,
@@ -32,6 +35,7 @@ private fun openSqliteDriver(context: Context) = AndroidSqliteDriver(
     override fun onConfigure(db: SupportSQLiteDatabase) {
       super.onConfigure(db)
       db.enableWriteAheadLogging()
+      db.execSQL("PRAGMA synchronous=NORMAL")
     }
   },
 )

@@ -42,6 +42,8 @@ import dev.akkraizen.berill.plugins.books.data.NOT_STARTED
 import dev.akkraizen.berill.plugins.books.data.STATUSES
 import dev.akkraizen.berill.plugins.books.data.books
 import dev.akkraizen.berill.plugins.books.i18n.BooksText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun BookScreen(ctx: PluginContext, id: String) {
@@ -167,7 +169,9 @@ internal fun BookSearch(ctx: PluginContext, onClose: () -> Unit) {
     errorText = { GoogleBooks.errorText(it) },
     onPick = { hit ->
       val existing =
-        collection.all().firstOrNull { it.value.title.equals(hit.title, ignoreCase = true) }
+        withContext(Dispatchers.Default) {
+          collection.all().firstOrNull { it.value.title.equals(hit.title, ignoreCase = true) }
+        }
       if (existing != null) {
         ctx.nav.open(BooksPlugin.BOOK_ROUTE + existing.id)
         BooksText.alreadyInJournal(hit.title)()

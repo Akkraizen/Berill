@@ -45,6 +45,8 @@ import dev.akkraizen.berill.plugins.watching.data.Shikimori
 import dev.akkraizen.berill.plugins.watching.data.Title
 import dev.akkraizen.berill.plugins.watching.data.titles
 import dev.akkraizen.berill.plugins.watching.i18n.WatchingText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun TitleScreen(ctx: PluginContext, id: String) {
@@ -170,8 +172,10 @@ internal fun TitleSearch(ctx: PluginContext, kinopoisk: Boolean, onClose: () -> 
         else
           media == ANIME
       }
-      val existing = collection.all().firstOrNull {
-        it.value.title.equals(hit.title, ignoreCase = true) && sameKind(it.value.media)
+      val existing = withContext(Dispatchers.Default) {
+        collection.all().firstOrNull {
+          it.value.title.equals(hit.title, ignoreCase = true) && sameKind(it.value.media)
+        }
       }
       if (existing != null) {
         ctx.nav.open(WatchingPlugin.TITLE_ROUTE + existing.id)

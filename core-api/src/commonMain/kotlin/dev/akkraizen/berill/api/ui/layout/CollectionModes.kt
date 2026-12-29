@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,10 @@ import dev.akkraizen.berill.api.ui.BerillIcons
 import dev.akkraizen.berill.api.ui.UiText
 import dev.akkraizen.berill.api.ui.display.Ic
 import dev.akkraizen.berill.api.ui.interaction.interactive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -161,24 +166,38 @@ fun CollectionModeBar(modes: CollectionModes, actions: List<BulkAction>, allIds:
 @Composable
 private fun BulkActionButton(action: BulkAction, modes: CollectionModes) {
   var open by remember { mutableStateOf(false) }
-  val enabled = modes.selected.isNotEmpty()
+  var running by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  val enabled = modes.selected.isNotEmpty() && !running
+
+  // Every selected item is saved on its own, so a long selection would hold the UI thread.
+  fun perform(block: (List<String>) -> Unit) {
+    val ids = modes.selected.toList()
+    running = true
+    scope.launch {
+      try {
+        withContext(NonCancellable + Dispatchers.Default) { block(ids) }
+        modes.clear()
+      } finally {
+        running = false
+      }
+    }
+  }
   val tint = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer
   Box {
     IconButton(enabled = enabled, onClick = {
       if (action.choices != null) {
         open = true
       } else {
-        action.run(modes.selected.toList())
-        modes.clear()
+        perform(action.run)
       }
     }) { Icon(action.icon, action.label, tint = if (enabled) tint else tint.copy(alpha = 0.38f)) }
     if (action.choices != null) {
       DropdownMenu(open, onDismissRequest = { open = false }) {
         action.choices.forEach { (label, pick) ->
           DropdownMenuItem(text = { Text(label) }, onClick = {
-            pick(modes.selected.toList())
+            perform(pick)
             open = false
-            modes.clear()
           })
         }
       }

@@ -11,6 +11,7 @@ import dev.akkraizen.berill.protocol.Collections
 import dev.akkraizen.berill.protocol.HybridClock
 import dev.akkraizen.berill.protocol.SyncRecord
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -47,6 +49,7 @@ class LocalStore(
   private val json = BerillJson.tolerant
   val conflicts = ConflictJournal(::meta, ::setMeta)
   private val clocksSerializer = MapSerializer(String.serializer(), String.serializer())
+  private val settings = SettingsCache()
 
   init {
     // Earlier versions kept a base snapshot of every synced record; only unsent changes need one.
@@ -63,6 +66,7 @@ class LocalStore(
         q.setMeta(SEARCH_INDEXED, "1")
       }
     }
+    settings.preload(list(Collections.SETTINGS))
   }
 
   /**
@@ -120,10 +124,17 @@ class LocalStore(
   private val _pendingDeletions = MutableStateFlow(emptyList<PendingDeletion>())
   val pendingDeletions = _pendingDeletions.asStateFlow()
 
+  /**
+   * The first change is delivered at once. After it the observer rests for a moment, so a series of saves,
+   * such as a bulk action, redraws the screen a few times and not once per record; the last state always arrives.
+   */
   private fun <T> watch(collection: String, read: () -> T): Flow<T> = revisions
     .map { it.of(collection) }
     .distinctUntilChanged()
-    .map { read() }
+    .transform {
+      emit(read())
+      delay(OBSERVER_REST_MILLIS)
+    }
     .flowOn(Dispatchers.Default)
 
   fun observe(collection: String): Flow<List<SyncRecord>> = watch(collection) { list(collection) }
@@ -137,7 +148,12 @@ class LocalStore(
       rows.associate { it.collection to it.total }
     }
 
-  fun get(collection: String, id: String): SyncRecord? =
+  fun get(collection: String, id: String): SyncRecord? = if (collection == Collections.SETTINGS)
+    settings.get(id) { read(collection, id) }
+  else
+    read(collection, id)
+
+  private fun read(collection: String, id: String): SyncRecord? =
     q.selectOne(collection, id).executeAsOneOrNull()?.let(::toRecord)
 
   fun list(collection: String): List<SyncRecord> = q.selectByCollection(collection).executeAsList().map(::toRecord)
@@ -308,7 +324,7 @@ class LocalStore(
         )
         setMeta(
           baseKey(record.collection, record.id),
-          json.encodeToString(SyncRecord.serializer(), get(record.collection, record.id)!!),
+          json.encodeToString(SyncRecord.serializer(), read(record.collection, record.id)!!),
         )
         conflicts.forget(record.collection, record.id)
         _pendingDeletions.update { pending ->
@@ -632,6 +648,9 @@ class LocalStore(
       version = version,
     )
     index?.update(r)
+    // Joins the caller's transaction, so this runs when that one commits.
+    if (r.collection == Collections.SETTINGS)
+      db.transaction { afterCommit { settings.forget(r.id) } }
   }
 
   private fun toRecord(row: Record) = SyncRecord(
@@ -647,7 +666,8 @@ class LocalStore(
     const val PURGED = "__berill_purged"
     const val BASES_CLEANED = "maintenance.bases_cleaned_v1"
     const val SEARCH_INDEXED = "maintenance.search_index_v1"
-    const val APPLY_CHUNK = 200
+    const val APPLY_CHUNK = 10
+    const val OBSERVER_REST_MILLIS = 100L
   }
 }
 

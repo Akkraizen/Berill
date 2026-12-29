@@ -54,6 +54,8 @@ import dev.akkraizen.berill.plugins.study.data.nextStatus
 import dev.akkraizen.berill.plugins.study.data.subjects
 import dev.akkraizen.berill.plugins.study.data.tasks
 import dev.akkraizen.berill.plugins.study.i18n.StudyText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SubjectsCard(
@@ -200,9 +202,11 @@ internal fun SubjectScreen(ctx: PluginContext, id: String) {
       return
     update { it.copy(title = newName) }
     val taskCollection = tasks(ctx)
-    taskCollection.all()
-      .filter { it.value.subject == oldName }
-      .forEach { task -> taskCollection.save(task.id, task.value.copy(subject = newName)) }
+    ctx.scope.launch(Dispatchers.Default) {
+      taskCollection.all()
+        .filter { it.value.subject == oldName }
+        .forEach { task -> taskCollection.save(task.id, task.value.copy(subject = newName)) }
+    }
   }
 
   fun cycleStatus(taskId: String) {
