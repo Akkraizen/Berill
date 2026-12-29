@@ -199,11 +199,14 @@ fun <T> GroupedCollection(
           else
             SelectableItem(modes, id(item), { latest.value }, onReorder) { content() }
         }
+        val shown = rememberShownCount()
+        val items = group.items.take(shown.intValue)
         if (layout == ListLayout.ROWS)
-          RowList(group.items) { item -> wrap(item) { row(item) } }
-        else CardGrid(group.items, minCardWidth = minCardWidth, maxColumns = maxColumns) { item, modifier ->
+          RowList(items) { item -> wrap(item) { row(item) } }
+        else CardGrid(items, minCardWidth = minCardWidth, maxColumns = maxColumns) { item, modifier ->
           Box(modifier) { wrap(item) { card(item, Modifier.fillMaxWidth()) } }
         }
+        GrowOnApproach(shown, group.items.size)
       }
     }
   }

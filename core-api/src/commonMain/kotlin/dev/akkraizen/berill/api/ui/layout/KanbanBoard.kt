@@ -137,11 +137,13 @@ private fun <T> KanbanColumnBody(
     KanbanColumnHeader(column)
   if (column.items.isEmpty())
     EmptyHint(column.emptyText, Modifier.padding(horizontal = 4.dp))
-  column.items.forEach { item ->
+  val shown = rememberShownCount()
+  column.items.take(shown.intValue).forEach { item ->
     key(itemKey(item)) {
       KanbanCard(columns, index, item, itemKey(item), onMove, card, drag, onDrop)
     }
   }
+  GrowOnApproach(shown, column.items.size)
 }
 
 @Composable
