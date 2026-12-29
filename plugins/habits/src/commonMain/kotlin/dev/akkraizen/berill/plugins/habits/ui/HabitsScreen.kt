@@ -168,7 +168,6 @@ private fun HabitsDay(data: HabitsData) {
         progress = { if (active.isEmpty()) 0f else done / active.size.toFloat() },
         modifier = Modifier.fillMaxWidth(),
         stopSize = 0.dp,
-        waveSpeed = 0.dp, // a moving wave redraws the whole screen on every frame, for as long as it is open
       )
     }
     item {
@@ -251,7 +250,6 @@ internal fun HabitsTodayCard(data: HabitsData) {
     progress = { done / active.size.toFloat() },
     modifier = Modifier.fillMaxWidth(),
     stopSize = 0.dp,
-    waveSpeed = 0.dp, // a moving wave redraws the whole screen on every frame, for as long as it is open
   )
   BoundedList {
     FlowRow(
